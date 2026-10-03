@@ -20,6 +20,7 @@ The first serious release is intentionally narrow. It is not intended to become 
 ```text
 klyvexsecurity/
 ├── README.md
+├── LICENSE
 ├── docs/
 │   ├── PRODUCT_SCOPE.md
 │   ├── ARCHITECTURE.md
@@ -133,6 +134,12 @@ Back to Sender is a **defensive analysis feature**. It is intended to preserve e
 
 Do not broaden a task into "detect every vulnerability." A rule enters the product only after its scope, evidence, limitations, and validation strategy are written down.
 
+## License
+
+Klyvex Shield is licensed under the **Mozilla Public License 2.0 (MPL-2.0)**. See [`LICENSE`](LICENSE) for the full license text.
+
+New source files should use the SPDX identifier `MPL-2.0` or the standard MPL 2.0 source-file notice where appropriate.
+
 ## Repository state
 
-The repository is private while the initial architecture and implementation are being developed. Licensing and public-release policy have not yet been finalized.
+The repository is private while the initial architecture and implementation are being developed. The core Klyvex Shield codebase is now designated for release under MPL-2.0; the timing and process for making the repository public will be decided separately during release hardening.
