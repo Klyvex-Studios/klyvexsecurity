@@ -1,0 +1,28 @@
+name: CodeGuard CLI skeleton checks
+
+on:
+  pull_request:
+    paths:
+      - "codeguard/**"
+      - ".github/workflows/codeguard-cli.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  codeguard-cli:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Unit and integration tests
+        run: npm --prefix codeguard test
+      - name: Smoke test CLI modes
+        run: |
+          node codeguard/bin/klyvex.js --help
+          node codeguard/bin/klyvex.js scan --root codeguard --json
+          node codeguard/bin/klyvex.js ci --root codeguard

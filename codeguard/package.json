@@ -1,0 +1,17 @@
+{
+  "name": "@klyvex/codeguard",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local-first Klyvex CodeGuard CLI skeleton",
+  "type": "commonjs",
+  "bin": {
+    "klyvex": "./bin/klyvex.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "license": "MPL-2.0"
+}
