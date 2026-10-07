@@ -4,8 +4,9 @@
   "title": "Klyvex Runtime Event",
   "type": "object",
   "additionalProperties": false,
-  "required": ["event_id", "event_version", "event_type", "occurred_at", "application_id", "features"],
+  "required": ["schema_version", "event_id", "event_version", "event_type", "occurred_at", "application_id", "features"],
   "properties": {
+    "schema_version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
     "event_id": {"type": "string", "minLength": 1},
     "event_version": {"type": "string", "minLength": 1},
     "event_type": {

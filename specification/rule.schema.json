@@ -4,8 +4,9 @@
   "title": "Klyvex Rule",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "version", "name", "category", "scope", "severity", "default_confidence", "required_evidence", "conditions", "remediation"],
+  "required": ["schema_version", "id", "version", "name", "category", "scope", "severity", "default_confidence", "required_evidence", "conditions", "remediation"],
   "properties": {
+    "schema_version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
     "id": {"type": "string", "pattern": "^KLY-[A-Z0-9]+-[0-9]{3}$"},
     "version": {"type": "string", "minLength": 1},
     "name": {"type": "string", "minLength": 1},
