@@ -1,0 +1,43 @@
+name: CodeGuard CLI tests
+
+on:
+  push:
+    paths:
+      - 'codeguard/**'
+      - 'pyproject.toml'
+      - 'specification/**'
+      - 'scripts/validate_schemas.py'
+      - '.github/workflows/codeguard-cli-tests.yml'
+  pull_request:
+    paths:
+      - 'codeguard/**'
+      - 'pyproject.toml'
+      - 'specification/**'
+      - 'scripts/validate_schemas.py'
+      - '.github/workflows/codeguard-cli-tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  cli:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.11', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install CLI and validator
+        run: python -m pip install -e . "jsonschema>=4.23,<5"
+      - name: Validate shared JSON schemas
+        run: python scripts/validate_schemas.py
+      - name: Test CodeGuard CLI
+        run: python -m unittest discover -s codeguard/tests -v
+      - name: Exercise CLI entry point
+        run: |
+          klyvex scan --project . --format json
+          klyvex ci --project . --format json
