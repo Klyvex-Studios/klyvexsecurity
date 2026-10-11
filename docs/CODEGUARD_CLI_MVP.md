@@ -67,6 +67,20 @@ Each scanner returns evidence-redacted findings compatible with
 severity, confidence, scope, evidence and a timestamp). Duplicate IDs or
 invalid structure fail the run rather than silently succeeding.
 
+The Finding boundary rejects unexpected keys, invalid locations, invalid
+timestamps, control characters, non-JSON values and recognizable credential-like
+strings. String-valued evidence is never emitted unredacted; when evidence has
+`redacted = true`, its value is replaced with `<redacted>` rather than trusting
+the flag. Metadata is recursively validated, and presentation failures return
+a sanitized error instead of a traceback.
+
+**Privacy limitation:** pattern checks cannot recognize every possible secret.
+Future scanners must supply fixed, non-sensitive titles and summaries, never
+put source snippets or credential values in arbitrary metadata or file paths,
+and validate their own redaction with dedicated synthetic fixtures. The
+orchestrator's safeguards are a second line of defense, not a substitute for
+rule-specific privacy tests.
+
 The output sorts scanner names and findings deterministically. This is a
 local-first skeleton with no network endpoints, source upload, autonomous
 policy decisions, raw credential printing, or SAST/data-flow analysis.
