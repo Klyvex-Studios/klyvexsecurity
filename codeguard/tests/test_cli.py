@@ -11,7 +11,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from codeguard.cli import EXIT_CONFIG, EXIT_OK, EXIT_POLICY, EXIT_UNAVAILABLE, main
+from codeguard.cli import (
+    EXIT_CONFIG, EXIT_INTERNAL, EXIT_OK, EXIT_POLICY, EXIT_UNAVAILABLE, main, terminal_safe,
+)
 from codeguard.core import (
     CodeGuardError, Scanner, ScannerRegistry, create_context, discover_project,
     load_settings, validate_finding,
@@ -173,6 +175,79 @@ class CodeGuardCLITests(unittest.TestCase):
         code, _, errors = self.invoke("ci", "--project", str(self.root), registry=registry)
         self.assertEqual(code, EXIT_CONFIG)
         self.assertIn("incomplete Finding", errors)
+
+
+    def test_redacted_evidence_value_is_replaced_before_output(self):
+        finding = synthetic_finding()
+        finding["evidence"] = [{
+            "type": "fixture",
+            "summary": "Synthetic credential evidence",
+            "value": "token=synthetic-test-value",
+            "redacted": True,
+        }]
+        cleaned = validate_finding(finding)
+        rendered = json.dumps(cleaned, sort_keys=True)
+        self.assertEqual(cleaned["evidence"][0]["value"], "<redacted>")
+        self.assertNotIn("synthetic-test-value", rendered)
+
+    def test_sensitive_text_and_metadata_are_rejected(self):
+        finding = synthetic_finding()
+        finding["title"] = "password=synthetic-test-value"
+        with self.assertRaises(CodeGuardError):
+            validate_finding(finding)
+
+        finding = synthetic_finding()
+        finding["metadata"] = {"api_key": "synthetic-test-value"}
+        with self.assertRaises(CodeGuardError):
+            validate_finding(finding)
+
+    def test_full_finding_shape_rejects_schema_drift(self):
+        finding = synthetic_finding()
+        finding["unexpected"] = True
+        with self.assertRaises(CodeGuardError):
+            validate_finding(finding)
+
+        finding = synthetic_finding()
+        finding["location"] = {"path": "safe.py", "line": 0}
+        with self.assertRaises(CodeGuardError):
+            validate_finding(finding)
+
+        finding = synthetic_finding()
+        finding["created_at"] = "not-a-date"
+        with self.assertRaises(CodeGuardError):
+            validate_finding(finding)
+
+        finding = synthetic_finding()
+        finding["metadata"] = {"path": Path("not-json-safe")}
+        with self.assertRaises(CodeGuardError):
+            validate_finding(finding)
+
+    def test_terminal_controls_are_rejected_and_escaped(self):
+        finding = synthetic_finding()
+        finding["title"] = "safe\x1b[31mspoof"
+        with self.assertRaises(CodeGuardError):
+            validate_finding(finding)
+        self.assertEqual(terminal_safe("line1\nline2\x1b"), "line1\\x0aline2\\x1b")
+
+    def test_presentation_failure_is_sanitized(self):
+        import codeguard.cli as cli_module
+
+        original_present = cli_module.present
+
+        def explode(*_args, **_kwargs):
+            raise TypeError("SYNTHETIC_PRESENTATION_SECRET")
+
+        cli_module.present = explode
+        try:
+            code, output, errors = self.invoke(
+                "scan", "--project", str(self.root), "--format", "json"
+            )
+        finally:
+            cli_module.present = original_present
+
+        self.assertEqual(code, EXIT_INTERNAL)
+        self.assertNotIn("SYNTHETIC_PRESENTATION_SECRET", output + errors)
+        self.assertIn("scanner failed", errors)
 
 
 if __name__ == "__main__":
