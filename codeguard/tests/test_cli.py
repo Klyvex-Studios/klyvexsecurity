@@ -201,6 +201,53 @@ class CodeGuardCLITests(unittest.TestCase):
         with self.assertRaises(CodeGuardError):
             validate_finding(finding)
 
+    def test_sensitive_values_in_public_fields_are_rejected(self):
+        marker = "password" + "=" + "synthetic-fixture-only"
+        for field_name in (
+            "finding_id", "rule_version", "title", "description",
+            "category", "remediation",
+        ):
+            with self.subTest(field=field_name):
+                finding = synthetic_finding()
+                finding[field_name] = marker
+                with self.assertRaises(CodeGuardError):
+                    validate_finding(finding)
+
+        for field_name in ("type", "summary"):
+            with self.subTest(evidence_field=field_name):
+                finding = synthetic_finding()
+                finding["evidence"][0][field_name] = marker
+                with self.assertRaises(CodeGuardError):
+                    validate_finding(finding)
+
+        finding = synthetic_finding()
+        finding["location"] = {"path": marker}
+        with self.assertRaises(CodeGuardError):
+            validate_finding(finding)
+
+        finding = synthetic_finding()
+        finding["metadata"] = {"nested": {"notes": marker}}
+        with self.assertRaises(CodeGuardError):
+            validate_finding(finding)
+
+    def test_invalid_json_numbers_and_timestamps_fail_closed(self):
+        for created_at in (
+            "2026-10-01 00:00:00+00:00",
+            "2026-10-01T00:00:00",
+            "2026-13-01T00:00:00Z",
+        ):
+            with self.subTest(created_at=created_at):
+                finding = synthetic_finding()
+                finding["created_at"] = created_at
+                with self.assertRaises(CodeGuardError):
+                    validate_finding(finding)
+
+        for value in (float("nan"), float("inf")):
+            finding = synthetic_finding()
+            finding["metadata"] = {"measurement": value}
+            with self.assertRaises(CodeGuardError):
+                validate_finding(finding)
+
     def test_full_finding_shape_rejects_schema_drift(self):
         finding = synthetic_finding()
         finding["unexpected"] = True
