@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import unicodedata
 from typing import Sequence
 
 from .core import (
@@ -41,19 +42,35 @@ def parser_for_cli() -> argparse.ArgumentParser:
     return parser
 
 
+def terminal_safe(value: object) -> str:
+    """Render control characters visibly so terminal/CI logs cannot be spoofed."""
+    text = str(value)
+    return "".join(
+        char if unicodedata.category(char) != "Cc" else f"\\x{ord(char):02x}"
+        for char in text
+    )
+
+
 def present(report: dict[str, object], output_format: str) -> None:
     if output_format == "json":
         print(json.dumps(report, indent=2, sort_keys=True, ensure_ascii=True))
         return
-    print(f"Klyvex CodeGuard | {report['mode']} | {report['project_root']}")
+    print(
+        f"Klyvex CodeGuard | {terminal_safe(report['mode'])} | "
+        f"{terminal_safe(report['project_root'])}"
+    )
     print(f"Git repository: {'yes' if report['git_repository'] else 'no'}")
     if report["mode"] == "staged":
         print(f"Staged files: {report['staged_file_count']}")
-    print(f"Registered scanners: {', '.join(report['scanners']) or 'none'}")
+    scanners = ", ".join(terminal_safe(name) for name in report["scanners"]) or "none"
+    print(f"Registered scanners: {scanners}")
     print(f"Findings: {report['finding_count']}")
     for finding in report["findings"]:
-        print(f"- [{finding['severity']}] {finding['rule_id']}: {finding['title']}")
-    print(report["coverage_notice"])
+        print(
+            f"- [{terminal_safe(finding['severity'])}] "
+            f"{terminal_safe(finding['rule_id'])}: {terminal_safe(finding['title'])}"
+        )
+    print(terminal_safe(report["coverage_notice"]))
 
 
 def main(
@@ -73,6 +90,7 @@ def main(
     try:
         context = create_context(args.project, staged=args.command == "staged")
         report = build_report(args.command, context, registry)
+        present(report, args.format)
     except CodeGuardError as exc:
         print(f"klyvex: {exc}", file=sys.stderr)
         return EXIT_CONFIG
@@ -81,7 +99,6 @@ def main(
         print("klyvex: scanner failed; see local debug logs during development.", file=sys.stderr)
         return EXIT_INTERNAL
 
-    present(report, args.format)
     if args.command == "ci" and is_policy_failure(
         report["findings"], context.settings.fail_on
     ):
