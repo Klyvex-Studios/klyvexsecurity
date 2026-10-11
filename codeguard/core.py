@@ -32,9 +32,9 @@ SENSITIVE_METADATA_KEYS = {
     "private_key", "authorization", "credential", "credentials",
 }
 SENSITIVE_TEXT = re.compile(
-    r"(?i)(?:bearer\\s+[A-Za-z0-9._~+/=-]{8,}|"
+    r"(?i)(?:bearer\s+[A-Za-z0-9._~+/=-]{8,}|"
     r"(?:secret|password|passwd|token|api[_-]?key|private[_-]?key|authorization)"
-    r"\\s*[:=]\\s*\\S+)"
+    r"\s*[:=]\s*\S+)"
 )
 
 
@@ -183,6 +183,12 @@ def _validate_json_value(value: object, field_name: str) -> object:
 
 def _validate_timestamp(value: object) -> str:
     text = _validate_public_text(value, "created_at", allow_empty=False)
+    if re.fullmatch(
+        r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
+        r"(?:\\.[0-9]+)?(?:Z|[+-][0-9]{2}:[0-9]{2})",
+        text,
+    ) is None:
+        raise CodeGuardError("A scanner produced an invalid created_at timestamp.")
     try:
         parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
     except ValueError as exc:
@@ -292,7 +298,7 @@ def validate_finding(item: Mapping[str, object]) -> dict[str, object]:
         result["metadata"] = _validate_json_value(metadata, "metadata")
 
     try:
-        json.dumps(result, sort_keys=True, ensure_ascii=True)
+        json.dumps(result, sort_keys=True, ensure_ascii=True, allow_nan=False)
     except (TypeError, ValueError) as exc:
         raise CodeGuardError("A scanner produced a non-serializable Finding record.") from exc
     return result
