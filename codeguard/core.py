@@ -6,10 +6,13 @@ report must never be presented as evidence that a project is secure.
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import tomllib
+import unicodedata
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Callable, Iterable, Mapping
 
@@ -17,6 +20,23 @@ SCHEMA_VERSION = "0.1.0"
 SEVERITIES = ("informational", "low", "medium", "high", "critical")
 CONFIDENCES = ("confirmed", "likely", "possible", "requires_review")
 GIT_TIMEOUT_SECONDS = 10
+FINDING_FIELDS = {
+    "schema_version", "finding_id", "rule_id", "rule_version", "title",
+    "description", "severity", "confidence", "scope", "category", "location",
+    "evidence", "remediation", "metadata", "created_at",
+}
+LOCATION_FIELDS = {"path", "line", "column"}
+EVIDENCE_FIELDS = {"type", "summary", "value", "redacted"}
+SENSITIVE_METADATA_KEYS = {
+    "secret", "password", "passwd", "token", "api_key", "apikey",
+    "private_key", "authorization", "credential", "credentials",
+}
+SENSITIVE_TEXT = re.compile(
+    r"(?i)(?:bearer\\s+[A-Za-z0-9._~+/=-]{8,}|"
+    r"(?:secret|password|passwd|token|api[_-]?key|private[_-]?key|authorization)"
+    r"\\s*[:=]\\s*\\S+)"
+)
+
 
 
 class CodeGuardError(Exception):
@@ -125,41 +145,157 @@ def create_context(project: str | Path = ".", *, staged: bool = False) -> ScanCo
     return ScanContext(root=root, git_root=git_root, staged_paths=paths, settings=settings)
 
 
+def _validate_public_text(
+    value: object, field_name: str, *, allow_empty: bool = True
+) -> str:
+    if not isinstance(value, str) or (not allow_empty and not value):
+        raise CodeGuardError(f"A scanner produced an invalid {field_name}.")
+    if any(unicodedata.category(char) == "Cc" for char in value):
+        raise CodeGuardError(f"A scanner produced unsafe control characters in {field_name}.")
+    if SENSITIVE_TEXT.search(value):
+        raise CodeGuardError(f"A scanner attempted to expose sensitive text in {field_name}.")
+    return value
+
+
+def _validate_json_value(value: object, field_name: str) -> object:
+    if value is None or isinstance(value, (bool, int, float)):
+        return value
+    if isinstance(value, str):
+        return _validate_public_text(value, field_name)
+    if isinstance(value, list):
+        return [
+            _validate_json_value(element, f"{field_name}[]")
+            for element in value
+        ]
+    if isinstance(value, dict):
+        cleaned: dict[str, object] = {}
+        for key, element in value.items():
+            if not isinstance(key, str):
+                raise CodeGuardError(f"A scanner produced a non-string key in {field_name}.")
+            _validate_public_text(key, f"{field_name} key", allow_empty=False)
+            normalized_key = key.lower().replace("-", "_")
+            if normalized_key in SENSITIVE_METADATA_KEYS:
+                raise CodeGuardError(f"A scanner attempted to expose sensitive metadata in {field_name}.")
+            cleaned[key] = _validate_json_value(element, f"{field_name}.{key}")
+        return cleaned
+    raise CodeGuardError(f"A scanner produced a non-JSON value in {field_name}.")
+
+
+def _validate_timestamp(value: object) -> str:
+    text = _validate_public_text(value, "created_at", allow_empty=False)
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise CodeGuardError("A scanner produced an invalid created_at timestamp.") from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise CodeGuardError("A scanner produced a created_at timestamp without a timezone.")
+    return text
+
+
 def validate_finding(item: Mapping[str, object]) -> dict[str, object]:
-    """Fail closed on obviously malformed results before showing an untrusted finding."""
+    """Validate the complete shared Finding contract and return a safe copy."""
     required = {
         "schema_version", "finding_id", "rule_id", "rule_version", "title",
         "severity", "confidence", "scope", "evidence", "created_at",
     }
     if not isinstance(item, Mapping) or not required.issubset(item):
         raise CodeGuardError("A scanner produced an incomplete Finding record.")
+    unknown = set(item) - FINDING_FIELDS
+    if unknown:
+        raise CodeGuardError("A scanner produced unsupported Finding properties.")
+
     if item["schema_version"] != SCHEMA_VERSION or item["scope"] != "codeguard":
         raise CodeGuardError("A scanner produced an incompatible Finding record.")
     if item["severity"] not in SEVERITIES or item["confidence"] not in CONFIDENCES:
         raise CodeGuardError("A scanner produced an invalid Finding classification.")
-    if not isinstance(item["finding_id"], str) or not item["finding_id"]:
-        raise CodeGuardError("A scanner produced an invalid finding ID.")
-    if not isinstance(item["rule_id"], str) or re.fullmatch(
-        r"KLY-[A-Z0-9]+-[0-9]{3}", item["rule_id"]
-    ) is None:
+
+    finding_id = _validate_public_text(item["finding_id"], "finding_id", allow_empty=False)
+    rule_id = _validate_public_text(item["rule_id"], "rule_id", allow_empty=False)
+    if re.fullmatch(r"KLY-[A-Z0-9]+-[0-9]{3}", rule_id) is None:
         raise CodeGuardError("A scanner produced an invalid rule ID.")
-    for key in ("rule_version", "title", "created_at"):
-        if not isinstance(item[key], str) or not item[key]:
-            raise CodeGuardError("A scanner produced an invalid Finding field.")
+
+    result: dict[str, object] = {
+        "schema_version": SCHEMA_VERSION,
+        "finding_id": finding_id,
+        "rule_id": rule_id,
+        "rule_version": _validate_public_text(
+            item["rule_version"], "rule_version", allow_empty=False
+        ),
+        "title": _validate_public_text(item["title"], "title", allow_empty=False),
+        "severity": item["severity"],
+        "confidence": item["confidence"],
+        "scope": "codeguard",
+        "created_at": _validate_timestamp(item["created_at"]),
+    }
+
+    for key in ("description", "category", "remediation"):
+        if key in item:
+            result[key] = _validate_public_text(item[key], key)
+
+    if "location" in item:
+        location = item["location"]
+        if location is None:
+            result["location"] = None
+        elif isinstance(location, dict):
+            if set(location) - LOCATION_FIELDS:
+                raise CodeGuardError("A scanner produced unsupported location properties.")
+            clean_location: dict[str, object] = {}
+            if "path" in location:
+                clean_location["path"] = _validate_public_text(location["path"], "location.path")
+            for key in ("line", "column"):
+                if key in location:
+                    value = location[key]
+                    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                        raise CodeGuardError(f"A scanner produced an invalid location.{key}.")
+                    clean_location[key] = value
+            result["location"] = clean_location
+        else:
+            raise CodeGuardError("A scanner produced a malformed location.")
+
     evidence = item["evidence"]
     if not isinstance(evidence, list) or not evidence:
         raise CodeGuardError("A scanner produced a Finding without evidence.")
+    clean_evidence: list[dict[str, object]] = []
     for element in evidence:
-        if (not isinstance(element, dict)
-            or not isinstance(element.get("type"), str)
-            or not isinstance(element.get("summary"), str)
-            or not element["summary"]):
+        if not isinstance(element, dict) or set(element) - EVIDENCE_FIELDS:
             raise CodeGuardError("A scanner produced malformed evidence.")
-        # Defensive default: no scanner may emit an unredacted string value.
-        if isinstance(element.get("value"), str) and element.get("redacted") is not True:
-            raise CodeGuardError("A scanner attempted to emit unredacted text evidence.")
-    return dict(item)
+        if "type" not in element or "summary" not in element:
+            raise CodeGuardError("A scanner produced malformed evidence.")
+        clean_element: dict[str, object] = {
+            "type": _validate_public_text(element["type"], "evidence.type"),
+            "summary": _validate_public_text(
+                element["summary"], "evidence.summary", allow_empty=False
+            ),
+        }
+        redacted = element.get("redacted", False)
+        if not isinstance(redacted, bool):
+            raise CodeGuardError("A scanner produced an invalid evidence.redacted flag.")
+        if "redacted" in element:
+            clean_element["redacted"] = redacted
+        if "value" in element:
+            value = element["value"]
+            if redacted:
+                clean_element["value"] = "<redacted>"
+            elif isinstance(value, str):
+                raise CodeGuardError("A scanner attempted to emit unredacted text evidence.")
+            elif value is None or isinstance(value, (bool, int, float)):
+                clean_element["value"] = value
+            else:
+                raise CodeGuardError("A scanner produced an invalid evidence.value.")
+        clean_evidence.append(clean_element)
+    result["evidence"] = clean_evidence
 
+    if "metadata" in item:
+        metadata = item["metadata"]
+        if not isinstance(metadata, dict):
+            raise CodeGuardError("A scanner produced malformed metadata.")
+        result["metadata"] = _validate_json_value(metadata, "metadata")
+
+    try:
+        json.dumps(result, sort_keys=True, ensure_ascii=True)
+    except (TypeError, ValueError) as exc:
+        raise CodeGuardError("A scanner produced a non-serializable Finding record.") from exc
+    return result
 
 class ScannerRegistry:
     def __init__(self) -> None:
