@@ -185,7 +185,7 @@ def _validate_timestamp(value: object) -> str:
     text = _validate_public_text(value, "created_at", allow_empty=False)
     if re.fullmatch(
         r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
-        r"(?:\\.[0-9]+)?(?:Z|[+-][0-9]{2}:[0-9]{2})",
+        r"(?:\.[0-9]+)?(?:Z|[+-][0-9]{2}:[0-9]{2})",
         text,
     ) is None:
         raise CodeGuardError("A scanner produced an invalid created_at timestamp.")

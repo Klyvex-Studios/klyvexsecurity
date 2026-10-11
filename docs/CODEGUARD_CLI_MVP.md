@@ -94,6 +94,8 @@ policy decisions, raw credential printing, or SAST/data-flow analysis.
 - Full watch mode and incremental rescans remain Issue #6.
 - Supported PHP/Node vulnerabilities are not automatically detected.
 
+Timestamps in findings use RFC 3339 with an explicit timezone; optional fractional seconds are supported (for example `2026-10-11T12:34:56.123Z`).
+
 ## Local validation
 
 ```bash
