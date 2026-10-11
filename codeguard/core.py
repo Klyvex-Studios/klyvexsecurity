@@ -150,7 +150,7 @@ def _validate_public_text(
 ) -> str:
     if not isinstance(value, str) or (not allow_empty and not value):
         raise CodeGuardError(f"A scanner produced an invalid {field_name}.")
-    if any(unicodedata.category(char) == "Cc" for char in value):
+    if any(unicodedata.category(char) in ("Cc", "Cf") for char in value):
         raise CodeGuardError(f"A scanner produced unsafe control characters in {field_name}.")
     if SENSITIVE_TEXT.search(value):
         raise CodeGuardError(f"A scanner attempted to expose sensitive text in {field_name}.")
@@ -176,7 +176,7 @@ def _validate_json_value(value: object, field_name: str) -> object:
             normalized_key = key.lower().replace("-", "_")
             if normalized_key in SENSITIVE_METADATA_KEYS:
                 raise CodeGuardError(f"A scanner attempted to expose sensitive metadata in {field_name}.")
-            cleaned[key] = _validate_json_value(element, f"{field_name}.{key}")
+            cleaned[key] = _validate_json_value(element, "metadata value")
         return cleaned
     raise CodeGuardError(f"A scanner produced a non-JSON value in {field_name}.")
 
