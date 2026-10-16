@@ -169,6 +169,30 @@ class CodeGuardCLITests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertNotIn("SIMULATED_SECRET_SHOULD_NOT_LEAK", output + errors)
 
+    def test_scanner_exceptions_are_sanitized(self):
+        def fail_now(_):
+            raise CodeGuardError("synthetic scanner diagnostic")
+
+        def fail_during_iteration(_):
+            yield synthetic_finding()
+            raise CodeGuardError("synthetic scanner diagnostic")
+
+        for scanner_name, callback in (
+            ("eager", fail_now),
+            ("lazy", fail_during_iteration),
+        ):
+            with self.subTest(scanner=scanner_name):
+                registry = ScannerRegistry()
+                registry.register(Scanner(scanner_name, callback))
+                code, output, errors = self.invoke(
+                    "scan", "--project", str(self.root), "--format", "json",
+                    registry=registry,
+                )
+                self.assertEqual(code, EXIT_INTERNAL)
+                self.assertEqual(output, "")
+                self.assertNotIn("synthetic scanner diagnostic", errors)
+                self.assertIn("scanner failed", errors)
+
     def test_invalid_finding_is_policy_config_error(self):
         registry = ScannerRegistry()
         registry.register(Scanner("bad-fixture", lambda _: [{"oops": True}]))
