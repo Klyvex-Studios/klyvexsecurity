@@ -70,8 +70,9 @@ invalid structure fail the run rather than silently succeeding.
 The Finding boundary rejects unexpected keys, invalid locations, invalid
 timestamps, control characters, non-JSON values and recognizable credential-like
 strings. String-valued evidence is never emitted unredacted; when evidence has
-`redacted = true`, its value is replaced with `<redacted>` rather than trusting
-the flag. Metadata is recursively validated, and presentation failures return
+`redacted = true`, its original value must first satisfy the shared schema's
+primitive value types (string, number, boolean, or null), before being replaced
+with `<redacted>`. Arrays, objects, and non-finite numbers are rejected. Metadata is recursively validated, and presentation failures return
 a sanitized error instead of a traceback.
 
 **Privacy limitation:** pattern checks cannot recognize every possible secret.

@@ -190,6 +190,32 @@ class CodeGuardCLITests(unittest.TestCase):
         self.assertEqual(cleaned["evidence"][0]["value"], "<redacted>")
         self.assertNotIn("synthetic-test-value", rendered)
 
+    def test_redacted_evidence_validates_original_value_type(self):
+        for value in ({"nested": "fixture"}, ["fixture"], Path("fixture"),
+                      float("nan"), float("inf"), -float("inf")):
+            with self.subTest(value_type=type(value).__name__):
+                finding = synthetic_finding()
+                finding["evidence"] = [{
+                    "type": "fixture",
+                    "summary": "Synthetic only",
+                    "value": value,
+                    "redacted": True,
+                }]
+                with self.assertRaises(CodeGuardError):
+                    validate_finding(finding)
+
+        for value in (None, True, 3, 1.25, "synthetic-fixture"):
+            with self.subTest(value_type=type(value).__name__):
+                finding = synthetic_finding()
+                finding["evidence"] = [{
+                    "type": "fixture",
+                    "summary": "Synthetic only",
+                    "value": value,
+                    "redacted": True,
+                }]
+                result = validate_finding(finding)
+                self.assertEqual(result["evidence"][0]["value"], "<redacted>")
+
     def test_sensitive_text_and_metadata_are_rejected(self):
         finding = synthetic_finding()
         finding["title"] = "password=synthetic-test-value"

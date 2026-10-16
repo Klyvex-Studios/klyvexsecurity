@@ -7,6 +7,7 @@ report must never be presented as evidence that a project is secure.
 from __future__ import annotations
 
 import json
+import math
 import re
 import subprocess
 import tomllib
@@ -281,6 +282,10 @@ def validate_finding(item: Mapping[str, object]) -> dict[str, object]:
         if "value" in element:
             value = element["value"]
             if redacted:
+                if not (value is None or isinstance(value, (str, int, float, bool))):
+                    raise CodeGuardError("A scanner produced an invalid evidence.value.")
+                if isinstance(value, float) and not math.isfinite(value):
+                    raise CodeGuardError("A scanner produced an invalid evidence.value.")
                 clean_element["value"] = "<redacted>"
             elif isinstance(value, str):
                 raise CodeGuardError("A scanner attempted to emit unredacted text evidence.")
