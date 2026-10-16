@@ -82,6 +82,8 @@ and validate their own redaction with dedicated synthetic fixtures. The
 orchestrator's safeguards are a second line of defense, not a substitute for
 rule-specific privacy tests.
 
+Terminal output escapes ASCII controls, Unicode format controls (including bidirectional markers), and Unicode line separators in displayed paths and finding text. This prevents misleading terminal and CI-log rendering without modifying the JSON finding contract.
+
 The output sorts scanner names and findings deterministically. This is a
 local-first skeleton with no network endpoints, source upload, autonomous
 policy decisions, raw credential printing, or SAST/data-flow analysis.
