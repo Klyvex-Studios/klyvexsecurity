@@ -46,7 +46,7 @@ def terminal_safe(value: object) -> str:
     """Render control characters visibly so terminal/CI logs cannot be spoofed."""
     text = str(value)
     return "".join(
-        char if unicodedata.category(char) != "Cc" else f"\\x{ord(char):02x}"
+        char if unicodedata.category(char) not in ("Cc", "Cf", "Cs", "Zl", "Zp") else ascii(char)[1:-1]
         for char in text
     )
 
