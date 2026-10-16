@@ -53,7 +53,7 @@ are imported from this file.
 | Code | Meaning |
 | ---- | ------- |
 | 0 | Execution successful; not a guarantee of safety |
-| 1 | Internal scanner failure (sanitized message) |
+| 1 | Internal scanner failure (sanitized message, including generator errors) |
 | 2 | CI severity threshold exceeded |
 | 3 | Invalid project, config, staged context, or finding contract |
 | 4 | Feature deliberately not implemented (`dev`) |
