@@ -329,7 +329,20 @@ class ScannerRegistry:
         findings: list[dict[str, object]] = []
         seen: set[str] = set()
         for name in self.names:
-            for raw in self._scanners[name].run(context):
+            # Scanner implementations are not trusted to supply safe exception text.
+            # Catch both eager and lazy execution failures, but preserve our own
+            # contract-validation errors (which use fixed, sanitized messages).
+            try:
+                iterator = iter(self._scanners[name].run(context))
+            except Exception:
+                raise RuntimeError("Scanner execution failed.") from None
+            while True:
+                try:
+                    raw = next(iterator)
+                except StopIteration:
+                    break
+                except Exception:
+                    raise RuntimeError("Scanner execution failed.") from None
                 finding = validate_finding(raw)
                 identity = str(finding["finding_id"])
                 if identity in seen:
