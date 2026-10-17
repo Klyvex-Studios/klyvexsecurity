@@ -107,9 +107,11 @@ def discover_project(path: str | Path = ".") -> tuple[Path, Path | None]:
 
 def load_settings(root: Path) -> Settings:
     file = root / ".klyvex.toml"
+    if file.is_symlink():
+        raise CodeGuardError(".klyvex.toml must be a regular, non-symlink file.")
     if not file.exists():
         return Settings()
-    if not file.is_file() or file.is_symlink():
+    if not file.is_file():
         raise CodeGuardError(".klyvex.toml must be a regular, non-symlink file.")
     try:
         with file.open("rb") as stream:

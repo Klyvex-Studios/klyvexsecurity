@@ -45,8 +45,9 @@ fail_on = "high"
 ```
 
 Allowed values: `informational`, `low`, `medium`, `high`, `critical`.
-Unknown keys and malformed configuration are rejected. No plugins or code
-are imported from this file.
+Unknown keys, malformed configuration, and symlinked `.klyvex.toml` files
+(including dangling symlinks) are rejected rather than silently falling back
+to defaults. No plugins or code are imported from this file.
 
 ## Exit codes
 

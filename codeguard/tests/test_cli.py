@@ -136,6 +136,17 @@ class CodeGuardCLITests(unittest.TestCase):
         with self.assertRaises(CodeGuardError):
             load_settings(self.root)
 
+    def test_dangling_config_symlink_is_rejected(self):
+        link = self.root / ".klyvex.toml"
+        try:
+            link.symlink_to(self.root / "missing-config.toml")
+        except (OSError, NotImplementedError):
+            self.skipTest("Symlink creation unavailable")
+        self.assertTrue(link.is_symlink())
+        self.assertFalse(link.exists())
+        with self.assertRaisesRegex(CodeGuardError, "non-symlink"):
+            load_settings(self.root)
+
     def test_no_secret_content_is_read_or_returned(self):
         secret = "test_secret_NEVER_PRINT"
         (self.root / ".env").write_text(f"SECRET={secret}", encoding="utf-8")
