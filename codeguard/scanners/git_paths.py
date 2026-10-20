@@ -14,6 +14,11 @@ _SAMPLE_SUFFIXES = (".example", ".sample", ".template", ".dist")
 _PRIVATE_NAMES = {"id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"}
 _EXPORT_SUFFIXES = (".sql", ".sql.gz", ".dump", ".bak", ".backup")
 _LOG_SUFFIXES = (".log",)
+_DATA_SUFFIXES = (".sqlite", ".sqlite3", ".db")
+_KEY_SUFFIXES = (".p12", ".pfx", ".key")
+_ARCHIVE_SUFFIXES = (".zip", ".tar.gz", ".tgz", ".7z")
+_ARCHIVE_HINTS = ("backup", "dump", "database", "db-", "db_", "export")
+_DATA_HINTS = ("customer", "client", "employee", "payroll", "users", "production")
 
 
 def _classify(path: bytes) -> tuple[str, str] | None:
@@ -27,8 +32,14 @@ def _classify(path: bytes) -> tuple[str, str] | None:
         return None
     if name == ".env" or name.startswith(".env.") or name in _PRIVATE_NAMES:
         return ("high", "configuration-or-key filename")
-    if name.endswith(_EXPORT_SUFFIXES):
+    if name.endswith(_KEY_SUFFIXES):
+        return ("high", "private-key-or-keystore filename")
+    if name.endswith(_EXPORT_SUFFIXES + _DATA_SUFFIXES):
         return ("medium", "data-export-or-backup filename")
+    if name.endswith(".csv") and any(hint in name for hint in _DATA_HINTS):
+        return ("medium", "potential-personal-data-export filename")
+    if name.endswith(_ARCHIVE_SUFFIXES) and any(hint in name for hint in _ARCHIVE_HINTS):
+        return ("medium", "potential-backup-archive filename")
     if name.endswith(_LOG_SUFFIXES):
         return ("low", "log filename")
     return None

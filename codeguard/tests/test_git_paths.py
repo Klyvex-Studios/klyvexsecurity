@@ -148,5 +148,50 @@ class GitPathScannerTests(unittest.TestCase):
         self.assertEqual(output, self.invoke("scan")[1])
 
 
+    def test_sensitive_artifact_filename_matrix(self):
+        from codeguard.scanners.git_paths import _classify
+
+        safe = (
+            "bundle.zip", "frontend.tar.gz", "public.crt",
+            "certificate.pem", "README.csv", "public.key.example",
+            "fixtures.sqlite.example", "backup.zip.sample",
+        )
+        candidates = {
+            "db.sqlite": "medium",
+            "data.sqlite3": "medium",
+            "customer-export.csv": "medium",
+            "employee_roster.csv": "medium",
+            "db-backup.zip": "medium",
+            "db_export.tgz": "medium",
+            "deployment.key": "high",
+            "client.p12": "high",
+            "bundle.pfx": "high",
+        }
+        for name in safe:
+            with self.subTest(safe=name):
+                self.assertIsNone(_classify(("fixtures/" + name).encode("utf-8")))
+        for name, severity in candidates.items():
+            with self.subTest(candidate=name):
+                result = _classify(("fixtures/" + name).encode("utf-8"))
+                self.assertIsNotNone(result)
+                self.assertEqual(result[0], severity)
+
+    def test_sensitive_artifact_cli_privacy_and_determinism(self):
+        candidates = ("db.sqlite", "customer-export.csv", "db-backup.zip", "client.p12")
+        for name in candidates:
+            (self.root / name).write_text("SYNTHETIC_FIXTURE_ONLY", encoding="utf-8")
+        self.git("add", *candidates)
+        code, output, errors = self.invoke("scan")
+        self.assertEqual(code, EXIT_OK)
+        data = json.loads(output)
+        findings = [item for item in data["findings"] if item["rule_id"] == "KLY-GIT-001"]
+        self.assertEqual(len(findings), len(candidates))
+        self.assertTrue(all(item["confidence"] == "possible" for item in findings))
+        for name in candidates:
+            self.assertNotIn(name, output + errors)
+        self.assertNotIn("SYNTHETIC_FIXTURE_ONLY", output + errors)
+        self.assertEqual(output, self.invoke("scan")[1])
+
+
 if __name__ == "__main__":
     unittest.main()
