@@ -1,19 +1,45 @@
-# Git metadata scanner specification (Issue #5, partial)
+# Git metadata scanner — Issue #5 partial implementation
 
-This checkpoint defines local Git-index checks without reading or exporting source contents.
+## Current shipped scope
 
-## Scope
+The local CodeGuard CLI enables `git-path-metadata` for Git repositories in
+`scan`, `staged`, and `ci`. It is a deterministic **filename-only heuristic**:
 
-- Identify tracked environment configuration files, key-like filenames, backup archives, logs, and possible production-data exports.
-- In staged mode inspect only changed Git-index paths, not unstaged working-tree files.
-- Report missing ignore coverage separately from confirmed tracked-file evidence.
-- Keep all findings deterministic and redact any sensitive path component.
-- Treat filename-only evidence as heuristic unless the Git-tracked status itself is the finding.
+- `scan` / `ci` enumerate Git-tracked index paths with `git ls-files -z`.
+- `staged` uses changed paths from the Git index. An empty staged index yields
+  **zero staged findings**, even if sensitive filenames are tracked elsewhere.
+- Candidate environment configurations and private-key filenames are high severity;
+  backup/export filenames are medium; log filenames are low.
+- Sample filenames such as `.env.example` are excluded to reduce false positives.
+- All findings use `KLY-GIT-001`, `confidence=possible`; Git tracking is
+  established, but filename sensitivity alone is **not** credential exposure proof.
+- Reports contain no filename, file contents, or credential. A stable SHA-256
+  path digest supports local deduplication; it is not a privacy guarantee
+  against guessed filenames. The user should inspect flagged paths locally.
+- Git commands run locally without a shell, network or repository hooks.
+  Non-Git projects retain explicit no-scanner coverage notices.
 
-## Acceptance gate
+## Verification
 
-Before implementation is enabled, add safe and vulnerable synthetic Git fixtures, false-positive checks, staged-vs-working-tree regression tests, and CI verification. No credential bytes should appear in output.
+Run on Python 3.11 and 3.13:
 
-## Non-goals
+```bash
+python -m unittest discover -s codeguard/tests -v
+python scripts/validate_schemas.py
+klyvex scan --project . --format json
+klyvex staged --project . --format json
+```
 
-This is not a claim that source-value detection, watch mode, dependency analysis, or all of Issue #5 is complete. Do not close Issue #5 on this documentation alone.
+`test_git_paths.py` includes synthetic tracked/staged/safe fixtures,
+confirmation that sample filenames are ignored, staged-index isolation,
+deterministic output, and absence of known fixture content/path strings.
+A review of false positives is still needed before broad rule enablement.
+
+## Explicitly not yet implemented
+
+Source-value/credential detection, ignore-policy coverage, sensitive structured
+test data, full archive/deployment artifact inspection and real secret fixture
+detection remain outstanding under Issue #5. This is a **partial checkpoint**,
+not completion of that issue; the PR must not close Issue #5 by itself.
+
+CLI output is not a proof that unreported repositories are secure.
