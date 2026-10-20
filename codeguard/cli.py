@@ -85,10 +85,13 @@ def main(
         )
         return EXIT_UNAVAILABLE
 
-    if registry is None:
-        registry = ScannerRegistry()
     try:
         context = create_context(args.project, staged=args.command == "staged")
+        if registry is None:
+            registry = ScannerRegistry()
+            if context.git_root is not None:
+                from .scanners.git_paths import scanner as git_path_scanner
+                registry.register(git_path_scanner(staged_only=args.command == "staged"))
         report = build_report(args.command, context, registry)
         present(report, args.format)
     except CodeGuardError as exc:
