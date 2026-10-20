@@ -50,3 +50,20 @@ GitHub Actions run `39494687114` completed its Python 3.11 and 3.13 jobs
 successfully on code commit `bc72a3d65d0837636bbee279b2263b786f1c53f3`.
 Both jobs passed schema validation, CodeGuard unit tests, and CLI entry-point
 checks. This does not substitute for review or upstream PR merges.
+
+## Pull request and current acceptance checkpoint
+
+- Stacked PR: #19, targeting the open PR #18 branch; PR #18 itself
+  depends on open PR #17. These are not independently merge-ready.
+- Head `ef65dfde83c7ebb505001add9f12263bb4e03191` passed GitHub
+  Actions run `39501856208` on Python 3.11 and Python 3.13.
+  Both jobs completed schema validation, unit tests and CLI entry-point
+  checks successfully.
+- Human review remains pending; the automated critical-review status is
+  pending because Copilot review quota has been exhausted.
+- This PR is only a partial Issue #5 checkpoint and must not close #5.
+
+The GitHub connector rejected attempts to update the PR description or
+post an acceptance comment; this in-repository note preserves the results
+for reviewers. The latest documentation-only commit requires its own CI
+verification before a final green-head claim can be made.
