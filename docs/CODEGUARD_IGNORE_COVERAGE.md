@@ -24,7 +24,8 @@ a credential is present or that a repository has been compromised.
 ## Acceptance and limitations
 
 Synthetic tests cover no ignore policy, partial ignore policy, full ignore
-policy, stable low-severity reporting and staged-mode isolation. Validate
+policy, explicit negation precedence, personal-excludes isolation, stable
+low-severity reporting and staged-mode isolation. Validate
 with `python -m unittest discover -s codeguard/tests -v` on Python 3.11
 and 3.13, plus shared schema validation.
 
@@ -38,3 +39,7 @@ The fixtures are not a measured real-world false-positive rate. Before
 claiming Issue #5 complete, evaluate real authorized repositories and add
 content-based secret detection, sensitive-data fixtures, and other
 deployment-artifact checks. Do not close Issue #5 on this checkpoint.
+
+Note: `.git/info/exclude` still participates in the effective local result, but
+is not shared in version control. Teams should review checked-in `.gitignore`
+separately before claiming portable coverage across developer machines.
