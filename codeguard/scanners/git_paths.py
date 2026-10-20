@@ -6,8 +6,6 @@ No file content, path or credential is included in any finding.
 from __future__ import annotations
 
 import hashlib
-from pathlib import PurePosixPath
-
 from codeguard.core import (
     CodeGuardError, SCHEMA_VERSION, ScanContext, Scanner, _git,
 )
@@ -31,15 +29,13 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     return None
 
 
-def run_git_path_checks(context: ScanContext):
+def run_git_path_checks(context: ScanContext, *, staged_only: bool = False):
     """Report tracked or staged artifact names without exposing any path bytes."""
     if context.git_root is None:
         return []
-    if context.staged_paths:
+    if staged_only:
         paths = [path.encode("utf-8", "surrogateescape") for path in context.staged_paths]
     else:
-        # Staged mode with an empty index must not silently scan tracked files.
-        # This scanner is invoked with staged_only=True for staged command.
         result = _git(context.git_root, "ls-files", "-z")
         if result is None or result.returncode != 0:
             raise CodeGuardError("Unable to enumerate Git-tracked file metadata.")
@@ -70,5 +66,5 @@ def run_git_path_checks(context: ScanContext):
     return findings
 
 
-def scanner() -> Scanner:
-    return Scanner("git-path-metadata", run_git_path_checks)
+def scanner(*, staged_only: bool = False) -> Scanner:
+    return Scanner("git-path-metadata", lambda context: run_git_path_checks(context, staged_only=staged_only))
