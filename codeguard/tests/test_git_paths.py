@@ -98,5 +98,53 @@ class GitPathScannerTests(unittest.TestCase):
         self.assertTrue(all(item["confidence"] == "possible" for item in data))
 
 
+    def test_filename_boundary_false_positive_matrix(self):
+        # A bounded synthetic matrix: these are classification expectations,
+        # not an estimate of the false-positive rate on real repositories.
+        from codeguard.scanners.git_paths import _classify
+
+        safe = (
+            ".env.example", ".env.sample", ".env.template", ".env.dist",
+            ".env.sample.local", ".env.template.dev", ".env.example.production",
+            "service.env.example", "config.json", "README.md",
+            "fixture.sql.example", "app.log.sample",
+        )
+        candidates = {
+            ".env": "high",
+            ".env.production": "high",
+            ".env.examplex": "high",
+            ".env.samplex": "high",
+            "id_rsa": "high",
+            "id_ed25519": "high",
+            "db.sql": "medium",
+            "db.sql.gz": "medium",
+            "debug.log": "low",
+        }
+        self.assertEqual(len(safe), 12)
+        self.assertEqual(len(candidates), 9)
+        for name in safe:
+            with self.subTest(safe=name):
+                self.assertIsNone(_classify(("fixtures/" + name).encode("utf-8")))
+        for name, severity in candidates.items():
+            with self.subTest(candidate=name):
+                classification = _classify(("fixtures/" + name).encode("utf-8"))
+                self.assertIsNotNone(classification)
+                self.assertEqual(classification[0], severity)
+
+    def test_sample_boundaries_through_cli(self):
+        samples = (".env.example", ".env.sample.local", ".env.template.dev")
+        for name in samples + (".env.examplex",):
+            (self.root / name).write_text("SYNTHETIC_ONLY", encoding="utf-8")
+        self.git("add", *samples, ".env.examplex")
+        code, output, errors = self.invoke("scan")
+        self.assertEqual(code, EXIT_OK)
+        findings = json.loads(output)["findings"]
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]["severity"], "high")
+        for name in samples + (".env.examplex",):
+            self.assertNotIn(name, output + errors)
+        self.assertEqual(output, self.invoke("scan")[1])
+
+
 if __name__ == "__main__":
     unittest.main()
