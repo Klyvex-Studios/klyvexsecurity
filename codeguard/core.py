@@ -116,7 +116,7 @@ def load_settings(root: Path) -> Settings:
     try:
         with file.open("rb") as stream:
             config = tomllib.load(stream)
-    except (OSError, tomllib.TOMLDecodeError) as exc:
+    except (OSError, UnicodeError, tomllib.TOMLDecodeError) as exc:
         raise CodeGuardError("Unable to read or parse .klyvex.toml.") from exc
     if set(config) != {"codeguard"}:
         raise CodeGuardError("Config must contain only a [codeguard] table.")
