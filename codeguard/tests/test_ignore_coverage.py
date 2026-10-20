@@ -32,3 +32,16 @@ class IgnoreCoverageTests(unittest.TestCase):
             self.assertEqual(first[0]["confidence"], "possible")
             self.assertEqual(first[0]["severity"], "low")
 
+
+    def test_personal_excludes_do_not_mask_missing_project_policy(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            excludes = root / "personal-excludes"
+            excludes.write_text(".env*\n", encoding="utf-8")
+            subprocess.run(
+                ["git", "-C", str(root), "config", "--local",
+                 "core.excludesFile", str(excludes)], check=True
+            )
+            finding = run_ignore_coverage(create_context(root))[0]
+            self.assertEqual(finding["metadata"]["uncovered_probe_count"], 2)
