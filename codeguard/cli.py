@@ -92,6 +92,9 @@ def main(
             if context.git_root is not None:
                 from .scanners.git_paths import scanner as git_path_scanner
                 registry.register(git_path_scanner(staged_only=args.command == "staged"))
+                if args.command in ("scan", "ci"):
+                    from .scanners.ignore_coverage import scanner as ignore_scanner
+                    registry.register(ignore_scanner())
         report = build_report(args.command, context, registry)
         present(report, args.format)
     except CodeGuardError as exc:
