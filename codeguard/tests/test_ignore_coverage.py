@@ -1,0 +1,20 @@
+"""Synthetic local Git ignore policy regression tests."""
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from codeguard.core import create_context
+from codeguard.scanners.ignore_coverage import run_ignore_coverage
+
+class IgnoreCoverageTests(unittest.TestCase):
+    def test_policy_probes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            result = run_ignore_coverage(create_context(root))
+            self.assertEqual(result[0]["metadata"]["uncovered_probe_count"], 2)
+            (root / ".gitignore").write_text(".env\n", encoding="utf-8")
+            result = run_ignore_coverage(create_context(root))
+            self.assertEqual(result[0]["metadata"]["uncovered_probe_count"], 1)
+            (root / ".gitignore").write_text(".env*\n", encoding="utf-8")
+            self.assertEqual(run_ignore_coverage(create_context(root)), [])
