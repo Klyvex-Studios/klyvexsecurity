@@ -35,12 +35,11 @@ klyvex staged --project . --format json
 `test_git_paths.py` includes synthetic tracked/staged/safe fixtures,
 confirmation that sample filenames are ignored, staged-index isolation,
 deterministic output, and absence of known fixture content/path strings.
-A local classifier-only synthetic matrix (12 safe examples, 9 candidate names)
-reported 0 false positives and 0 false negatives for those examples on
-2026-10-20. This is **not** a measured real-world false-positive rate.
-The new sample-boundary behavior has not been added to the repository test suite
-because GitHub rejected the test-file write; that regression gate remains open.
-A real-world false-positive review is still needed before broad rule enablement.
+The committed regression suite now exercises a 21-case synthetic filename
+matrix (12 known-safe examples and 9 candidate filenames), plus an end-to-end
+CLI check that distinguishes `.env.examplex` from actual example templates.
+This fixture matrix is **not** a measured real-world false-positive rate.
+Real-world false-positive review is still needed before broad rule enablement.
 
 ## Explicitly not yet implemented
 
