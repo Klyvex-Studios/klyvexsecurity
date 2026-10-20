@@ -1,5 +1,9 @@
 """Synthetic local Git ignore policy regression tests."""
 import subprocess
+import contextlib
+import io
+import json
+from codeguard.cli import EXIT_OK, main
 import tempfile
 import unittest
 from pathlib import Path
@@ -45,3 +49,18 @@ class IgnoreCoverageTests(unittest.TestCase):
             )
             finding = run_ignore_coverage(create_context(root))[0]
             self.assertEqual(finding["metadata"]["uncovered_probe_count"], 2)
+
+    def test_cli_mode_boundaries(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            for mode in ("scan", "ci", "staged"):
+                output, errors = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
+                    status = main([mode, "--project", str(root), "--format", "json"])
+                self.assertEqual(status, EXIT_OK)
+                self.assertEqual(errors.getvalue(), "")
+                document = json.loads(output.getvalue())
+                ids = [item["rule_id"] for item in document["findings"]]
+                self.assertEqual(ids, [] if mode == "staged" else ["KLY-GIT-002"])
+                self.assertNotIn(".env.production", output.getvalue())
