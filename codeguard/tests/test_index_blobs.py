@@ -86,6 +86,30 @@ class GitIndexInventoryTests(unittest.TestCase):
                  f"160000,{oid},vendor/submodule")
         self.assertEqual(regular_index_blobs(create_context(self.root)), ())
 
+    def test_inventory_output_limit_fails_closed(self):
+        from unittest.mock import patch
+        from codeguard.core import CodeGuardError
+
+        (self.root / "synthetic.txt").write_text("fixture", encoding="utf-8")
+        self.git("add", "synthetic.txt")
+        with patch("codeguard.scanners.index_blobs.MAX_INDEX_OUTPUT_BYTES", 1):
+            with self.assertRaisesRegex(CodeGuardError, "supported output limit") as raised:
+                regular_index_blobs(create_context(self.root))
+        self.assertNotIn("synthetic.txt", str(raised.exception))
+
+    def test_inventory_record_limit_fails_closed(self):
+        from unittest.mock import patch
+        from codeguard.core import CodeGuardError
+
+        for name in ("synthetic-a.txt", "synthetic-b.txt"):
+            (self.root / name).write_text("fixture", encoding="utf-8")
+        self.git("add", "synthetic-a.txt", "synthetic-b.txt")
+        with patch("codeguard.scanners.index_blobs.MAX_INDEX_RECORDS", 1):
+            with self.assertRaisesRegex(CodeGuardError, "supported record limit") as raised:
+                regular_index_blobs(create_context(self.root))
+        self.assertNotIn("synthetic-a.txt", str(raised.exception))
+        self.assertNotIn("synthetic-b.txt", str(raised.exception))
+
     def test_non_git_project_has_no_index_blobs(self):
         with tempfile.TemporaryDirectory() as other:
             self.assertEqual(regular_index_blobs(create_context(other)), ())
