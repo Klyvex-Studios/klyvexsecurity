@@ -19,9 +19,9 @@ class GitIndexInventoryTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
 
-    def git(self, *args):
+    def git(self, *args, input_data=None):
         return subprocess.run(["git", "-C", str(self.root), *args],
-                              check=True, capture_output=True)
+                              input=input_data, check=True, capture_output=True)
 
     def test_index_object_is_stable_when_worktree_changes(self):
         file = self.root / "config.py"
@@ -70,6 +70,21 @@ class GitIndexInventoryTests(unittest.TestCase):
         self.git("update-index", "--chmod=+x", "script.sh")
         entries = regular_index_blobs(create_context(self.root))
         self.assertEqual([item.path for item in entries], [b"script.sh"])
+
+    def test_unmerged_index_stages_are_excluded(self):
+        payload = self.git("hash-object", "-w", "--stdin")
+        # The empty synthetic blob is sufficient for Git-index metadata tests.
+        oid = payload.stdout.decode("ascii").strip()
+        self.git("update-index", "--add", "--index-info",
+                 input_data=(f"100644 {oid} 1\\tconflict.txt\\n"
+                             f"100644 {oid} 2\\tconflict.txt\\n").encode("ascii"))
+        self.assertEqual(regular_index_blobs(create_context(self.root)), ())
+
+    def test_submodule_gitlink_is_not_a_regular_blob(self):
+        oid = self.git("hash-object", "-w", "--stdin").stdout.decode("ascii").strip()
+        self.git("update-index", "--add", "--cacheinfo",
+                 f"160000,{oid},vendor/submodule")
+        self.assertEqual(regular_index_blobs(create_context(self.root)), ())
 
     def test_non_git_project_has_no_index_blobs(self):
         with tempfile.TemporaryDirectory() as other:
