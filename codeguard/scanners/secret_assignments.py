@@ -1,0 +1,79 @@
+"""Experimental local Git-index assignment indicator, disabled by default."""
+from __future__ import annotations
+
+import hashlib
+import re
+
+from codeguard.core import CodeGuardError, SCHEMA_VERSION, ScanContext, Scanner
+from codeguard.scanners.blob_reader import read_index_blob
+from codeguard.scanners.index_blobs import regular_index_blobs
+
+MAX_CANDIDATE_BLOBS = 256
+MAX_TOTAL_BYTES = 4 * 1024 * 1024
+MAX_FINDINGS = 256
+_TEXT_SUFFIXES = (b".py", b".js", b".ts", b".php", b".json", b".yaml", b".yml", b".toml", b".ini", b".conf", b".properties")
+_ASSIGNMENT = re.compile(
+    rb"(?im)^[ \t]*(?P<keyquote>['\"]?)(?P<key>api[_-]?key|secret[_-]?key|"
+    rb"access[_-]?token|auth[_-]?token|password)(?P=keyquote)[ \t]*[:=][ \t]*"
+    rb"(?P<quote>['\"])(?P<value>[^'\"\\\r\n]{12,128})(?P=quote)[ \t]*[,;]?[ \t]*$"
+)
+_PLACEHOLDERS = (b"your_", b"example_", b"sample_", b"dummy_", b"test_", b"placeholder_", b"replace_", b"changeme", b"<", b"${", b"{{")
+
+
+def _candidate(path: bytes) -> bool:
+    name = path.rsplit(b"/", 1)[-1].lower()
+    return name == b".env" or name.startswith(b".env.") or name.endswith(_TEXT_SUFFIXES)
+
+
+def _placeholder(value: bytes) -> bool:
+    stripped = value.strip().lower()
+    return stripped in (b"none", b"null", b"undefined", b"not-set", b"not_configured") or stripped.startswith(_PLACEHOLDERS)
+
+
+def run_secret_assignment_checks(context: ScanContext, *, staged_only: bool = False):
+    """Read only bounded Git-index objects; never emit paths or values."""
+    if context.git_root is None:
+        return []
+    candidates = [entry for entry in regular_index_blobs(context, staged_only=staged_only) if _candidate(entry.path)]
+    if len(candidates) > MAX_CANDIDATE_BLOBS:
+        raise CodeGuardError("Credential assignment candidate count exceeds the supported limit.")
+    findings = []
+    total_bytes = 0
+    for entry in candidates:
+        result = read_index_blob(context, entry)
+        if result.status != "read" or result.content is None:
+            raise CodeGuardError("Credential assignment input exceeds the supported blob size.")
+        content = result.content
+        total_bytes += len(content)
+        if total_bytes > MAX_TOTAL_BYTES:
+            raise CodeGuardError("Credential assignment input exceeds the supported total size.")
+        if b"\x00" in content:
+            continue
+        path_hash = hashlib.sha256(entry.path).hexdigest()
+        for match in _ASSIGNMENT.finditer(content):
+            if _placeholder(match.group("value")):
+                continue
+            if len(findings) >= MAX_FINDINGS:
+                raise CodeGuardError("Credential assignment findings exceed the supported limit.")
+            line = content.count(b"\n", 0, match.start()) + 1
+            identity = hashlib.sha256(entry.path + b"\x00" + str(line).encode("ascii") + b"\x00" + match.group("key").lower()).hexdigest()
+            findings.append({
+                "schema_version": SCHEMA_VERSION,
+                "finding_id": "git-assignment-" + identity[:24],
+                "rule_id": "KLY-GIT-003",
+                "rule_version": "0.1.0-experimental",
+                "title": "Review a possible credential assignment in the Git index",
+                "description": "A quoted assignment resembles a credential. Its validity was not verified.",
+                "severity": "medium",
+                "confidence": "possible",
+                "scope": "codeguard",
+                "evidence": [{"type": "git-index-heuristic", "summary": "Credential-like quoted assignment detected; value withheld.", "redacted": True}],
+                "remediation": "Review the staged object locally; remove actual credentials and rotate them if exposed.",
+                "metadata": {"path_sha256": path_hash, "line": line, "pattern": "quoted-assignment"},
+                "created_at": "2026-10-21T00:00:00Z",
+            })
+    return findings
+
+
+def scanner(*, staged_only: bool = False) -> Scanner:
+    return Scanner("git-index-secret-assignments-experimental", lambda context: run_secret_assignment_checks(context, staged_only=staged_only))
