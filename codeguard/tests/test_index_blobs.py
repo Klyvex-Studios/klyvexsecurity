@@ -76,8 +76,8 @@ class GitIndexInventoryTests(unittest.TestCase):
         # The empty synthetic blob is sufficient for Git-index metadata tests.
         oid = payload.stdout.decode("ascii").strip()
         self.git("update-index", "--add", "--index-info",
-                 input_data=(f"100644 {oid} 1\\tconflict.txt\\n"
-                             f"100644 {oid} 2\\tconflict.txt\\n").encode("ascii"))
+                 input_data=(f"100644 {oid} 1\tconflict.txt\n"
+                             f"100644 {oid} 2\tconflict.txt\n").encode("ascii"))
         self.assertEqual(regular_index_blobs(create_context(self.root)), ())
 
     def test_submodule_gitlink_is_not_a_regular_blob(self):
