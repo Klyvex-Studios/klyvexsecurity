@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import re
+import subprocess
+import threading
 from dataclasses import dataclass
 
-from codeguard.core import CodeGuardError, ScanContext, _git
+from codeguard.core import CodeGuardError, GIT_TIMEOUT_SECONDS, ScanContext
 
 _OID = re.compile(rb"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
 MAX_INDEX_OUTPUT_BYTES = 16 * 1024 * 1024
@@ -17,21 +19,65 @@ class IndexBlob:
     object_id: str
 
 
+
+def _read_index_output(root) -> bytes:
+    """Bound the Git-index subprocess output in memory and execution time."""
+    try:
+        process = subprocess.Popen(
+            ["git", "-C", str(root), "ls-files", "--stage", "-z"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        )
+    except OSError as exc:
+        raise CodeGuardError("Unable to enumerate local Git-index objects.") from exc
+
+    expired = threading.Event()
+
+    def on_timeout():
+        if process.poll() is None:
+            expired.set()
+            try:
+                process.kill()
+            except OSError:
+                pass
+
+    timer = threading.Timer(GIT_TIMEOUT_SECONDS, on_timeout)
+    timer.daemon = True
+    timer.start()
+    try:
+        if process.stdout is None:
+            raise CodeGuardError("Unable to enumerate local Git-index objects.")
+        output = process.stdout.read(MAX_INDEX_OUTPUT_BYTES + 1)
+        if len(output) > MAX_INDEX_OUTPUT_BYTES:
+            raise CodeGuardError("Git-index inventory exceeds the supported output limit.")
+        process.wait()
+        if expired.is_set() or process.returncode != 0:
+            raise CodeGuardError("Unable to enumerate local Git-index objects.")
+        return output
+    except OSError as exc:
+        raise CodeGuardError("Unable to enumerate local Git-index objects.") from exc
+    finally:
+        timer.cancel()
+        if process.poll() is None:
+            try:
+                process.kill()
+            except OSError:
+                pass
+            process.wait()
+        if process.stdout is not None:
+            process.stdout.close()
+
+
 def regular_index_blobs(context: ScanContext, *, staged_only: bool = False) -> tuple[IndexBlob, ...]:
     if context.git_root is None or (staged_only and not context.staged_paths):
         return ()
     selected = ({p.encode("utf-8", "surrogateescape") for p in context.staged_paths}
                 if staged_only else None)
-    result = _git(context.git_root, "ls-files", "--stage", "-z")
-    if result is None or result.returncode != 0:
-        raise CodeGuardError("Unable to enumerate local Git-index objects.")
-    # Fail closed rather than silently returning incomplete inventory coverage.
-    # The shared Git runner still buffers output; this bounds subsequent parsing.
-    if len(result.stdout) > MAX_INDEX_OUTPUT_BYTES:
-        raise CodeGuardError("Git-index inventory exceeds the supported output limit.")
+    output = _read_index_output(context.git_root)
     entries = []
     record_count = 0
-    for record in result.stdout.split(b"\0"):
+    for record in output.split(b"\0"):
         if not record:
             continue
         record_count += 1

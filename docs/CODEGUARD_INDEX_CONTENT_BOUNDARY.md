@@ -14,9 +14,11 @@ and validated SHA-1/SHA-256 object IDs to the scanner implementation only.
 - The internal path/object-ID inventory is **not** a public Finding and
   must never be printed or uploaded.
 - Inventory parsing fails closed above 16 MiB of Git index output or 100,000
-  records. The shared Git subprocess runner currently buffers stdout before
-  this check, so these are **parser limits, not a subprocess memory cap**;
-  streaming/bounded Git output remains a separate hardening item.
+  records. A dedicated local Git subprocess reads at most 16 MiB + 1 byte
+  from stdout and terminates when the bound is exceeded or a 10-second
+  execution timeout is reached. Standard error is discarded to avoid
+  exposing local paths or source data. This bounds stdout memory; parsing
+  still duplicates a bounded portion of the output in memory.
 
 ## Verified regression scope
 
