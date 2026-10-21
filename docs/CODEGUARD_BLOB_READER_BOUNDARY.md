@@ -38,3 +38,8 @@ Run `python -m unittest discover -s codeguard/tests -v` and
 GitHub Actions jobs on the committed branch. This checkpoint remains
 stacked on PR #23 -> #22 -> #21 -> #20 -> #19 -> #18 -> #17 and does not
 complete Issue #5.
+
+## Verification checkpoint
+
+GitHub Actions run 39659439468 passed on the PR head for Python 3.11 and 3.13.
+Human review and the upstream PR chain remain pending. This partial change does not close Issue #5.
