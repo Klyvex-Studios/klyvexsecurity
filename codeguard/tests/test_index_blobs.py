@@ -43,7 +43,7 @@ class GitIndexInventoryTests(unittest.TestCase):
         self.git("add", "config.py")
         self.git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
                  "commit", "-qm", "baseline")
-        self.assertEqual(regular_index_blobs(create_context(self.root, staged=True)), ())
+        self.assertEqual(regular_index_blobs(create_context(self.root, staged=True), staged_only=True), ())
         self.assertEqual(len(regular_index_blobs(create_context(self.root))), 1)
 
     def test_symlink_is_not_treated_as_regular_blob(self):
