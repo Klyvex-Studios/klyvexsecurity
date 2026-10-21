@@ -1,0 +1,144 @@
+"""Synthetic tests for bounded reads of Git-index object bytes."""
+from __future__ import annotations
+
+import io
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+from codeguard.core import CodeGuardError, ScanContext, create_context
+from codeguard.scanners.blob_reader import MAX_BLOB_BYTES, read_index_blob
+from codeguard.scanners.index_blobs import IndexBlob, regular_index_blobs
+
+DUMMY_OID = "a" * 40
+
+
+def fake_process(data: bytes, *, code: int = 0, running: bool = False):
+    proc = Mock()
+    proc.stdout = io.BytesIO(data)
+    proc.returncode = code
+    proc.poll.return_value = None if running else code
+    proc.wait.return_value = code
+    return proc
+
+
+class BlobReaderBoundaryTests(unittest.TestCase):
+    def setUp(self):
+        self.context = ScanContext(root=Path("."), git_root=Path("."))
+        self.entry = IndexBlob(b"synthetic.txt", DUMMY_OID)
+
+    def test_exact_limit_and_binary_bytes(self):
+        proc = fake_process(b"\x00\xffok")
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc) as popen:
+            result = read_index_blob(self.context, self.entry, max_bytes=4)
+        self.assertEqual(result.status, "read")
+        self.assertEqual(result.content, b"\x00\xffok")
+        self.assertTrue(proc.stdout.closed)
+        args, kwargs = popen.call_args
+        self.assertEqual(args[0][-3:], ["cat-file", "blob", DUMMY_OID])
+        self.assertEqual(kwargs["stdin"], subprocess.DEVNULL)
+        self.assertEqual(kwargs["stderr"], subprocess.DEVNULL)
+
+    def test_oversize_skips_without_retaining_prefix(self):
+        proc = fake_process(b"synthetic-fixture", running=True)
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc):
+            result = read_index_blob(self.context, self.entry, max_bytes=3)
+        self.assertEqual(result.status, "oversize")
+        self.assertIsNone(result.content)
+        proc.kill.assert_called()
+        proc.wait.assert_called()
+        self.assertTrue(proc.stdout.closed)
+
+    def test_invalid_limit_or_oid_fails_before_process(self):
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen") as popen:
+            for limit in (0, -1, MAX_BLOB_BYTES + 1, True, 1.5):
+                with self.subTest(limit=limit), self.assertRaises(CodeGuardError):
+                    read_index_blob(self.context, self.entry, max_bytes=limit)
+            with self.assertRaises(CodeGuardError):
+                read_index_blob(self.context, IndexBlob(b"x", "not-an-oid"))
+            popen.assert_not_called()
+
+    def test_non_git_context_fails_closed(self):
+        with self.assertRaises(CodeGuardError):
+            read_index_blob(ScanContext(root=Path("."), git_root=None), self.entry)
+
+    def test_launch_and_exit_failures_do_not_echo_details(self):
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen",
+                   side_effect=OSError("synthetic-private-diagnostic")):
+            with self.assertRaisesRegex(CodeGuardError, "Unable to read") as raised:
+                read_index_blob(self.context, self.entry)
+        self.assertNotIn("synthetic-private-diagnostic", str(raised.exception))
+        proc = fake_process(b"synthetic-private-diagnostic", code=1)
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc):
+            with self.assertRaisesRegex(CodeGuardError, "Unable to read") as raised:
+                read_index_blob(self.context, self.entry)
+        self.assertNotIn("synthetic-private-diagnostic", str(raised.exception))
+
+    def test_read_failure_is_sanitized_and_reaped(self):
+        proc = fake_process(b"", running=True)
+        proc.stdout = Mock()
+        proc.stdout.read.side_effect = OSError("synthetic-private-diagnostic")
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc):
+            with self.assertRaisesRegex(CodeGuardError, "Unable to read") as raised:
+                read_index_blob(self.context, self.entry)
+        self.assertNotIn("synthetic-private-diagnostic", str(raised.exception))
+        proc.kill.assert_called()
+        proc.stdout.close.assert_called()
+
+    def test_timeout_kills_and_fails_closed(self):
+        proc = fake_process(b"", code=-9, running=True)
+
+        class ImmediateTimer:
+            daemon = True
+
+            def __init__(self, delay, callback):
+                self.callback = callback
+
+            def start(self):
+                self.callback()
+
+            def cancel(self):
+                pass
+
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc):
+            with patch("codeguard.scanners.blob_reader.threading.Timer", ImmediateTimer):
+                with self.assertRaisesRegex(CodeGuardError, "Unable to read"):
+                    read_index_blob(self.context, self.entry)
+        proc.kill.assert_called()
+
+
+@unittest.skipUnless(shutil.which("git"), "Git is required")
+class BlobReaderGitFixtureTests(unittest.TestCase):
+    def test_index_bytes_are_not_working_tree_bytes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            path = root / "synthetic.txt"
+            path.write_bytes(b"SYNTHETIC_STAGED_A\n")
+            subprocess.run(["git", "-C", str(root), "add", "synthetic.txt"], check=True)
+            path.write_bytes(b"SYNTHETIC_UNSTAGED_B\n")
+            context = create_context(root, staged=True)
+            entries = regular_index_blobs(context, staged_only=True)
+            self.assertEqual(len(entries), 1)
+            result = read_index_blob(context, entries[0])
+            self.assertEqual(result.status, "read")
+            self.assertEqual(result.content, b"SYNTHETIC_STAGED_A\n")
+
+    def test_real_blob_size_boundary(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            (root / "synthetic.txt").write_bytes(b"x" * 12)
+            subprocess.run(["git", "-C", str(root), "add", "synthetic.txt"], check=True)
+            context = create_context(root)
+            entry = regular_index_blobs(context)[0]
+            self.assertEqual(read_index_blob(context, entry, max_bytes=12).content, b"x" * 12)
+            skipped = read_index_blob(context, entry, max_bytes=11)
+            self.assertEqual((skipped.status, skipped.content), ("oversize", None))
+
+
+if __name__ == "__main__":
+    unittest.main()
