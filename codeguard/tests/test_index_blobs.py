@@ -72,7 +72,7 @@ class GitIndexInventoryTests(unittest.TestCase):
         self.assertEqual([item.path for item in entries], [b"script.sh"])
 
     def test_unmerged_index_stages_are_excluded(self):
-        payload = self.git("hash-object", "-w", "--stdin")
+        payload = self.git("hash-object", "-w", "--stdin", input_data=b"")
         # The empty synthetic blob is sufficient for Git-index metadata tests.
         oid = payload.stdout.decode("ascii").strip()
         self.git("update-index", "--add", "--index-info",
@@ -81,7 +81,7 @@ class GitIndexInventoryTests(unittest.TestCase):
         self.assertEqual(regular_index_blobs(create_context(self.root)), ())
 
     def test_submodule_gitlink_is_not_a_regular_blob(self):
-        oid = self.git("hash-object", "-w", "--stdin").stdout.decode("ascii").strip()
+        oid = self.git("hash-object", "-w", "--stdin", input_data=b"").stdout.decode("ascii").strip()
         self.git("update-index", "--add", "--cacheinfo",
                  f"160000,{oid},vendor/submodule")
         self.assertEqual(regular_index_blobs(create_context(self.root)), ())
