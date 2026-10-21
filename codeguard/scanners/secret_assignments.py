@@ -17,12 +17,23 @@ _ASSIGNMENT = re.compile(
     rb"access[_-]?token|auth[_-]?token|password)(?P=keyquote)[ \t]*[:=][ \t]*"
     rb"(?P<quote>['\"])(?P<value>[^'\"\\\r\n]{12,128})(?P=quote)[ \t]*[,;]?[ \t]*$"
 )
+_DOTENV_UNQUOTED = re.compile(
+    rb"(?im)^[ \t]*(?:export[ \t]+)?(?P<key>api_key|secret_key|access_token|auth_token|password)"
+    rb"[ \t]*=[ \t]*(?P<value>[A-Za-z0-9._~+/\-=]{12,128})[ \t]*(?:\#[^\r\n]*)?$"
+)
+_DOTENV_TEMPLATES = (b".env.example", b".env.sample", b".env.template", b".env.dist")
+
 _PLACEHOLDERS = (b"your_", b"example_", b"sample_", b"dummy_", b"test_", b"placeholder_", b"replace_", b"changeme", b"<", b"${", b"{{")
 
 
 def _candidate(path: bytes) -> bool:
     name = path.rsplit(b"/", 1)[-1].lower()
     return name == b".env" or name.startswith(b".env.") or name.endswith(_TEXT_SUFFIXES)
+
+
+def _live_dotenv(path: bytes) -> bool:
+    name = path.rsplit(b"/", 1)[-1].lower()
+    return (name == b".env" or name.startswith(b".env.")) and name not in _DOTENV_TEMPLATES
 
 
 def _placeholder(value: bytes) -> bool:
@@ -50,7 +61,9 @@ def run_secret_assignment_checks(context: ScanContext, *, staged_only: bool = Fa
         if b"\x00" in content:
             continue
         path_hash = hashlib.sha256(entry.path).hexdigest()
-        for match in _ASSIGNMENT.finditer(content):
+        patterns = (_ASSIGNMENT, _DOTENV_UNQUOTED) if _live_dotenv(entry.path) else (_ASSIGNMENT,)
+        matches = sorted((m for pattern in patterns for m in pattern.finditer(content)), key=lambda m: m.start())
+        for match in matches:
             if _placeholder(match.group("value")):
                 continue
             if len(findings) >= MAX_FINDINGS:
@@ -69,7 +82,7 @@ def run_secret_assignment_checks(context: ScanContext, *, staged_only: bool = Fa
                 "scope": "codeguard",
                 "evidence": [{"type": "git-index-heuristic", "summary": "Credential-like quoted assignment detected; value withheld.", "redacted": True}],
                 "remediation": "Review the staged object locally; remove actual credentials and rotate them if exposed.",
-                "metadata": {"path_sha256": path_hash, "line": line, "pattern": "quoted-assignment"},
+                "metadata": {"path_sha256": path_hash, "line": line, "pattern": ("dotenv-unquoted" if match.re is _DOTENV_UNQUOTED else "quoted-assignment")},
                 "created_at": "2026-10-21T00:00:00Z",
             })
     return findings
