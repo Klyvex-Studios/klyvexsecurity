@@ -13,12 +13,17 @@ and validated SHA-1/SHA-256 object IDs to the scanner implementation only.
 - An empty staged index remains empty, even with other tracked files.
 - The internal path/object-ID inventory is **not** a public Finding and
   must never be printed or uploaded.
+- Inventory parsing fails closed above 16 MiB of Git index output or 100,000
+  records. The shared Git subprocess runner currently buffers stdout before
+  this check, so these are **parser limits, not a subprocess memory cap**;
+  streaming/bounded Git output remains a separate hardening item.
 
 ## Verified regression scope
 
 `codeguard/tests/test_index_blobs.py` exercises staged/worktree divergence,
 empty staged indexes, symlink exclusion, tab/newline/non-ASCII filenames,
-and non-Git project behavior using only synthetic fixtures.
+non-Git project behavior, and fail-closed parser resource limits using only
+synthetic fixtures.
 
 Run `python -m unittest discover -s codeguard/tests -v` and
 `python scripts/validate_schemas.py` on Python 3.11 and 3.13.
