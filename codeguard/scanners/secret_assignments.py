@@ -19,7 +19,7 @@ _ASSIGNMENT = re.compile(
 )
 _DOTENV_UNQUOTED = re.compile(
     rb"(?im)^[ \t]*(?:export[ \t]+)?(?P<key>api_key|secret_key|access_token|auth_token|password)"
-    rb"[ \t]*=[ \t]*(?P<value>[A-Za-z0-9._~+/\-=]{12,128})[ \t]*(?:\#[^\r\n]*)?$"
+    rb"[ \t]*=[ \t]*(?P<value>[A-Za-z0-9._~+/\-=]{12,128})[ \t]*(?:\#[^\r\n]*)?\r?$"
 )
 _DOTENV_TEMPLATES = (b".env.example", b".env.sample", b".env.template", b".env.dist")
 
@@ -76,11 +76,11 @@ def run_secret_assignment_checks(context: ScanContext, *, staged_only: bool = Fa
                 "rule_id": "KLY-GIT-003",
                 "rule_version": "0.1.0-experimental",
                 "title": "Review a possible credential assignment in the Git index",
-                "description": "A quoted assignment resembles a credential. Its validity was not verified.",
+                "description": "An assignment resembles a credential. Its validity was not verified.",
                 "severity": "medium",
                 "confidence": "possible",
                 "scope": "codeguard",
-                "evidence": [{"type": "git-index-heuristic", "summary": "Credential-like quoted assignment detected; value withheld.", "redacted": True}],
+                "evidence": [{"type": "git-index-heuristic", "summary": "Credential-like assignment detected; value withheld.", "redacted": True}],
                 "remediation": "Review the staged object locally; remove actual credentials and rotate them if exposed.",
                 "metadata": {"path_sha256": path_hash, "line": line, "pattern": ("dotenv-unquoted" if match.re is _DOTENV_UNQUOTED else "quoted-assignment")},
                 "created_at": "2026-10-21T00:00:00Z",
