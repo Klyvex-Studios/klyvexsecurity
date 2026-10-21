@@ -64,6 +64,29 @@ class GitIndexInventoryTests(unittest.TestCase):
         paths = [item.path for item in regular_index_blobs(create_context(self.root))]
         self.assertEqual(paths, sorted(name.encode("utf-8") for name in names))
 
+    def test_gitlink_is_excluded_even_with_valid_commit_oid(self):
+        (self.root / "base.txt").write_text("synthetic", encoding="utf-8")
+        self.git("add", "base.txt")
+        self.git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                 "commit", "-qm", "synthetic baseline")
+        oid = self.git("rev-parse", "HEAD").stdout.decode("ascii").strip()
+        self.git("update-index", "--add", "--cacheinfo", "160000", oid, "nested-module")
+        paths = [entry.path for entry in regular_index_blobs(create_context(self.root))]
+        self.assertEqual(paths, [b"base.txt"])
+
+    def test_unresolved_merge_stages_are_excluded(self):
+        first = self.git("hash-object", "-w", "--stdin").stdout
+        # The empty blob is sufficient: only index stage metadata is inspected.
+        oid = first.decode("ascii").strip()
+        records = "".join(
+            f"100644 {oid} {stage}\\tconflict.txt\\n" for stage in (1, 2, 3)
+        )
+        subprocess.run(
+            ["git", "-C", str(self.root), "update-index", "--index-info"],
+            input=records.encode("ascii"), check=True, capture_output=True,
+        )
+        self.assertEqual(regular_index_blobs(create_context(self.root)), ())
+
     def test_non_git_project_has_no_index_blobs(self):
         with tempfile.TemporaryDirectory() as other:
             self.assertEqual(regular_index_blobs(create_context(other)), ())
