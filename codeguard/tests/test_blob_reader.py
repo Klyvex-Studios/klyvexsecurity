@@ -59,6 +59,8 @@ class BlobReaderBoundaryTests(unittest.TestCase):
                     read_index_blob(self.context, self.entry, max_bytes=limit)
             with self.assertRaises(CodeGuardError):
                 read_index_blob(self.context, IndexBlob(b"x", "not-an-oid"))
+            with self.assertRaises(CodeGuardError):
+                read_index_blob(self.context, IndexBlob(b"x", None))
             popen.assert_not_called()
 
     def test_non_git_context_fails_closed(self):
@@ -76,6 +78,27 @@ class BlobReaderBoundaryTests(unittest.TestCase):
             with self.assertRaisesRegex(CodeGuardError, "Unable to read") as raised:
                 read_index_blob(self.context, self.entry)
         self.assertNotIn("synthetic-private-diagnostic", str(raised.exception))
+
+    def test_timeout_during_oversize_is_failure_not_skip(self):
+        proc = fake_process(b"synthetic-fixture", code=-9, running=True)
+
+        class ImmediateTimer:
+            daemon = True
+
+            def __init__(self, delay, callback):
+                self.callback = callback
+
+            def start(self):
+                self.callback()
+
+            def cancel(self):
+                pass
+
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc):
+            with patch("codeguard.scanners.blob_reader.threading.Timer", ImmediateTimer):
+                with self.assertRaisesRegex(CodeGuardError, "Unable to read"):
+                    read_index_blob(self.context, self.entry, max_bytes=2)
+        proc.kill.assert_called()
 
     def test_read_failure_is_sanitized_and_reaped(self):
         proc = fake_process(b"", running=True)
