@@ -64,6 +64,13 @@ class GitIndexInventoryTests(unittest.TestCase):
         paths = [item.path for item in regular_index_blobs(create_context(self.root))]
         self.assertEqual(paths, sorted(name.encode("utf-8") for name in names))
 
+    def test_executable_index_blob_is_included(self):
+        (self.root / "script.sh").write_text("echo synthetic\n", encoding="utf-8")
+        self.git("add", "script.sh")
+        self.git("update-index", "--chmod=+x", "script.sh")
+        entries = regular_index_blobs(create_context(self.root))
+        self.assertEqual([item.path for item in entries], [b"script.sh"])
+
     def test_non_git_project_has_no_index_blobs(self):
         with tempfile.TemporaryDirectory() as other:
             self.assertEqual(regular_index_blobs(create_context(other)), ())
