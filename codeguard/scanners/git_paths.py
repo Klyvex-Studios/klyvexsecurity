@@ -6,6 +6,7 @@ No file content, path or credential is included in any finding.
 from __future__ import annotations
 
 import hashlib
+import re
 from codeguard.core import (
     CodeGuardError, SCHEMA_VERSION, ScanContext, Scanner, _git,
 )
@@ -19,6 +20,22 @@ _KEY_SUFFIXES = (".p12", ".pfx", ".key")
 _ARCHIVE_SUFFIXES = (".zip", ".tar.gz", ".tgz", ".7z")
 _ARCHIVE_HINTS = ("backup", "dump", "database", "db-", "db_", "export")
 _DATA_HINTS = ("customer", "client", "employee", "payroll", "users", "production")
+_STRUCTURED_SUFFIXES = (".tsv", ".json", ".jsonl", ".ndjson")
+_STRUCTURED_SUBJECTS = {"customer", "customers", "client", "clients", "employee", "employees", "payroll", "user", "users"}
+_STRUCTURED_EXPORT_CUES = {"export", "exports", "dump", "backup", "records", "roster", "production", "prod", "live"}
+_STRUCTURED_SAMPLE_CUES = {"example", "sample", "template", "fixture", "mock", "dummy", "test", "tests"}
+
+
+def _structured_data_export(name: str) -> bool:
+    """Flag structured personal-data exports conservatively using filenames only."""
+    suffix = next((part for part in _STRUCTURED_SUFFIXES if name.endswith(part)), None)
+    if suffix is None:
+        return False
+    tokens = set(re.split(r"[._-]+", name[:-len(suffix)]))
+    return (not tokens.intersection(_STRUCTURED_SAMPLE_CUES)
+            and bool(tokens.intersection(_STRUCTURED_SUBJECTS))
+            and bool(tokens.intersection(_STRUCTURED_EXPORT_CUES)))
+
 
 
 def _classify(path: bytes) -> tuple[str, str] | None:
@@ -41,6 +58,8 @@ def _classify(path: bytes) -> tuple[str, str] | None:
         return ("medium", "data-export-or-backup filename")
     if name.endswith(".csv") and any(hint in name for hint in _DATA_HINTS):
         return ("medium", "potential-personal-data-export filename")
+    if _structured_data_export(name):
+        return ("medium", "potential-structured-personal-data-export filename")
     if name.endswith(_ARCHIVE_SUFFIXES) and any(hint in name for hint in _ARCHIVE_HINTS):
         return ("medium", "potential-backup-archive filename")
     if name.endswith(_LOG_SUFFIXES):
