@@ -50,6 +50,30 @@ class ExportedQuotedCandidateTests(unittest.TestCase):
                 b"export OTHER_KEY='" + MARKER + b"'\n")
         self.assertEqual(self.evaluate(b".env", safe), [])
 
+    def test_nonexported_quoted_assignments_accept_crlf(self):
+        """Legacy quoted matcher must not silently miss Windows CRLF index blobs."""
+        content = (b"API_KEY='" + MARKER + b"'\r\n"
+                   b'PASSWORD="' + MARKER + b'"\n')
+        for path in (b".env.production", b"settings.py"):
+            with self.subTest(path=path):
+                findings = self.evaluate(path, content)
+                self.assertEqual(len(findings), 2)
+                self.assertEqual([f["metadata"]["line"] for f in findings], [1, 2])
+                self.assertEqual([f["metadata"]["pattern"] for f in findings],
+                                 ["quoted-assignment", "quoted-assignment"])
+                self.assertEqual(findings, self.evaluate(path, content))
+                serialized = json.dumps(findings)
+                self.assertNotIn(MARKER.decode(), serialized)
+                self.assertNotIn(path.decode(), serialized)
+                self.assertTrue(all(f["confidence"] == "possible" for f in findings))
+
+    def test_nonexported_quoted_crlf_negative_cases(self):
+        content = (b"# PASSWORD='" + MARKER + b"'\r\n"
+                   b"OTHER_KEY='" + MARKER + b"'\r\n"
+                   b"API_KEY='short'\r\n"
+                   b"AUTH_TOKEN='your_placeholder_long_value'\r\n")
+        self.assertEqual(self.evaluate(b".env", content), [])
+
     def test_existing_quoted_and_unquoted_order(self):
         content = (b"api_key='" + MARKER + b"'\n"
                    b"export AUTH_TOKEN=\"" + MARKER + b"\"\n"

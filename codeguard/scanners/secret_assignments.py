@@ -15,7 +15,7 @@ _TEXT_SUFFIXES = (b".py", b".js", b".ts", b".php", b".json", b".yaml", b".yml", 
 _ASSIGNMENT = re.compile(
     rb"(?im)^[ \t]*(?P<keyquote>['\"]?)(?P<key>api[_-]?key|secret[_-]?key|"
     rb"access[_-]?token|auth[_-]?token|password)(?P=keyquote)[ \t]*[:=][ \t]*"
-    rb"(?P<quote>['\"])(?P<value>[^'\"\\\r\n]{12,128})(?P=quote)[ \t]*[,;]?[ \t]*$"
+    rb"(?P<quote>['\"])(?P<value>[^'\"\\\r\n]{12,128})(?P=quote)[ \t]*[,;]?[ \t]*\r?$"
 )
 _DOTENV_UNQUOTED = re.compile(
     rb"(?im)^[ \t]*(?:export[ \t]+)?(?P<key>api_key|secret_key|access_token|auth_token|password)"
