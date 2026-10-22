@@ -16,7 +16,7 @@ The scanner still reports `confidence=possible`, a generic classification and SH
 
 - [x] Dedicated branch based on PR #30 head; upstream branch history untouched.
 - [x] Bounded scanner refinement, synthetic regression tests and documentation.
-- [ ] Verify full CodeGuard CI on Python 3.11/3.13 and inspect schema/CLI checks.
+- [x] GitHub Actions run #39865675799 passed: Python 3.11 and 3.13 jobs completed successfully, including shared schema validation, CodeGuard unit tests and CLI entry-point checks on implementation commit `0ba02833e52d3db0a07d7d176a5c75ca993a31b8`.
 - [ ] Human review, upstream stack integration and broader Issue #5 validation.
 
 No auto-merge, approval, issue closure or `Closes #5` declaration.
