@@ -18,7 +18,7 @@ _LOG_SUFFIXES = (".log",)
 _DATA_SUFFIXES = (".sqlite", ".sqlite3", ".db")
 _KEY_SUFFIXES = (".p12", ".pfx", ".key")
 _ARCHIVE_SUFFIXES = (".zip", ".tar.gz", ".tgz", ".7z")
-_ARCHIVE_HINTS = ("backup", "dump", "database", "db-", "db_", "export")
+_ARCHIVE_CUES = {"backup", "backups", "dump", "dumps", "export", "exports"}
 _STRUCTURED_SUFFIXES = (".csv", ".tsv", ".json", ".jsonl", ".ndjson")
 _STRUCTURED_SUBJECTS = {"customer", "customers", "client", "clients", "employee", "employees", "payroll", "user", "users"}
 _STRUCTURED_EXPORT_CUES = {"export", "exports", "dump", "backup", "records", "roster", "production", "prod", "live"}
@@ -35,6 +35,16 @@ def _structured_data_export(name: str) -> bool:
             and bool(tokens.intersection(_STRUCTURED_SUBJECTS))
             and bool(tokens.intersection(_STRUCTURED_EXPORT_CUES)))
 
+
+
+def _archive_backup_candidate(name: str) -> bool:
+    """Require whole-token backup/export cues, not substrings of tool names."""
+    suffix = next((part for part in _ARCHIVE_SUFFIXES if name.endswith(part)), None)
+    if suffix is None:
+        return False
+    tokens = set(re.split(r"[._-]+", name[:-len(suffix)]))
+    return (bool(tokens.intersection(_ARCHIVE_CUES))
+            and not bool(tokens.intersection(_STRUCTURED_SAMPLE_CUES)))
 
 
 def _classify(path: bytes) -> tuple[str, str] | None:
@@ -60,7 +70,7 @@ def _classify(path: bytes) -> tuple[str, str] | None:
         return ("medium", "potential-personal-data-export filename")
     if _structured_data_export(name):
         return ("medium", "potential-structured-personal-data-export filename")
-    if name.endswith(_ARCHIVE_SUFFIXES) and any(hint in name for hint in _ARCHIVE_HINTS):
+    if _archive_backup_candidate(name):
         return ("medium", "potential-backup-archive filename")
     if name.endswith(_LOG_SUFFIXES):
         return ("low", "log filename")
