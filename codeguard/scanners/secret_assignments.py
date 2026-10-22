@@ -22,9 +22,9 @@ _DOTENV_UNQUOTED = re.compile(
     rb"[ \t]*=[ \t]*(?P<value>[A-Za-z0-9._~+/\-=]{12,128})[ \t]*(?:\#[^\r\n]*)?\r?$"
 )
 _DOTENV_EXPORTED_QUOTED = re.compile(
-    rb"(?im)^[ \\t]*export[ \\t]+(?P<keyquote>['\\"]?)(?P<key>api[_-]?key|secret[_-]?key|"
-    rb"access[_-]?token|auth[_-]?token|password)(?P=keyquote)[ \\t]*[:=][ \\t]*"
-    rb"(?P<quote>['\\"])(?P<value>[^'\\"\\\\\\r\\n]{12,128})(?P=quote)[ \\t]*[,;]?[ \\t]*\\r?$"
+    rb"(?im)^[ \t]*export[ \t]+(?P<keyquote>['\"]?)(?P<key>api[_-]?key|secret[_-]?key|"
+    rb"access[_-]?token|auth[_-]?token|password)(?P=keyquote)[ \t]*[:=][ \t]*"
+    rb"(?P<quote>['\"])(?P<value>[^'\"\\\r\n]{12,128})(?P=quote)[ \t]*[,;]?[ \t]*\r?$"
 )
 _DOTENV_TEMPLATES = (b".env.example", b".env.sample", b".env.template", b".env.dist")
 
