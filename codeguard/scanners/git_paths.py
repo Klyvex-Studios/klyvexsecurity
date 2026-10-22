@@ -19,8 +19,7 @@ _DATA_SUFFIXES = (".sqlite", ".sqlite3", ".db")
 _KEY_SUFFIXES = (".p12", ".pfx", ".key")
 _ARCHIVE_SUFFIXES = (".zip", ".tar.gz", ".tgz", ".7z")
 _ARCHIVE_HINTS = ("backup", "dump", "database", "db-", "db_", "export")
-_DATA_HINTS = ("customer", "client", "employee", "payroll", "users", "production")
-_STRUCTURED_SUFFIXES = (".tsv", ".json", ".jsonl", ".ndjson")
+_STRUCTURED_SUFFIXES = (".csv", ".tsv", ".json", ".jsonl", ".ndjson")
 _STRUCTURED_SUBJECTS = {"customer", "customers", "client", "clients", "employee", "employees", "payroll", "user", "users"}
 _STRUCTURED_EXPORT_CUES = {"export", "exports", "dump", "backup", "records", "roster", "production", "prod", "live"}
 _STRUCTURED_SAMPLE_CUES = {"example", "sample", "template", "fixture", "mock", "dummy", "test", "tests"}
@@ -56,7 +55,8 @@ def _classify(path: bytes) -> tuple[str, str] | None:
         return ("high", "private-key-or-keystore filename")
     if name.endswith(_EXPORT_SUFFIXES + _DATA_SUFFIXES):
         return ("medium", "data-export-or-backup filename")
-    if name.endswith(".csv") and any(hint in name for hint in _DATA_HINTS):
+    # Whole-token subject + export cues avoid broad substring matches in CSV names.
+    if name.endswith(".csv") and _structured_data_export(name):
         return ("medium", "potential-personal-data-export filename")
     if _structured_data_export(name):
         return ("medium", "potential-structured-personal-data-export filename")
