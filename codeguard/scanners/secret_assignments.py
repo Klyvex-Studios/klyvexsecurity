@@ -31,14 +31,23 @@ _DOTENV_TEMPLATES = (b".env.example", b".env.sample", b".env.template", b".env.d
 _PLACEHOLDERS = (b"your_", b"example_", b"sample_", b"dummy_", b"test_", b"placeholder_", b"replace_", b"changeme", b"<", b"${", b"{{")
 
 
+def _dotenv_template(name: bytes) -> bool:
+    """Ignore template variants at component boundaries, not similar live names."""
+    return any(name == template or name.startswith(template + b".")
+               for template in _DOTENV_TEMPLATES)
+
+
 def _candidate(path: bytes) -> bool:
     name = path.rsplit(b"/", 1)[-1].lower()
+    # Template dotenv files must not reach the generic quoted matcher either.
+    if _dotenv_template(name):
+        return False
     return name == b".env" or name.startswith(b".env.") or name.endswith(_TEXT_SUFFIXES)
 
 
 def _live_dotenv(path: bytes) -> bool:
     name = path.rsplit(b"/", 1)[-1].lower()
-    return (name == b".env" or name.startswith(b".env.")) and name not in _DOTENV_TEMPLATES
+    return (name == b".env" or name.startswith(b".env.")) and not _dotenv_template(name)
 
 
 def _placeholder(value: bytes) -> bool:

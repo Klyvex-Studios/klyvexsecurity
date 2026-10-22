@@ -11,3 +11,7 @@ Synthetic tests in `codeguard/tests/test_dotenv_exported_quoted.py` cover LF/CRL
 ### CRLF acceptance repair
 
 The pre-existing non-exported quoted-assignment matcher also needs an optional carriage return before the end-of-line anchor. This stacked branch includes that narrow repair and synthetic LF/CRLF regression tests for both dotenv and source-file candidates. The heuristic remains default-off; this change does not widen candidate keys or expose values. CI must be rerun on the resulting head before acceptance.
+
+### Template-family false-positive repair
+
+The generic quoted matcher previously still examined known dotenv template files, even though the exported and unquoted matchers were disabled for them. The candidate filter now excludes `.env.example`, `.env.sample`, `.env.template`, `.env.dist` and dot-delimited variants such as `.env.example.local` before any matcher reads their contents. Similar but non-template names such as `.env.examplex` remain eligible. Synthetic tests cover quoted, unquoted and exported assignments, both LF/CRLF, and ensure live dotenv and source-file candidates remain detected. This is a false-positive reduction, not evidence of a real credential or a default-on rule.

@@ -74,6 +74,18 @@ class ExportedQuotedCandidateTests(unittest.TestCase):
                    b"AUTH_TOKEN='your_placeholder_long_value'\r\n")
         self.assertEqual(self.evaluate(b".env", content), [])
 
+    def test_template_families_skip_generic_quoted_matcher(self):
+        quoted = b"API_KEY='" + MARKER + b"'\r\n"
+        unquoted = b"PASSWORD=" + MARKER + b"\n"
+        exported = b"export AUTH_TOKEN='" + MARKER + b"'\n"
+        for suffix in (b"example", b"sample", b"template", b"dist"):
+            for name in (b".env." + suffix, b".env." + suffix + b".local"):
+                with self.subTest(name=name):
+                    self.assertEqual(self.evaluate(name, quoted + unquoted + exported), [])
+        self.assertEqual(len(self.evaluate(b".env.examplex", quoted)), 1)
+        self.assertEqual(len(self.evaluate(b".env.production", quoted)), 1)
+        self.assertEqual(len(self.evaluate(b"settings.py", quoted)), 1)
+
     def test_existing_quoted_and_unquoted_order(self):
         content = (b"api_key='" + MARKER + b"'\n"
                    b"export AUTH_TOKEN=\"" + MARKER + b"\"\n"
