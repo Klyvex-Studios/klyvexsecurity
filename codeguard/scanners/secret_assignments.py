@@ -32,9 +32,11 @@ _PLACEHOLDERS = (b"your_", b"example_", b"sample_", b"dummy_", b"test_", b"place
 
 
 def _dotenv_template(name: bytes) -> bool:
-    """Ignore template variants at component boundaries, not similar live names."""
-    return any(name == template or name.startswith(template + b".")
-               for template in _DOTENV_TEMPLATES)
+    """Exclude template names at any dot-delimited dotenv suffix component."""
+    if not name.startswith(b".env."):
+        return False
+    return any(part in (b"example", b"sample", b"template", b"dist")
+               for part in name[5:].split(b"."))
 
 
 def _candidate(path: bytes) -> bool:
