@@ -20,5 +20,5 @@ This is a **filename-only** heuristic, not proof of sensitive content. No file c
 
 - [x] Dedicated branch stacked directly on PR #29; no upstream history rewritten.
 - [x] Scanner refinement, synthetic regression tests, and this documentation committed together.
-- [ ] GitHub Actions Python 3.11/3.13 unit tests, shared schema validation and CLI checks verified on this branch's final head.
+- [x] GitHub Actions push run 39844361531 passed on implementation commit 350eef8010483c5beb3631d50b5c86f69aa0a210. Python 3.11 and 3.13 passed unit tests, schema validation and CLI checks. Documentation-only follow-up commits do not change the tested implementation.
 - [ ] Owner review, upstream integration and broader Issue #5 validation.
