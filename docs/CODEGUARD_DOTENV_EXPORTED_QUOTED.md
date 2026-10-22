@@ -1,6 +1,6 @@
 # Exported quoted dotenv assignments — Issue #5 partial checkpoint
 
-This checkpoint extends the **default-off**, local-only Git-index candidate rule on PR #26. The stack is PR #27 (this change) -> #26 -> #25 -> #24 -> #23 -> #22 -> #21 -> #20 -> #19 -> #18 -> #17. It cannot be merged independently of the upstream PRs.
+This checkpoint extends the **default-off**, local-only Git-index candidate rule on PR #26. This branch is stacked on PR #26, which depends on PRs #25 through #17. It cannot be merged independently of the upstream PRs.
 
 The existing quoted matcher did not recognize an optional shell-style `export` prefix in dotenv files. A separate, narrowly scoped matcher now recognizes single-line quoted assignments after `export` for the same five credential-like key names, including LF and CRLF. It is applied only to non-template `.env` / `.env.*` paths. Non-dotenv source files, known template files, comments, unrelated keys and short/placeholder values remain excluded from this new matcher. Existing quoted and unquoted behavior is unchanged.
 
