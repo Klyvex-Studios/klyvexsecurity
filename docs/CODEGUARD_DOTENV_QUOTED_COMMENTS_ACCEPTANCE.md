@@ -20,7 +20,7 @@
 
 ## Verified checks
 
-GitHub Actions run **#39777120050** on the PR #28 head `c9492b00453cc0fceaa7175616dbec0554438ef8` completed successfully on **Python 3.11 and 3.13**. Both jobs passed schema validation, CodeGuard CLI tests and CLI entry-point checks.
+GitHub Actions run **#39791659642** on PR #28 head `9560fcab21bff37e314eaaeab0cfb7bc109553a6` completed successfully on **Python 3.11 and 3.13**. The job details were independently checked: both versions passed installation, shared-schema validation, the CodeGuard CLI unit-test suite, and CLI entry-point checks. Earlier run **#39777120050** also passed on code commit `c9492b00453cc0fceaa7175616dbec0554438ef8`. This acceptance-document update is documentation-only; do not interpret a missing new workflow run as proof that changed code was retested.
 
 The `klyvex/critical-review` commit status remains **pending**; Copilot review is unavailable due to quota. Human review remains required. Four older review threads on upstream PR #17 remain unresolved and must be reconciled before the stack is merged.
 
