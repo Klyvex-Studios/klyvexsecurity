@@ -16,7 +16,7 @@ The existing whole-token backup/dump/export requirement and example/fixture excl
 - This synthetic classification matrix is not a production false-positive measurement.
 - No file-content scanning or archive extraction is introduced.
 - [x] Source change, synthetic tests and documentation prepared on a dedicated stacked branch.
-- [ ] CI Python 3.11/3.13, schema and CLI validation on the final head.
+- [x] GitHub Actions push workflow #39869977299 passed on implementation commit `29b52d631bf3df0b32dadefbe8189baadb49b70a`; Python 3.11 and 3.13 CLI jobs completed successfully (unit tests, schema validation and entry-point smoke checks).
 - [ ] Owner review, upstream integration and broader Issue #5 completion.
 
 Do not merge, approve, close Issue #5 or use `Closes #5` for this partial checkpoint.
