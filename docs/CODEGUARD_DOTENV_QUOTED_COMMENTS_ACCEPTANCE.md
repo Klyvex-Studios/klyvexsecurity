@@ -1,7 +1,29 @@
-# Dotenv inline-comment candidate acceptance
+# CodeGuard quoted dotenv inline-comment detection — PR #28 acceptance
 
-Stacked on PR #27. Requires upstream PRs #17-27. Experimental and default-off.
+**Issue:** #5 (partial implementation; this PR does not close it).  
+**Stack:** PR #28 is based on PR #27 (`phase3/codeguard-dotenv-exported-quoted-issue-5`). It depends on #27 → #26 → #25 → #24 → #23 → #22 → #21 → #20 → #19 → #18 → #17. This is a stacked review diff, **not independently merge-ready**. Do not merge before upstream dependencies land and the owner reviews.
 
-The bounded detector recognizes quoted assignments followed by inline comments in live dotenv files. Synthetic regression tests cover LF/CRLF, exported forms, template exclusions, stable redacted findings, and existing matcher compatibility.
+## Bounded implementation
 
-Validation: push CI #39744646432 succeeded on Python 3.11 and 3.13 with unit tests, CLI smoke, and schema validation. Owner review is pending. Issue #5 remains open.
+- Extend the experimental, **default-off** local Git-index assignment heuristic to recognize single- and double-quoted dotenv values followed by `#` inline comments, with optional `export` and LF/CRLF endings.
+- Keep the rule restricted to live `.env` and `.env.*` paths, excluding known example/sample/template/dist variants. The generic non-dotenv quoted matcher is unchanged.
+- Read only bounded local Git-index blobs, not network resources or uncommitted working-tree values. Report redacted evidence, a path digest and line number; never emit matched values, full paths, or comment text.
+- Treat every match as `possible`, not confirmed credential exposure. The heuristic does not verify credential validity.
+
+## Synthetic regression acceptance
+
+`codeguard/tests/test_dotenv_quoted_comments.py` covers:
+- LF and CRLF; quoted and exported forms; deterministic line numbers and pattern classification.
+- Redaction and stable findings through the scanner registry.
+- Excluded templates and non-dotenv files; comments, placeholders and short values as negative cases.
+- Compatibility with existing plain quoted, exported quoted and unquoted matchers.
+
+## Verified checks
+
+GitHub Actions run **#39777120050** on the PR #28 head `c9492b00453cc0fceaa7175616dbec0554438ef8` completed successfully on **Python 3.11 and 3.13**. Both jobs passed schema validation, CodeGuard CLI tests and CLI entry-point checks.
+
+The `klyvex/critical-review` commit status remains **pending**; Copilot review is unavailable due to quota. Human review remains required. Four older review threads on upstream PR #17 remain unresolved and must be reconciled before the stack is merged.
+
+## Non-goals / release gates
+
+This PR does not enable the heuristic by default, prove detection completeness, measure a production false-positive rate, implement other Issue #5 detectors, close any issue, or approve/merge upstream work. Only authorized/synthetic fixtures were used.
