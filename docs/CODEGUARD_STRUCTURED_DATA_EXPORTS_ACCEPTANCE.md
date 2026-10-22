@@ -19,6 +19,6 @@ The scanner intentionally misses ambiguous exports without both signals, non-lis
 ## Acceptance gates
 
 - [x] Code and synthetic tests committed on a dedicated stacked branch.
-- [ ] Python 3.11/3.13 unit tests, schema validation and CLI checks on the new head (confirm CI after PR creation).
+- [x] GitHub Actions [run #39805056868](https://github.com/Klyvex-Studios/klyvexsecurity/actions/runs/39805056868) passed on the implementation commit: Python 3.11 and 3.13 jobs both passed schema validation, CLI tests and CLI entry-point checks. Reverify after a new commit or PR creation.
 - [ ] Owner review and reconciliation of upstream critical-review threads.
 - [ ] Issue #5 overall coverage and false-positive measurement (outside this checkpoint).
