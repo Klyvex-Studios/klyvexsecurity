@@ -106,6 +106,8 @@ class GitPathScannerTests(unittest.TestCase):
         safe = (
             ".env.example", ".env.sample", ".env.template", ".env.dist",
             ".env.sample.local", ".env.template.dev", ".env.example.production",
+            ".env.production.example", ".env.local.sample",
+            ".env.production.template.local", ".env.prod.dist",
             "service.env.example", "config.json", "README.md",
             "fixture.sql.example", "app.log.sample",
         )
@@ -114,14 +116,16 @@ class GitPathScannerTests(unittest.TestCase):
             ".env.production": "high",
             ".env.examplex": "high",
             ".env.samplex": "high",
+            ".env.production.examplex": "high",
+            ".env.local.sampled": "high",
             "id_rsa": "high",
             "id_ed25519": "high",
             "db.sql": "medium",
             "db.sql.gz": "medium",
             "debug.log": "low",
         }
-        self.assertEqual(len(safe), 12)
-        self.assertEqual(len(candidates), 9)
+        self.assertEqual(len(safe), 16)
+        self.assertEqual(len(candidates), 11)
         for name in safe:
             with self.subTest(safe=name):
                 self.assertIsNone(_classify(("fixtures/" + name).encode("utf-8")))
@@ -132,18 +136,23 @@ class GitPathScannerTests(unittest.TestCase):
                 self.assertEqual(classification[0], severity)
 
     def test_sample_boundaries_through_cli(self):
-        samples = (".env.example", ".env.sample.local", ".env.template.dev")
-        for name in samples + (".env.examplex",):
+        samples = (
+            ".env.example", ".env.sample.local", ".env.template.dev",
+            ".env.production.example", ".env.local.sample",
+            ".env.production.template.local", ".env.prod.dist",
+        )
+        live = (".env.examplex", ".env.production.examplex", ".env.local.sampled")
+        for name in samples + live:
             (self.root / name).write_text("SYNTHETIC_ONLY", encoding="utf-8")
-        self.git("add", *samples, ".env.examplex")
+        self.git("add", *samples, *live)
         code, output, errors = self.invoke("scan")
         self.assertEqual(code, EXIT_OK)
         findings = json.loads(output)["findings"]
-        self.assertEqual(len(findings), 2)
+        self.assertEqual(len(findings), len(live) + 1)  # Includes ignore-policy advisory.
         filename_findings = [item for item in findings if item["rule_id"] == "KLY-GIT-001"]
-        self.assertEqual(len(filename_findings), 1)
-        self.assertEqual(filename_findings[0]["severity"], "high")
-        for name in samples + (".env.examplex",):
+        self.assertEqual(len(filename_findings), len(live))
+        self.assertTrue(all(item["severity"] == "high" for item in filename_findings))
+        for name in samples + live:
             self.assertNotIn(name, output + errors)
         self.assertEqual(output, self.invoke("scan")[1])
 

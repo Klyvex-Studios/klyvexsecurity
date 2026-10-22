@@ -25,9 +25,12 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     name = path.rsplit(b"/", 1)[-1].decode("utf-8", "surrogateescape").lower()
     # Sample suffixes are component boundaries, not arbitrary prefixes.
     # Thus .env.sample.local is safe, but .env.examplex is not silently exempt.
-    if name.endswith(_SAMPLE_SUFFIXES) or any(
-        name == ".env" + suffix or name.startswith(".env" + suffix + ".")
-        for suffix in _SAMPLE_SUFFIXES
+    if name.endswith(_SAMPLE_SUFFIXES) or (
+        name.startswith(".env.")
+        and any(
+            component in ("example", "sample", "template", "dist")
+            for component in name[5:].split(".")
+        )
     ):
         return None
     if name == ".env" or name.startswith(".env.") or name in _PRIVATE_NAMES:
