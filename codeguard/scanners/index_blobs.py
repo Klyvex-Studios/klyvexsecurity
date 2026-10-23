@@ -75,17 +75,22 @@ def regular_index_blobs(context: ScanContext, *, staged_only: bool = False) -> t
     selected = ({p.encode("utf-8", "surrogateescape") for p in context.staged_paths}
                 if staged_only else None)
     output = _read_index_output(context.git_root)
+    # Git ls-files -z emits a terminal NUL for every record. Reject partial
+    # or empty records instead of silently returning an incomplete inventory.
+    if output and not output.endswith(b"\0"):
+        raise CodeGuardError("Malformed local Git-index object record.")
+    records = output[:-1].split(b"\0") if output else []
+    if any(not record for record in records):
+        raise CodeGuardError("Malformed local Git-index object record.")
     entries = []
     record_count = 0
-    for record in output.split(b"\0"):
-        if not record:
-            continue
+    for record in records:
         record_count += 1
         if record_count > MAX_INDEX_RECORDS:
             raise CodeGuardError("Git-index inventory exceeds the supported record limit.")
         header, separator, path = record.partition(b"\t")
         fields = header.split(b" ")
-        if separator != b"\t" or len(fields) != 3:
+        if separator != b"\t" or not path or len(fields) != 3:
             raise CodeGuardError("Malformed local Git-index object record.")
         mode, oid, stage = fields
         if not _OID.fullmatch(oid):
