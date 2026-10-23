@@ -125,7 +125,7 @@ def _tracked_paths(root) -> tuple[bytes, ...]:
         # Git -z always terminates each path with NUL. A missing terminator
         # or an empty interior record indicates malformed/truncated output;
         # never silently classify an incomplete inventory as a clean scan.
-        if output and (not output.endswith(b"\0") or b"\0\0" in output):
+        if output and (not output.endswith(b"\0") or output.startswith(b"\0") or b"\0\0" in output):
             raise CodeGuardError("Malformed Git-tracked filename inventory.")
         return tuple(output[:-1].split(b"\0")) if output else ()
     except OSError as exc:
