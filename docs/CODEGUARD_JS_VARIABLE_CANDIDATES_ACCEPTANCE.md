@@ -38,7 +38,7 @@ python -m codeguard staged --project . --format json
 python -m codeguard ci --project . --format json
 ~~~
 
-CI status: **pending verification** for this checkpoint. Do not claim the suite passed until the GitHub Actions run on the PR head succeeds. No local full-suite execution is claimed.
+CI verified 2026-10-23: GitHub Actions run #39964381135 succeeded for Python **3.11 and 3.13** on code/test and initial documentation commit d35e4a8e. Both jobs passed shared schema validation, the full CodeGuard unittest suite, and CLI entry-point checks. The subsequent documentation-only commit records this result without changing tested code. No local full-suite execution is claimed.
 
 ## Remaining work
 
