@@ -21,6 +21,10 @@ valid empty index.
       deterministic path ordering.
 - [x] Truncated, leading-NUL, lone-NUL, consecutive-NUL and empty-filename
       records raise a fixed, sanitized `CodeGuardError`.
+- [x] Malformed Git index stages (outside 0–3) and noncanonical file modes
+      are rejected instead of being silently skipped as unmerged/nonregular.
+- [x] Legitimate symlink/gitlink modes and unmerged stages 1–3 remain excluded.
+- [x] Even unselected malformed records fail closed in staged-only mode.
 - [x] Malformed-record errors do not echo a synthetic private filename.
 - [x] Existing record-count cap, regular-file filtering, staged-only behavior,
       subprocess timeout and byte caps are unchanged.
