@@ -43,7 +43,10 @@ are made, and no secret values or filenames are emitted.
 - [x] Interpolated and unterminated templates are explicitly left unchanged.
 - [x] Existing non-JS/TS assignment matching is unaffected.
 - [x] A local staged-Git fixture uses index bytes, not later worktree edits.
-- [ ] GitHub Actions Python 3.11 and 3.13 validation on the final PR head.
+- [x] Code/test/documentation head `258529d3` passed GitHub Actions
+      #40038439856 on Python 3.11 and 3.13 (shared schemas,
+      CodeGuard unit suite, CLI entry point). This documentation-only
+      follow-up does not modify the tested scanner or tests.
 - [ ] Human review, upstream reconciliation, and Issue #10 real-world
       false-positive measurement.
 
