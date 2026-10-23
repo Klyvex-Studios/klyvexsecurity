@@ -23,6 +23,7 @@ _STRUCTURED_SUFFIXES = (".csv", ".tsv", ".json", ".jsonl", ".ndjson")
 _STRUCTURED_SUBJECTS = {"customer", "customers", "client", "clients", "employee", "employees", "payroll", "user", "users"}
 _STRUCTURED_EXPORT_CUES = {"export", "exports", "dump", "backup", "records", "roster", "production", "prod", "live"}
 _STRUCTURED_SAMPLE_CUES = {"example", "sample", "template", "fixture", "mock", "dummy", "test", "tests"}
+_ARCHIVE_SAMPLE_CUES = _STRUCTURED_SAMPLE_CUES | {"examples", "samples", "fixtures", "fake", "synthetic", "testing"}
 
 
 def _structured_data_export(name: str) -> bool:
@@ -44,7 +45,7 @@ def _archive_backup_candidate(name: str) -> bool:
         return False
     tokens = set(re.split(r"[._-]+", name[:-len(suffix)]))
     return (bool(tokens.intersection(_ARCHIVE_CUES))
-            and not bool(tokens.intersection(_STRUCTURED_SAMPLE_CUES)))
+            and not bool(tokens.intersection(_ARCHIVE_SAMPLE_CUES)))
 
 
 def _classify(path: bytes) -> tuple[str, str] | None:
