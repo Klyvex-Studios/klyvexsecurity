@@ -10,6 +10,7 @@ import json
 import math
 import re
 import subprocess
+import threading
 import tomllib
 import unicodedata
 from dataclasses import dataclass, field
@@ -129,13 +130,80 @@ def load_settings(root: Path) -> Settings:
     return Settings(fail_on=fail_on)
 
 
+# Staged filenames are untrusted input; subprocess.run(capture_output=True)
+# would buffer the entire Git diff before we could enforce a limit.
+MAX_STAGED_PATH_OUTPUT_BYTES = 16 * 1024 * 1024
+MAX_STAGED_PATH_RECORDS = 100_000
+
+
+def _bounded_staged_output(root: Path) -> bytes:
+    """Read only staged filenames, with fixed memory/time and sanitized errors."""
+    try:
+        process = subprocess.Popen(
+            ["git", "-C", str(root), "diff", "--cached", "--name-only",
+             "--diff-filter=ACMR", "-z"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        )
+    except OSError as exc:
+        raise CodeGuardError(
+            "Staged mode requires a working Git installation and index."
+        ) from exc
+
+    expired = threading.Event()
+
+    def on_timeout() -> None:
+        if process.poll() is None:
+            expired.set()
+            try:
+                process.kill()
+            except OSError:
+                pass
+
+    timer = threading.Timer(GIT_TIMEOUT_SECONDS, on_timeout)
+    timer.daemon = True
+    timer.start()
+    try:
+        if process.stdout is None:
+            raise CodeGuardError("Unable to enumerate staged Git filenames.")
+        output = process.stdout.read(MAX_STAGED_PATH_OUTPUT_BYTES + 1)
+        if len(output) > MAX_STAGED_PATH_OUTPUT_BYTES:
+            raise CodeGuardError(
+                "Staged Git filename inventory exceeds the supported output limit."
+            )
+        process.wait()
+        if expired.is_set() or process.returncode != 0:
+            raise CodeGuardError("Unable to enumerate staged Git filenames.")
+        return output
+    except (OSError, ValueError, TypeError) as exc:
+        raise CodeGuardError("Unable to enumerate staged Git filenames.") from exc
+    finally:
+        timer.cancel()
+        if process.poll() is None:
+            try:
+                process.kill()
+            except OSError:
+                pass
+            process.wait()
+        if process.stdout is not None:
+            process.stdout.close()
+
+
 def staged_paths_for(root: Path) -> tuple[str, ...]:
-    result = _git(root, "diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z")
-    if result is None or result.returncode != 0:
-        raise CodeGuardError("Staged mode requires a working Git installation and index.")
-    # Do not open or print staged file contents; actual staged scanners come later.
-    paths = (item.decode("utf-8", errors="surrogateescape")
-             for item in result.stdout.split(b"\0") if item)
+    output = _bounded_staged_output(root)
+    if output and not output.endswith(b"\0"):
+        raise CodeGuardError("Malformed local staged-path inventory.")
+    paths: list[str] = []
+    for item in output.split(b"\0"):
+        if not item:
+            continue
+        if len(paths) >= MAX_STAGED_PATH_RECORDS:
+            raise CodeGuardError(
+                "Staged Git filename inventory exceeds the supported record limit."
+            )
+        paths.append(item.decode("utf-8", errors="surrogateescape"))
+    # No staged contents or filenames appear in errors or finding evidence.
     return tuple(sorted(paths))
 
 
