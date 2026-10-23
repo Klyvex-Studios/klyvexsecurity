@@ -52,6 +52,44 @@ class JsVariableCandidateTests(unittest.TestCase):
         self.assertNotIn(MARKER.decode(), serialized)
         self.assertNotIn("private/settings.js", serialized)
 
+    def test_ts_typed_string_literals_are_redacted_and_ts_only(self):
+        content = (
+            b"const apiKey: string = '" + MARKER + b"';\n"
+            b"export let authToken: string = \"" + MARKER + b"\"\r\n"
+            b"var password : string='" + MARKER + b"'\n"
+        )
+        findings = self.evaluate(b"src/config.ts", content)
+        self.assertEqual(len(findings), 3)
+        self.assertEqual([f["metadata"]["line"] for f in findings], [1, 2, 3])
+        self.assertEqual(
+            [f["metadata"]["pattern"] for f in findings],
+            ["ts-typed-variable-declaration"] * 3,
+        )
+        self.assertTrue(all(f["confidence"] == "possible" for f in findings))
+        self.assertEqual(findings, self.evaluate(b"src/config.ts", content))
+        self.assertNotIn(MARKER.decode(), json.dumps(findings))
+        self.assertNotIn("src/config.ts", json.dumps(findings))
+        self.assertEqual(self.evaluate(b"src/config.js", content), [])
+
+    def test_ts_typed_negative_boundaries_and_comment_lines(self):
+        content = (
+            b"// const apiKey: string = '" + MARKER + b"';\n"
+            b"/*\n"
+            b"const apiKey: string = '" + MARKER + b"';\n"
+            b"*/\n"
+            b"const apiKey: number = '" + MARKER + b"';\n"
+            b"const apiKey: string | undefined = '" + MARKER + b"';\n"
+            b"const apiKey: string = process.env.API_KEY;\n"
+            b"const apiKey: string = 'your_placeholder_value';\n"
+            b"const apiKey: string = '" + MARKER + b"'; // comment\n"
+            b"const apiKey: string = '" + MARKER + b"';\n"
+        )
+        findings = self.evaluate(b"src/config.ts", content)
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]["metadata"]["line"], 10)
+        self.assertEqual(findings[0]["metadata"]["pattern"], "ts-typed-variable-declaration")
+        self.assertNotIn(MARKER.decode(), json.dumps(findings))
+
     def test_false_positive_boundaries(self):
         content = (
             b"// const apiKey = '" + MARKER + b"';\n"
@@ -60,7 +98,7 @@ class JsVariableCandidateTests(unittest.TestCase):
             b"const apiKey = 'short';\n"
             b"const apiKey = '" + MARKER + b"'; // synthetic inline comment\n"
             b"function fn() { const apiKey = '" + MARKER + b"'; }\n"
-            b"const apiKey: string = '" + MARKER + b"';\n"
+            b"const apiKey: number = '" + MARKER + b"';\n"
         )
         self.assertEqual(self.evaluate(b"config.ts", content), [])
 
