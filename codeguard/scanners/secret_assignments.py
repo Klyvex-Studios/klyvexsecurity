@@ -37,10 +37,10 @@ _DOTENV_QUOTED_COMMENT = re.compile(
 # Narrow, experimental JS/TS variable declarations only. No expression evaluation,
 # interpolation, cross-line parsing or inference of actual credential validity.
 _JS_DECLARATION = re.compile(
-    rb"(?im)^[ \\t]*(?:export[ \\t]+)?(?:const|let|var)[ \\t]+"
+    rb"(?im)^[ \t]*(?:export[ \t]+)?(?:const|let|var)[ \t]+"
     rb"(?P<key>api[_-]?key|secret[_-]?key|access[_-]?token|auth[_-]?token|password)"
-    rb"[ \\t]*=[ \\t]*(?P<quote>['\\"])(?P<value>[^'\\\"\\\\\\r\\n]{12,128})(?P=quote)"
-    rb";?[ \\t]*\\r?$"
+    rb"[ \t]*=[ \t]*(?P<quote>['\"])(?P<value>[^'\"\\\r\n]{12,128})(?P=quote)"
+    rb";?[ \t]*\r?$"
 )
 
 _DOTENV_TEMPLATES = (b".env.example", b".env.sample", b".env.template", b".env.dist")
