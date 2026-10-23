@@ -31,7 +31,7 @@ python -m codeguard staged --project . --format json
 python -m codeguard ci --project . --format json
 ```
 
-The repository GitHub Actions workflow is the remote validation gate. Record its result in the PR after it completes. Do not represent tests as passing before verification.
+Verified on 2026-10-23: [GitHub Actions run #39923271412](https://github.com/Klyvex-Studios/klyvexsecurity/actions/runs/39923271412) completed successfully for Python **3.11** and **3.13**. Both jobs passed schema validation, the complete CodeGuard unittest suite, and CLI smoke checks at source/test commit `513c4fdc`. Subsequent documentation-only commits do not change tested code. No separate local test execution is claimed.
 
 ## Boundaries and follow-up
 
