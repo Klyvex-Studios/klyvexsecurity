@@ -64,6 +64,38 @@ class JsVariableCandidateTests(unittest.TestCase):
         )
         self.assertEqual(self.evaluate(b"config.ts", content), [])
 
+    def test_standalone_block_comments_are_not_candidates(self):
+        content = (
+            b"/*\n"
+            b"const apiKey = '" + MARKER + b"';\n"
+            b"password = '" + MARKER + b"'\n"
+            b"*/\n"
+            b"/**\n"
+            b"export const password = '" + MARKER + b"';\n"
+            b"*/\n"
+            b"const authToken = '" + MARKER + b"';\n"
+        )
+        for path in (b"src/config.js", b"src/config.ts"):
+            with self.subTest(path=path):
+                findings = self.evaluate(path, content)
+                self.assertEqual(len(findings), 1)
+                self.assertEqual(findings[0]["metadata"]["line"], 8)
+                self.assertEqual(findings[0]["metadata"]["pattern"], "js-variable-declaration")
+                self.assertNotIn(MARKER.decode(), json.dumps(findings))
+
+    def test_unterminated_standalone_block_comment_is_excluded(self):
+        content = b"/*\nconst apiKey = '" + MARKER + b"';\n"
+        self.assertEqual(self.evaluate(b"config.js", content), [])
+
+    def test_block_comment_marker_inside_source_string_is_not_an_opener(self):
+        content = (
+            b"const marker = '/*';\n"
+            b"const password = '" + MARKER + b"';\n"
+        )
+        findings = self.evaluate(b"config.ts", content)
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]["metadata"]["line"], 2)
+
     def test_source_scope_is_js_ts_only(self):
         content = b"const secretKey = '" + MARKER + b"';\n"
         for path in (b"src/config.js", b"src/config.ts"):
