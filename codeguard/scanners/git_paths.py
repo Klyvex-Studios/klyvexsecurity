@@ -84,6 +84,7 @@ def _classify(path: bytes) -> tuple[str, str] | None:
 # Fail closed rather than buffering arbitrarily large Git-tracked path inventories.
 # This is separate from the staged Git-index blob reader, which has its own cap.
 MAX_TRACKED_PATH_OUTPUT_BYTES = 16 * 1024 * 1024
+MAX_TRACKED_PATH_RECORDS = 100_000
 
 
 def _tracked_paths(root) -> tuple[bytes, ...]:
@@ -127,6 +128,12 @@ def _tracked_paths(root) -> tuple[bytes, ...]:
         # never silently classify an incomplete inventory as a clean scan.
         if output and (not output.endswith(b"\0") or output.startswith(b"\0") or b"\0\0" in output):
             raise CodeGuardError("Malformed Git-tracked filename inventory.")
+        # The byte cap alone still permits millions of tiny records. Check
+        # before splitting so the path tuple and downstream findings stay bounded.
+        if output.count(b"\0") > MAX_TRACKED_PATH_RECORDS:
+            raise CodeGuardError(
+                "Git-tracked filename inventory exceeds the supported record limit."
+            )
         return tuple(output[:-1].split(b"\0")) if output else ()
     except OSError as exc:
         raise CodeGuardError("Unable to enumerate Git-tracked file metadata.") from exc
