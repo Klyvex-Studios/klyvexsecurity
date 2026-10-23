@@ -72,5 +72,41 @@ class ServiceAccountJsonGitTests(unittest.TestCase):
             self.assertEqual(findings, run_git_path_checks(create_context(root)))
 
 
+    def test_committed_candidate_is_not_a_staged_change(self):
+        # A committed credential-like filename must not appear in staged-only
+        # output until it is actually staged again. Full scanning still sees it.
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            candidate = root / "service-account-key.json"
+            candidate.write_text("SYNTHETIC_ONLY\\n", encoding="utf-8")
+            subprocess.run(
+                ["git", "-C", str(root), "add", "service-account-key.json"],
+                check=True,
+            )
+            subprocess.run(
+                ["git", "-C", str(root), "-c", "user.name=Fixture",
+                 "-c", "user.email=fixture@example.invalid",
+                 "commit", "-qm", "baseline"],
+                check=True,
+            )
+            staged = create_context(root, staged=True)
+            self.assertEqual(staged.staged_paths, ())
+            self.assertEqual(run_git_path_checks(staged, staged_only=True), [])
+            tracked = run_git_path_checks(create_context(root))
+            self.assertEqual(len(tracked), 1)
+            self.assertEqual(
+                tracked[0]["metadata"]["pattern"],
+                "possible-service-account-key filename",
+            )
+            self.assertNotIn("service-account-key.json", json.dumps(tracked))
+            # An unstaged worktree edit must not change the staged-only result.
+            candidate.write_text("SYNTHETIC_UNSTAGED_EDIT\\n", encoding="utf-8")
+            self.assertEqual(
+                run_git_path_checks(create_context(root, staged=True), staged_only=True),
+                [],
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
