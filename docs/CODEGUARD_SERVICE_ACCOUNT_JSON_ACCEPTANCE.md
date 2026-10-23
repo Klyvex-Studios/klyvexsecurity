@@ -36,7 +36,8 @@ Issue #5 remains open.
       deterministic output, worktree isolation and secret/path redaction.
 - [x] Prior implementation head `ce5b4fd4` passed GitHub Actions run #40026354932 on Python 3.11 and 3.13 (schema validation, CodeGuard unit suite, CLI checks).
 - [x] Additional synthetic regression: committed filename stays out of staged-only findings even after an unstaged worktree edit; full scan still identifies it.
-- [ ] Final-head CI verification for this follow-up and human review remain pending.
+- [x] Follow-up code/test head `374a56d3` passed GitHub Actions #40036670375 on Python 3.11 and 3.13 (schema validation, full CodeGuard CLI unit tests, CLI checks).
+- [ ] Human review and upstream reconciliation remain pending.
 
 ## Validation
 
