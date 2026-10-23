@@ -34,7 +34,7 @@ Issue #5 remains open.
 - [x] Documentation/configuration, sample, public, and ambiguous names do not.
 - [x] Isolated Git index fixtures exercise tracked and staged paths,
       deterministic output, worktree isolation and secret/path redaction.
-- [ ] Human review and final-head CI verification.
+- [x] Prior implementation head `ce5b4fd4` passed GitHub Actions run #40026354932 on Python 3.11 and 3.13 (schema validation, CodeGuard unit suite, CLI checks).\n- [x] Additional synthetic regression: committed filename stays out of staged-only findings even after an unstaged worktree edit; full scan still identifies it.\n- [ ] Final-head CI verification for this follow-up and human review remain pending.
 
 ## Validation
 
@@ -46,5 +46,5 @@ python -m codeguard staged --project . --format json
 python -m codeguard ci --project . --format json
 ```
 
-No claim of real-world precision, independent merge readiness, or
+The follow-up remains stacked on PR #42 and must be reconciled after upstream changes.\nNo claim of real-world precision, independent merge readiness, or
 production-safe secret detection is made.
