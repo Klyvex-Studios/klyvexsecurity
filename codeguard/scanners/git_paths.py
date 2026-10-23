@@ -122,7 +122,12 @@ def _tracked_paths(root) -> tuple[bytes, ...]:
         process.wait()
         if expired.is_set() or process.returncode != 0:
             raise CodeGuardError("Unable to enumerate Git-tracked file metadata.")
-        return tuple(path for path in output.split(b"\0") if path)
+        # Git -z always terminates each path with NUL. A missing terminator
+        # or an empty interior record indicates malformed/truncated output;
+        # never silently classify an incomplete inventory as a clean scan.
+        if output and (not output.endswith(b"\0") or b"\0\0" in output):
+            raise CodeGuardError("Malformed Git-tracked filename inventory.")
+        return tuple(output[:-1].split(b"\0")) if output else ()
     except OSError as exc:
         raise CodeGuardError("Unable to enumerate Git-tracked file metadata.") from exc
     finally:
