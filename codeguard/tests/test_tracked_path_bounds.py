@@ -1,0 +1,74 @@
+"""Bounded, sanitized Git tracked-filename inventory regression tests (Issue #5)."""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from codeguard.cli import EXIT_CONFIG, EXIT_OK, main
+from codeguard.core import create_context
+from codeguard.scanners.git_paths import run_git_path_checks
+
+
+@unittest.skipUnless(shutil.which("git"), "Git is required")
+class BoundedTrackedPathsTests(unittest.TestCase):
+    def setUp(self):
+        self.workspace = tempfile.TemporaryDirectory()
+        self.addCleanup(self.workspace.cleanup)
+        self.root = Path(self.workspace.name)
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+
+    def invoke(self):
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            code = main(["scan", "--project", str(self.root), "--format", "json"])
+        return code, stdout.getvalue(), stderr.getvalue()
+
+    def test_bounded_inventory_fails_closed_without_exposing_path(self):
+        secret_path = ".env.production"
+        (self.root / secret_path).write_text("SYNTHETIC_ONLY", encoding="utf-8")
+        subprocess.run(["git", "-C", str(self.root), "add", secret_path], check=True)
+        code, output, errors = self.invoke()
+        self.assertEqual(code, EXIT_OK)
+        self.assertTrue(json.loads(output)["finding_count"] >= 1)
+        self.assertNotIn(secret_path, output + errors)
+
+        with patch("codeguard.scanners.git_paths.MAX_TRACKED_PATH_OUTPUT_BYTES", 1):
+            code, output, errors = self.invoke()
+        self.assertEqual(code, EXIT_CONFIG)
+        self.assertEqual(output, "")
+        self.assertIn("supported output limit", errors)
+        self.assertNotIn(secret_path, errors)
+        self.assertNotIn("Traceback", errors)
+
+    def test_subprocess_start_failure_is_sanitized(self):
+        with patch(
+            "codeguard.scanners.git_paths.subprocess.Popen",
+            side_effect=OSError("SYNTHETIC_PRIVATE_DIAGNOSTIC"),
+        ):
+            code, output, errors = self.invoke()
+        self.assertEqual(code, EXIT_CONFIG)
+        self.assertEqual(output, "")
+        self.assertIn("Unable to enumerate Git-tracked", errors)
+        self.assertNotIn("SYNTHETIC_PRIVATE_DIAGNOSTIC", errors)
+        self.assertNotIn("Traceback", errors)
+
+    def test_tracked_index_paths_survive_worktree_removal(self):
+        file = self.root / ".env.production"
+        file.write_text("SYNTHETIC_ONLY", encoding="utf-8")
+        subprocess.run(["git", "-C", str(self.root), "add", ".env.production"], check=True)
+        file.unlink()
+        findings = run_git_path_checks(create_context(self.root))
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]["rule_id"], "KLY-GIT-001")
+        self.assertNotIn(".env.production", str(findings))
+
+
+if __name__ == "__main__":
+    unittest.main()
