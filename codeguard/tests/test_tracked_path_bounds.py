@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from codeguard.cli import EXIT_CONFIG, EXIT_OK, main
+from codeguard.cli import EXIT_INTERNAL, EXIT_OK, main
 from codeguard.core import CodeGuardError, create_context
 from codeguard.scanners.git_paths import _tracked_paths, run_git_path_checks
 
@@ -40,10 +40,15 @@ class BoundedTrackedPathsTests(unittest.TestCase):
         self.assertNotIn(secret_path, output + errors)
 
         with patch("codeguard.scanners.git_paths.MAX_TRACKED_PATH_OUTPUT_BYTES", 1):
+            with self.assertRaises(CodeGuardError) as raised:
+                _tracked_paths(self.root)
             code, output, errors = self.invoke()
-        self.assertEqual(code, EXIT_CONFIG)
+        self.assertIn("supported output limit", str(raised.exception))
+        # ScannerRegistry intentionally converts scanner-origin exceptions to
+        # a generic internal error, preventing disclosure of arbitrary paths.
+        self.assertEqual(code, EXIT_INTERNAL)
         self.assertEqual(output, "")
-        self.assertIn("supported output limit", errors)
+        self.assertIn("scanner failed", errors)
         self.assertNotIn(secret_path, errors)
         self.assertNotIn("Traceback", errors)
 
