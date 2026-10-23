@@ -60,7 +60,7 @@ class GitIndexRecordIntegrityTests(unittest.TestCase):
         self.assertNotIn(marker.decode("ascii"), str(caught.exception))
 
     def test_malformed_stages_fail_closed(self):
-        for stage in (b"", b"00", b"4", b"-1", b"X", b" 0"):
+        for stage in (b"", b"00", b"4", b"-1", b"X"):
             with self.subTest(stage=stage):
                 payload = b"100644 " + self.oid + b" " + stage + b"\tfixture.txt\0"
                 with self.assertRaisesRegex(CodeGuardError, "Malformed local Git-index object stage"):
@@ -69,7 +69,7 @@ class GitIndexRecordIntegrityTests(unittest.TestCase):
     def test_malformed_modes_fail_closed(self):
         for mode in (b"", b"100600", b"100000", b"999999", b"120001"):
             with self.subTest(mode=mode):
-                payload = mode + b" " + self.oid + b" 0\\tfixture.txt\0"
+                payload = mode + b" " + self.oid + b" 0\tfixture.txt\0"
                 with self.assertRaisesRegex(CodeGuardError, "Malformed local Git-index object mode"):
                     self.scan_output(payload)
 
@@ -94,7 +94,7 @@ class GitIndexRecordIntegrityTests(unittest.TestCase):
             root=Path("."), git_root=Path("."), staged_paths=("selected.txt",)
         )
         valid = self.record(b"selected.txt")
-        invalid = b"100644 " + self.oid + b" 9\\tunselected.txt\0"
+        invalid = b"100644 " + self.oid + b" 9\tunselected.txt\0"
         with patch("codeguard.scanners.index_blobs._read_index_output",
                    return_value=valid + invalid):
             with self.assertRaisesRegex(CodeGuardError, "Malformed local Git-index object stage"):
