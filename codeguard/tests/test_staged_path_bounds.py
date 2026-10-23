@@ -94,5 +94,31 @@ class BoundedStagedPathsTests(unittest.TestCase):
                 staged_paths_for(self.root)
 
 
+    def test_empty_nul_records_fail_closed_without_leaking_paths(self):
+        # A valid -z inventory has one nonempty path per NUL terminator.
+        # Dropping empty records could silently omit an invalid entry.
+        malformed = (
+            b"\\0",
+            b"\\0.env.production\\0",
+            b"readme.txt\\0\\0.env.production\\0",
+            b"readme.txt\\0\\0",
+        )
+        for output in malformed:
+            with self.subTest(output=repr(output)):
+                with patch("codeguard.core._bounded_staged_output", return_value=output):
+                    with self.assertRaisesRegex(CodeGuardError, "Malformed local staged"):
+                        staged_paths_for(self.root)
+                    status, stdout, stderr = self.invoke()
+                self.assertEqual(status, EXIT_CONFIG)
+                self.assertEqual(stdout, "")
+                self.assertIn("Malformed local staged", stderr)
+                self.assertNotIn(".env.production", stderr)
+                self.assertNotIn("Traceback", stderr)
+
+    def test_well_formed_single_nul_record_remains_valid(self):
+        with patch("codeguard.core._bounded_staged_output", return_value=b"readme.txt\\0"):
+            self.assertEqual(staged_paths_for(self.root), ("readme.txt",))
+
+
 if __name__ == "__main__":
     unittest.main()
