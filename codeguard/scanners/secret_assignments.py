@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import re
+import tokenize
+from bisect import bisect_right
 
 from codeguard.core import CodeGuardError, SCHEMA_VERSION, ScanContext, Scanner
 from codeguard.scanners.blob_reader import read_index_blob
@@ -75,6 +78,23 @@ def _mask_js_standalone_block_comments(content: bytes) -> bytes:
     )
 
 
+def _python_multiline_string_ranges(content: bytes) -> tuple[tuple[int, int], ...]:
+    """Identify interior lines of Python multiline string tokens.
+
+    Only complete, successfully tokenized files are trusted for suppression.
+    On malformed/unsupported source, preserve the original heuristic rather
+    than silently treating potential assignments as clean.
+    """
+    try:
+        spans: list[tuple[int, int]] = []
+        for token in tokenize.tokenize(io.BytesIO(content).readline):
+            if token.type == tokenize.STRING and token.end[0] > token.start[0]:
+                spans.append((token.start[0] + 1, token.end[0]))
+        return tuple(spans)
+    except (tokenize.TokenError, SyntaxError, UnicodeError, LookupError):
+        return ()
+
+
 _DOTENV_TEMPLATES = (b".env.example", b".env.sample", b".env.template", b".env.dist")
 
 _PLACEHOLDERS = (b"your_", b"example_", b"sample_", b"dummy_", b"test_", b"placeholder_", b"replace_", b"changeme", b"<", b"${", b"{{")
@@ -138,12 +158,21 @@ def run_secret_assignment_checks(context: ScanContext, *, staged_only: bool = Fa
         scan_content = (_mask_js_standalone_block_comments(content)
                         if entry.path.lower().endswith((b".js", b".ts")) else content)
         matches = sorted((m for pattern in patterns for m in pattern.finditer(scan_content)), key=lambda m: m.start())
+        # Python docstrings and other multiline string literals are data, not
+        # executable assignments. Use Python's tokenizer only for this narrow
+        # suppression; the rule itself remains an experimental byte heuristic.
+        string_ranges = (_python_multiline_string_ranges(content)
+                         if entry.path.lower().endswith(b".py") else ())
+        range_starts = tuple(start for start, _ in string_ranges)
         for match in matches:
             if _placeholder(match.group("value")):
                 continue
+            line = content.count(b"\n", 0, match.start()) + 1
+            span_index = bisect_right(range_starts, line) - 1
+            if span_index >= 0 and line <= string_ranges[span_index][1]:
+                continue
             if len(findings) >= MAX_FINDINGS:
                 raise CodeGuardError("Credential assignment findings exceed the supported limit.")
-            line = content.count(b"\n", 0, match.start()) + 1
             identity = hashlib.sha256(entry.path + b"\x00" + str(line).encode("ascii") + b"\x00" + match.group("key").lower()).hexdigest()
             findings.append({
                 "schema_version": SCHEMA_VERSION,
