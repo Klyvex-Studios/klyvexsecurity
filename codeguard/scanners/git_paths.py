@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import hashlib
 import re
+import subprocess
+import threading
 from codeguard.core import (
-    CodeGuardError, SCHEMA_VERSION, ScanContext, Scanner, _git,
+    CodeGuardError, GIT_TIMEOUT_SECONDS, SCHEMA_VERSION, ScanContext, Scanner,
 )
 
 _SAMPLE_SUFFIXES = (".example", ".sample", ".template", ".dist")
@@ -78,6 +80,63 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     return None
 
 
+
+# Fail closed rather than buffering arbitrarily large Git-tracked path inventories.
+# This is separate from the staged Git-index blob reader, which has its own cap.
+MAX_TRACKED_PATH_OUTPUT_BYTES = 16 * 1024 * 1024
+
+
+def _tracked_paths(root) -> tuple[bytes, ...]:
+    """Read tracked names from Git with bounded memory/time and sanitized errors."""
+    try:
+        process = subprocess.Popen(
+            ["git", "-C", str(root), "ls-files", "-z"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        )
+    except OSError as exc:
+        raise CodeGuardError("Unable to enumerate Git-tracked file metadata.") from exc
+
+    expired = threading.Event()
+
+    def on_timeout():
+        if process.poll() is None:
+            expired.set()
+            try:
+                process.kill()
+            except OSError:
+                pass
+
+    timer = threading.Timer(GIT_TIMEOUT_SECONDS, on_timeout)
+    timer.daemon = True
+    timer.start()
+    try:
+        if process.stdout is None:
+            raise CodeGuardError("Unable to enumerate Git-tracked file metadata.")
+        output = process.stdout.read(MAX_TRACKED_PATH_OUTPUT_BYTES + 1)
+        if len(output) > MAX_TRACKED_PATH_OUTPUT_BYTES:
+            raise CodeGuardError(
+                "Git-tracked filename inventory exceeds the supported output limit."
+            )
+        process.wait()
+        if expired.is_set() or process.returncode != 0:
+            raise CodeGuardError("Unable to enumerate Git-tracked file metadata.")
+        return tuple(path for path in output.split(b"\0") if path)
+    except OSError as exc:
+        raise CodeGuardError("Unable to enumerate Git-tracked file metadata.") from exc
+    finally:
+        timer.cancel()
+        if process.poll() is None:
+            try:
+                process.kill()
+            except OSError:
+                pass
+            process.wait()
+        if process.stdout is not None:
+            process.stdout.close()
+
+
 def run_git_path_checks(context: ScanContext, *, staged_only: bool = False):
     """Report tracked or staged artifact names without exposing any path bytes."""
     if context.git_root is None:
@@ -85,10 +144,7 @@ def run_git_path_checks(context: ScanContext, *, staged_only: bool = False):
     if staged_only:
         paths = [path.encode("utf-8", "surrogateescape") for path in context.staged_paths]
     else:
-        result = _git(context.git_root, "ls-files", "-z")
-        if result is None or result.returncode != 0:
-            raise CodeGuardError("Unable to enumerate Git-tracked file metadata.")
-        paths = [path for path in result.stdout.split(b"\0") if path]
+        paths = _tracked_paths(context.git_root)
 
     findings = []
     for path in sorted(set(paths)):
