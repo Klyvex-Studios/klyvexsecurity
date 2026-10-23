@@ -15,7 +15,7 @@ Expected on this labeled synthetic matrix: 8/8 positives recognized and 8/8 nega
 ## Gates
 
 - [x] Scanner change and synthetic tests scoped to the archive rule.
-- [ ] Full GitHub Actions Python 3.11/3.13 unit, schema and CLI checks on the PR head.
+- [x] GitHub Actions push workflow #39895399237 passed on commit `3ec3f963bbf6c38c62678932c54725fdf910f6af` with Python 3.11 and 3.13 CLI jobs (unit tests, shared JSON schema validation and entry-point smoke checks).
 - [ ] Human review and upstream stack integration.
 - [ ] Broader authorized-repository false-positive/false-negative study before changing default rule confidence or claiming Issue #5 complete.
 
