@@ -64,6 +64,37 @@ class BoundedTrackedPathsTests(unittest.TestCase):
         self.assertIn("Unable to enumerate Git-tracked", str(raised.exception))
         self.assertNotIn("SYNTHETIC_PRIVATE_DIAGNOSTIC", str(raised.exception))
 
+    def test_malformed_nul_delimited_inventory_fails_closed(self):
+        # Simulate Git stdout rather than relying on impossible real Git names.
+        from unittest.mock import Mock
+
+        cases = (
+            (b".env.production", False),
+            (b".env.production\0partial", False),
+            (b".env.production\0\0", False),
+            (b".env.production\\0", True),
+            (b"", True),
+        )
+        for payload, valid in cases:
+            with self.subTest(payload=payload):
+                process = Mock()
+                process.stdout = io.BytesIO(payload)
+                process.poll.return_value = 0
+                process.wait.return_value = 0
+                process.returncode = 0
+                with patch(
+                    "codeguard.scanners.git_paths.subprocess.Popen",
+                    return_value=process,
+                ):
+                    if valid:
+                        expected = (b".env.production",) if payload else ()
+                        self.assertEqual(_tracked_paths(self.root), expected)
+                    else:
+                        with self.assertRaises(CodeGuardError) as raised:
+                            _tracked_paths(self.root)
+                        self.assertIn("Malformed Git-tracked", str(raised.exception))
+                        self.assertNotIn(".env.production", str(raised.exception))
+
     def test_tracked_index_paths_survive_worktree_removal(self):
         file = self.root / ".env.production"
         file.write_text("SYNTHETIC_ONLY", encoding="utf-8")
