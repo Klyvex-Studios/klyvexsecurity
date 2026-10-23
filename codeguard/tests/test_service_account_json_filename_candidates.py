@@ -79,7 +79,7 @@ class ServiceAccountJsonGitTests(unittest.TestCase):
             root = Path(directory)
             subprocess.run(["git", "init", "-q", str(root)], check=True)
             candidate = root / "service-account-key.json"
-            candidate.write_text("SYNTHETIC_ONLY\\n", encoding="utf-8")
+            candidate.write_text("SYNTHETIC_ONLY\n", encoding="utf-8")
             subprocess.run(
                 ["git", "-C", str(root), "add", "service-account-key.json"],
                 check=True,
@@ -101,7 +101,7 @@ class ServiceAccountJsonGitTests(unittest.TestCase):
             )
             self.assertNotIn("service-account-key.json", json.dumps(tracked))
             # An unstaged worktree edit must not change the staged-only result.
-            candidate.write_text("SYNTHETIC_UNSTAGED_EDIT\\n", encoding="utf-8")
+            candidate.write_text("SYNTHETIC_UNSTAGED_EDIT\n", encoding="utf-8")
             self.assertEqual(
                 run_git_path_checks(create_context(root, staged=True), staged_only=True),
                 [],
