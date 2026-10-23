@@ -46,7 +46,7 @@ _JS_DECLARATION = re.compile(
 # Exclude standalone JS/TS block comments from the heuristic, without pretending
 # to parse general JavaScript expressions or template literals. Preserve byte
 # offsets and newline positions so reported line numbers remain deterministic.
-_JS_STANDALONE_BLOCK_COMMENT = re.compile(rb"(?m)^[ \\t]*/\\*[\\s\\S]*?(?:\\*/|\\Z)")
+_JS_STANDALONE_BLOCK_COMMENT = re.compile(rb"(?m)^[ \t]*/\*[\s\S]*?(?:\*/|\Z)")
 
 
 def _mask_js_standalone_block_comments(content: bytes) -> bytes:
