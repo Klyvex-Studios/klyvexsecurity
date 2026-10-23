@@ -192,7 +192,14 @@ def _bounded_staged_output(root: Path) -> bytes:
 
 def staged_paths_for(root: Path) -> tuple[str, ...]:
     output = _bounded_staged_output(root)
-    if output and not output.endswith(b"\0"):
+    # Git -z must end every nonempty record with NUL. Empty records (even
+    # an otherwise lone NUL) are malformed; skipping them could hide a
+    # truncated or corrupted staged inventory and produce a false clean scan.
+    if output and (
+        not output.endswith(b"\0")
+        or output.startswith(b"\0")
+        or b"\0\0" in output
+    ):
         raise CodeGuardError("Malformed local staged-path inventory.")
     paths: list[str] = []
     for item in output.split(b"\0"):
