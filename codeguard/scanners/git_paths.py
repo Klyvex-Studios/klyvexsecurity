@@ -59,6 +59,25 @@ def _private_key_pem_name(name: str) -> bool:
     return stem in _PRIVATE_NAMES or {"private", "key"}.issubset(tokens)
 
 
+def _service_account_json_name(name: str) -> bool:
+    """Conservative filename-only hint for possible cloud service-account keys."""
+    if not name.endswith(".json"):
+        return False
+    tokens = re.split(r"[._-]+", name[:-5])
+    # Exclude example/schema/config files rather than treating all service-account
+    # JSON documents as credentials. Never infer contents from a filename.
+    if set(tokens).intersection(_STRUCTURED_SAMPLE_CUES):
+        return False
+    if not any(left == "service" and right == "account"
+               for left, right in zip(tokens, tokens[1:])):
+        return False
+    allowed = {
+        "service", "account", "key", "credentials", "credential",
+        "gcp", "google", "firebase", "prod", "production", "live",
+    }
+    return all(token in allowed for token in tokens)
+
+
 def _classify(path: bytes) -> tuple[str, str] | None:
     name = path.rsplit(b"/", 1)[-1].decode("utf-8", "surrogateescape").lower()
     # Sample suffixes are component boundaries, not arbitrary prefixes.
@@ -75,6 +94,8 @@ def _classify(path: bytes) -> tuple[str, str] | None:
         return ("high", "configuration-or-key filename")
     if name.endswith(_KEY_SUFFIXES) or _private_key_pem_name(name):
         return ("high", "private-key-or-keystore filename")
+    if _service_account_json_name(name):
+        return ("high", "possible-service-account-key filename")
     if name.endswith(_EXPORT_SUFFIXES + _DATA_SUFFIXES):
         return ("medium", "data-export-or-backup filename")
     # Whole-token subject + export cues avoid broad substring matches in CSV names.
