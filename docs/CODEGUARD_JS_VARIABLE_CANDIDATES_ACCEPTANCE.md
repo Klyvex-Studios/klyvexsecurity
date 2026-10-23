@@ -1,0 +1,45 @@
+# CodeGuard experimental JS/TS variable assignment candidates — Issue #5 (partial)
+
+## Scope and dependency
+
+This checkpoint is **stacked on PR #36** (branch phase3/codeguard-tracked-path-record-cap-issue-5) and therefore depends on PRs #17–#36. Its review base must be PR #36's branch, not main; it is **not independently merge-ready**. Issue #5 remains open.
+
+The existing Git-index credential-assignment heuristic (KLY-GIT-003, 0.1.0-experimental) now recognizes a deliberately narrow JavaScript/TypeScript source form:
+
+- One-line const, let, or var declarations, optionally prefixed with export.
+- Credential-like identifier names: apiKey, api_key, secretKey, accessToken, authToken, or password (case-insensitive).
+- Literal single- or double-quoted values of 12–128 characters, without escapes or embedded newlines.
+- Only .js and .ts files already selected by the bounded local Git-index reader.
+
+It does **not** evaluate expressions, read environment variables, parse TypeScript type annotations, follow data flow, or assert that a candidate is a valid secret. It intentionally does not cover .jsx, .tsx, multiline declarations, inline-commented declarations, or dynamically computed values. The existing dotenv and generic quoted-assignment patterns remain unchanged.
+
+**Security/privacy boundary:** This heuristic remains **default-off**. It must be explicitly registered by a developer; ordinary CodeGuard scan, staged, and ci commands do not enable it. It reads bounded local Git-index blobs only; no network, hooks, repository mutation, or external intelligence is used. Findings contain only a SHA-256 path digest, line number, fixed text, and a pattern label. Raw values and filenames are never emitted. Confidence remains possible, severity medium, and the output rule version remains experimental.
+
+## Synthetic acceptance
+
+codeguard/tests/test_js_variable_candidates.py covers:
+
+- const, let, var, optional export, mixed-case/camelCase keys, LF and CRLF; deterministic ordering and redaction.
+- Safe negative examples: comments, placeholders, environment lookups, short strings, unsupported TypeScript type annotations, inline comments, and nested declarations.
+- Source-extension restrictions (.js and .ts only), and preservation of existing generic quoted-assignment matches.
+- A real local Git staged fixture proving index bytes, rather than subsequently modified worktree bytes, are scanned; committed files no longer appear in staged-only results.
+
+These are **synthetic** safe/vulnerable fixtures, not a real-world false-positive-rate measurement or proof of secret validity. Do not enable this heuristic by default until representative privacy and false-positive validation is performed under Issue #10.
+
+## Validation
+
+Run on Python 3.11 and 3.13:
+
+~~~bash
+python scripts/validate_schemas.py
+python -m unittest discover -s codeguard/tests -v
+python -m codeguard scan --project . --format json
+python -m codeguard staged --project . --format json
+python -m codeguard ci --project . --format json
+~~~
+
+CI status: **pending verification** for this checkpoint. Do not claim the suite passed until the GitHub Actions run on the PR head succeeds. No local full-suite execution is claimed.
+
+## Remaining work
+
+Issue #5 remains open. This checkpoint adds one experimental, narrow syntax candidate only; it does not complete broad language-aware security analysis, prove real-world detection quality, or make a release claim. Upstream review and merge dependencies must be reconciled before merging this PR.
