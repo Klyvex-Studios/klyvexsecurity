@@ -12,8 +12,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from codeguard.cli import EXIT_CONFIG, EXIT_OK, main
-from codeguard.core import create_context
-from codeguard.scanners.git_paths import run_git_path_checks
+from codeguard.core import CodeGuardError, create_context
+from codeguard.scanners.git_paths import _tracked_paths, run_git_path_checks
 
 
 @unittest.skipUnless(shutil.which("git"), "Git is required")
@@ -48,16 +48,16 @@ class BoundedTrackedPathsTests(unittest.TestCase):
         self.assertNotIn("Traceback", errors)
 
     def test_subprocess_start_failure_is_sanitized(self):
+        # Patch only while calling the reader directly: subprocess.run used by
+        # project discovery also relies on the global subprocess.Popen symbol.
         with patch(
             "codeguard.scanners.git_paths.subprocess.Popen",
             side_effect=OSError("SYNTHETIC_PRIVATE_DIAGNOSTIC"),
         ):
-            code, output, errors = self.invoke()
-        self.assertEqual(code, EXIT_CONFIG)
-        self.assertEqual(output, "")
-        self.assertIn("Unable to enumerate Git-tracked", errors)
-        self.assertNotIn("SYNTHETIC_PRIVATE_DIAGNOSTIC", errors)
-        self.assertNotIn("Traceback", errors)
+            with self.assertRaises(CodeGuardError) as raised:
+                _tracked_paths(self.root)
+        self.assertIn("Unable to enumerate Git-tracked", str(raised.exception))
+        self.assertNotIn("SYNTHETIC_PRIVATE_DIAGNOSTIC", str(raised.exception))
 
     def test_tracked_index_paths_survive_worktree_removal(self):
         file = self.root / ".env.production"
