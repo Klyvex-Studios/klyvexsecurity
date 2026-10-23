@@ -6,7 +6,7 @@ This checkpoint is stacked on PR #34 (`phase3/codeguard-bounded-tracked-paths-is
 
 The `staged` command previously collected the complete `git diff --cached --name-only --diff-filter=ACMR -z` output using `subprocess.run(capture_output=True)` before parsing it. This made the staged filename inventory unbounded in memory despite Git's existing execution timeout.
 
-This change reads at most **16 MiB + 1 byte** from a shell-free, local-only Git subprocess, with the existing **10-second** timeout and explicit process cleanup. It rejects inventories over 16 MiB or **100,000 paths**, malformed non-NUL-terminated output, Git failures and process-launch failures without emitting source paths, raw Git stderr, or partial JSON reports. Normal Git-index filename selection, sorting and surrogate-escape decoding are retained. The reader does not inspect staged content, invoke network services, or modify Git state.
+This change reads at most **16 MiB + 1 byte** from a shell-free, local-only Git subprocess, with the existing **10-second** timeout and explicit process cleanup. It rejects inventories over 16 MiB or **100,000 paths**, malformed non-NUL-terminated or empty-record output, Git failures and process-launch failures without emitting source paths, raw Git stderr, or partial JSON reports. Normal Git-index filename selection, sorting and surrogate-escape decoding are retained. The reader does not inspect staged content, invoke network services, or modify Git state.
 
 This is a resource/security boundary, **not** a new credential detector or a measured real-world false-positive rate. Git-tracked path enumeration (PR #34) and Git-index blob readers remain unchanged.
 
@@ -20,6 +20,7 @@ This is a resource/security boundary, **not** a new credential detector or a mea
 - A deliberately tiny record cap: fail closed, no partial JSON.
 - Git subprocess launch failure: sanitized exception without private diagnostics.
 - Malformed/truncated Git output: fail closed.
+- Leading/interior/trailing empty NUL records, including a lone NUL: fail closed with sanitized CLI error and no partial JSON; a valid single NUL-terminated path still passes.
 
 Run these commands on Python 3.11 and 3.13:
 
@@ -36,3 +37,7 @@ Verified on 2026-10-23: [GitHub Actions run #39923271412](https://github.com/Kly
 ## Boundaries and follow-up
 
 The staged filename cap may reject exceptionally large repositories instead of silently returning a clean scan. No full source-value secret scanner is enabled by this checkpoint. Issue #5 still requires further rule-level validation and privacy/false-positive review before completion. Existing upstream PR review gates and dependency reconciliation remain required.
+
+## 2026-10-23 follow-up: malformed record boundary
+
+A follow-up review found that the initial staged parser skipped empty records even when Git returned an otherwise NUL-terminated byte stream. This could mask a malformed inventory. The parser now rejects leading, repeated and otherwise empty NUL records before decoding or reporting paths. Synthetic regression cases assert both direct API and CLI fail-closed behavior without leaking filenames. The change remains scoped to PR #35; upstream PR #34 and other stacked branches are unchanged. CI for the follow-up commit must be verified separately before claiming its acceptance passed.
