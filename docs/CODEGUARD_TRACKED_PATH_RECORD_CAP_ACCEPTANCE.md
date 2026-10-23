@@ -22,7 +22,7 @@ python -m codeguard staged --project . --format json
 python -m codeguard ci --project . --format json
 ```
 
-CI outcome: **pending** until the new PR head is verified. No local full-suite execution is claimed. These synthetic cases establish boundary behavior, not a measured real-world false-positive rate.
+CI outcome: **verified 2026-10-23** — [GitHub Actions run #39952345904](https://github.com/Klyvex-Studios/klyvexsecurity/actions/runs/39952345904) completed successfully on Python **3.11** and **3.13**. Both jobs passed schema validation, the complete CodeGuard unittest suite, and CLI entry-point checks on implementation/test commit `08eb14e0` (with the subsequent documentation-only commit introducing no code changes). No local full-suite execution is claimed. These synthetic cases establish boundary behavior, not a measured real-world false-positive rate.
 
 ## Follow-up and non-goals
 
