@@ -95,6 +95,14 @@ def regular_index_blobs(context: ScanContext, *, staged_only: bool = False) -> t
         mode, oid, stage = fields
         if not _OID.fullmatch(oid):
             raise CodeGuardError("Malformed local Git-index object identifier.")
+        # Valid Git index stages are 0 (normal) and 1-3 (unmerged).
+        # A malformed stage must not be silently treated as an unmerged path.
+        if stage not in (b"0", b"1", b"2", b"3"):
+            raise CodeGuardError("Malformed local Git-index object stage.")
+        # Only these canonical Git index modes are valid. Keep symlinks and
+        # gitlinks excluded from content scanning, but reject corrupt modes.
+        if mode not in (b"100644", b"100755", b"120000", b"160000"):
+            raise CodeGuardError("Malformed local Git-index object mode.")
         if stage != b"0" or mode not in (b"100644", b"100755"):
             continue
         if selected is None or path in selected:
