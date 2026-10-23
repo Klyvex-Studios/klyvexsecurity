@@ -72,7 +72,7 @@ class BoundedTrackedPathsTests(unittest.TestCase):
             (b".env.production", False),
             (b".env.production\0partial", False),
             (b".env.production\0\0", False),
-            (b".env.production\\0", True),
+            (b".env.production\0", True),
             (b"", True),
         )
         for payload, valid in cases:
