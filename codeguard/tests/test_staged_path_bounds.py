@@ -98,10 +98,10 @@ class BoundedStagedPathsTests(unittest.TestCase):
         # A valid -z inventory has one nonempty path per NUL terminator.
         # Dropping empty records could silently omit an invalid entry.
         malformed = (
-            b"\\0",
-            b"\\0.env.production\\0",
-            b"readme.txt\\0\\0.env.production\\0",
-            b"readme.txt\\0\\0",
+            b"\0",
+            b"\0.env.production\0",
+            b"readme.txt\0\0.env.production\0",
+            b"readme.txt\0\0",
         )
         for output in malformed:
             with self.subTest(output=repr(output)):
@@ -116,7 +116,7 @@ class BoundedStagedPathsTests(unittest.TestCase):
                 self.assertNotIn("Traceback", stderr)
 
     def test_well_formed_single_nul_record_remains_valid(self):
-        with patch("codeguard.core._bounded_staged_output", return_value=b"readme.txt\\0"):
+        with patch("codeguard.core._bounded_staged_output", return_value=b"readme.txt\0"):
             self.assertEqual(staged_paths_for(self.root), ("readme.txt",))
 
 
