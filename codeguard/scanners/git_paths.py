@@ -50,6 +50,15 @@ def _archive_backup_candidate(name: str) -> bool:
             and not bool(tokens.intersection(_ARCHIVE_SAMPLE_CUES)))
 
 
+def _private_key_pem_name(name: str) -> bool:
+    """Conservative PEM filename hint; never infer contents from extension alone."""
+    if not name.endswith(".pem"):
+        return False
+    stem = name[:-4]
+    tokens = set(re.split(r"[._-]+", stem))
+    return stem in _PRIVATE_NAMES or {"private", "key"}.issubset(tokens)
+
+
 def _classify(path: bytes) -> tuple[str, str] | None:
     name = path.rsplit(b"/", 1)[-1].decode("utf-8", "surrogateescape").lower()
     # Sample suffixes are component boundaries, not arbitrary prefixes.
@@ -64,7 +73,7 @@ def _classify(path: bytes) -> tuple[str, str] | None:
         return None
     if name == ".env" or name.startswith(".env.") or name in _PRIVATE_NAMES:
         return ("high", "configuration-or-key filename")
-    if name.endswith(_KEY_SUFFIXES):
+    if name.endswith(_KEY_SUFFIXES) or _private_key_pem_name(name):
         return ("high", "private-key-or-keystore filename")
     if name.endswith(_EXPORT_SUFFIXES + _DATA_SUFFIXES):
         return ("medium", "data-export-or-backup filename")
