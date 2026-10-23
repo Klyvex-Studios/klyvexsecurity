@@ -53,6 +53,15 @@ _TS_TYPED_DECLARATION = re.compile(
 )
 
 
+# Experimental Python-only annotated literal assignments. This is not a
+# Python parser: expressions, interpolations and multiline values are excluded.
+_PY_TYPED_DECLARATION = re.compile(
+    rb"(?im)^[ \t]*(?P<key>api[_-]?key|secret[_-]?key|access[_-]?token|auth[_-]?token|password)"
+    rb"[ \t]*:[ \t]*(?-i:str)[ \t]*=[ \t]*(?P<quote>['\"])(?P<value>[^'\"\\\r\n]{12,128})(?P=quote)"
+    rb"[ \t]*(?:\#[^\r\n]*)?\r?$"
+)
+
+
 # Exclude standalone JS/TS block comments from the heuristic, without pretending
 # to parse general JavaScript expressions or template literals. Preserve byte
 # offsets and newline positions so reported line numbers remain deterministic.
@@ -124,6 +133,8 @@ def run_secret_assignment_checks(context: ScanContext, *, staged_only: bool = Fa
             patterns += (_JS_DECLARATION,)
         if entry.path.lower().endswith(b".ts"):
             patterns += (_TS_TYPED_DECLARATION,)
+        if entry.path.lower().endswith(b".py"):
+            patterns += (_PY_TYPED_DECLARATION,)
         scan_content = (_mask_js_standalone_block_comments(content)
                         if entry.path.lower().endswith((b".js", b".ts")) else content)
         matches = sorted((m for pattern in patterns for m in pattern.finditer(scan_content)), key=lambda m: m.start())
@@ -146,7 +157,7 @@ def run_secret_assignment_checks(context: ScanContext, *, staged_only: bool = Fa
                 "scope": "codeguard",
                 "evidence": [{"type": "git-index-heuristic", "summary": "Credential-like assignment detected; value withheld.", "redacted": True}],
                 "remediation": "Review the staged object locally; remove actual credentials and rotate them if exposed.",
-                "metadata": {"path_sha256": path_hash, "line": line, "pattern": ("dotenv-unquoted" if match.re is _DOTENV_UNQUOTED else "dotenv-exported-quoted" if match.re is _DOTENV_EXPORTED_QUOTED else "dotenv-quoted-comment" if match.re is _DOTENV_QUOTED_COMMENT else "js-variable-declaration" if match.re is _JS_DECLARATION else "ts-typed-variable-declaration" if match.re is _TS_TYPED_DECLARATION else "quoted-assignment")},
+                "metadata": {"path_sha256": path_hash, "line": line, "pattern": ("dotenv-unquoted" if match.re is _DOTENV_UNQUOTED else "dotenv-exported-quoted" if match.re is _DOTENV_EXPORTED_QUOTED else "dotenv-quoted-comment" if match.re is _DOTENV_QUOTED_COMMENT else "js-variable-declaration" if match.re is _JS_DECLARATION else "ts-typed-variable-declaration" if match.re is _TS_TYPED_DECLARATION else "py-typed-variable-declaration" if match.re is _PY_TYPED_DECLARATION else "quoted-assignment")},
                 "created_at": "2026-10-21T00:00:00Z",
             })
     return findings
