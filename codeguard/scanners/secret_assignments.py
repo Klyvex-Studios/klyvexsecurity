@@ -43,6 +43,19 @@ _JS_DECLARATION = re.compile(
     rb";?[ \t]*\r?$"
 )
 
+# Exclude standalone JS/TS block comments from the heuristic, without pretending
+# to parse general JavaScript expressions or template literals. Preserve byte
+# offsets and newline positions so reported line numbers remain deterministic.
+_JS_STANDALONE_BLOCK_COMMENT = re.compile(rb"(?m)^[ \\t]*/\\*[\\s\\S]*?(?:\\*/|\\Z)")
+
+
+def _mask_js_standalone_block_comments(content: bytes) -> bytes:
+    return _JS_STANDALONE_BLOCK_COMMENT.sub(
+        lambda match: bytes(byte if byte in (10, 13) else 32 for byte in match.group()),
+        content,
+    )
+
+
 _DOTENV_TEMPLATES = (b".env.example", b".env.sample", b".env.template", b".env.dist")
 
 _PLACEHOLDERS = (b"your_", b"example_", b"sample_", b"dummy_", b"test_", b"placeholder_", b"replace_", b"changeme", b"<", b"${", b"{{")
@@ -99,7 +112,9 @@ def run_secret_assignment_checks(context: ScanContext, *, staged_only: bool = Fa
         # The existing assignment patterns and dotenv behavior are unchanged.
         if entry.path.lower().endswith((b".js", b".ts")):
             patterns += (_JS_DECLARATION,)
-        matches = sorted((m for pattern in patterns for m in pattern.finditer(content)), key=lambda m: m.start())
+        scan_content = (_mask_js_standalone_block_comments(content)
+                        if entry.path.lower().endswith((b".js", b".ts")) else content)
+        matches = sorted((m for pattern in patterns for m in pattern.finditer(scan_content)), key=lambda m: m.start())
         for match in matches:
             if _placeholder(match.group("value")):
                 continue
