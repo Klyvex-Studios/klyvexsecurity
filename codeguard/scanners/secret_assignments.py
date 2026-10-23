@@ -78,6 +78,34 @@ def _mask_js_standalone_block_comments(content: bytes) -> bytes:
     )
 
 
+# Suppress only static multiline JS/TS template bodies in simple variable
+# declarations. This is intentionally not a general JavaScript lexer.
+_JS_STATIC_MULTILINE_TEMPLATE = re.compile(
+    rb"(?m)^[ \t]*(?:export[ \t]+)?(?:const|let|var)[ \t]+"
+    rb"[A-Za-z_$][A-Za-z0-9_$]*[ \t]*=[ \t]*`"
+    rb"(?P<body>(?:[^`\\]|\\[\s\S])*?)`"
+)
+
+
+def _mask_js_static_multiline_templates(content: bytes) -> bytes:
+    """Mask static template bodies while preserving byte offsets and newlines.
+
+    Interpolated and unterminated templates are left unchanged rather than
+    suppressing possible executable expressions without a full JS parser.
+    """
+    def replace(match: re.Match[bytes]) -> bytes:
+        body = match.group("body")
+        if b"${" in body or b"\n" not in body:
+            return match.group()
+        start, end = match.span("body")
+        left, right = start - match.start(), end - match.start()
+        return (match.group()[:left]
+                + bytes(byte if byte in (10, 13) else 32 for byte in body)
+                + match.group()[right:])
+
+    return _JS_STATIC_MULTILINE_TEMPLATE.sub(replace, content)
+
+
 def _python_multiline_string_ranges(content: bytes) -> tuple[tuple[int, int], ...]:
     """Identify interior lines of Python multiline string tokens.
 
@@ -155,7 +183,7 @@ def run_secret_assignment_checks(context: ScanContext, *, staged_only: bool = Fa
             patterns += (_TS_TYPED_DECLARATION,)
         if entry.path.lower().endswith(b".py"):
             patterns += (_PY_TYPED_DECLARATION,)
-        scan_content = (_mask_js_standalone_block_comments(content)
+        scan_content = (_mask_js_static_multiline_templates(_mask_js_standalone_block_comments(content))
                         if entry.path.lower().endswith((b".js", b".ts")) else content)
         matches = sorted((m for pattern in patterns for m in pattern.finditer(scan_content)), key=lambda m: m.start())
         # Python docstrings and other multiline string literals are data, not
