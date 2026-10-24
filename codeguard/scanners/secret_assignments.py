@@ -43,7 +43,7 @@ _JS_DECLARATION = re.compile(
     rb"(?im)^[ \t]*(?:export[ \t]+)?(?:const|let|var)[ \t]+"
     rb"(?P<key>api[_-]?key|secret[_-]?key|access[_-]?token|auth[_-]?token|password)"
     rb"[ \t]*=[ \t]*(?P<quote>['\"])(?P<value>[^'\"\\\r\n]{12,128})(?P=quote)"
-    rb";?[ \t]*\r?$"
+    rb";?[ \t]*(?://[^\r\n]*)?\r?$"
 )
 
 # A separate TypeScript-only, literal-only form. JS files must not accept TS
@@ -52,7 +52,7 @@ _TS_TYPED_DECLARATION = re.compile(
     rb"(?im)^[ \t]*(?:export[ \t]+)?(?:const|let|var)[ \t]+"
     rb"(?P<key>api[_-]?key|secret[_-]?key|access[_-]?token|auth[_-]?token|password)"
     rb"[ \t]*:[ \t]*string[ \t]*=[ \t]*(?P<quote>['\"])(?P<value>[^'\"\\\r\n]{12,128})(?P=quote)"
-    rb";?[ \t]*\r?$"
+    rb";?[ \t]*(?://[^\r\n]*)?\r?$"
 )
 
 
