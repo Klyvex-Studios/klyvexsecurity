@@ -65,9 +65,9 @@ _TS_TYPED_DECLARATION = re.compile(
 # This is intentionally restricted to .py; dotenv quoted-comment handling has
 # its own pattern, and JS/TS trailing // syntax is handled separately.
 _PY_COMMENTED_ASSIGNMENT = re.compile(
-    rb"(?im)^[ \\t]*(?P<key>api[_-]?key|secret[_-]?key|access[_-]?token|auth[_-]?token|password)"
-    rb"[ \\t]*=[ \\t]*(?P<quote>['\\\"])(?P<value>[^'\\\"\\\\\\r\\n]{12,128})(?P=quote)"
-    rb"[ \\t]*\\#[^\\r\\n]*\\r?$"
+    rb"(?im)^[ \t]*(?P<key>api[_-]?key|secret[_-]?key|access[_-]?token|auth[_-]?token|password)"
+    rb"[ \t]*=[ \t]*(?P<quote>['\"])(?P<value>[^'\"\\\r\n]{12,128})(?P=quote)"
+    rb"[ \t]*#[^\r\n]*\r?$"
 )
 
 
