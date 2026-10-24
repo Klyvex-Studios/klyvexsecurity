@@ -124,8 +124,22 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # Keep this a medium-severity / possible-confidence filename review cue.
     # Match standard .tfvars and .tfvars.json suffixes with a nonempty stem;
     # the earlier sample/template guard excludes known fixture suffixes.
-    if ((name.endswith(".tfvars.json") and len(name) > len(".tfvars.json")) or
-            (name.endswith(".tfvars") and len(name) > len(".tfvars"))):
+    tfvars_suffix = next(
+        (suffix for suffix in (".tfvars.json", ".tfvars") if name.endswith(suffix)),
+        None,
+    )
+    if tfvars_suffix is not None and len(name) > len(tfvars_suffix):
+        stem = name[:-len(tfvars_suffix)]
+        # Conventional sample variable files often use a *prefix* or a stem
+        # token rather than a .example suffix. Suppress only explicit whole
+        # sample tokens, not e.g. test.tfvars or prod_sampled.tfvars.
+        # This is a filename-only heuristic, not proof of safe contents.
+        sample_tokens = {
+            "example", "examples", "sample", "samples", "template",
+            "templates", "fixture", "fixtures", "mock", "dummy", "synthetic",
+        }
+        if set(re.split(r"[._-]+", stem)).intersection(sample_tokens):
+            return None
         return ("medium", "possible-terraform-variable-values filename")
     # AWS shared-credentials files are identifiable only by their immediate
     # .aws parent directory; a generic credentials basename is not enough.
