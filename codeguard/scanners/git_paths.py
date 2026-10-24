@@ -15,9 +15,10 @@ from codeguard.core import (
 
 _SAMPLE_SUFFIXES = (".example", ".sample", ".template", ".dist")
 _PRIVATE_NAMES = {"id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"}
-# These exact credential-store basenames have documented secret-bearing roles.
-# Other .rc/.cnf files are intentionally excluded to avoid broad false positives.
-_CREDENTIAL_DOTFILES = {".netrc", "_netrc", ".pgpass"}
+# Exact credential-capable dotfiles only; a match is a review cue, not proof
+# of an embedded token. Avoid generic .rc/.cnf and sample/template names.
+# .npmrc can hold npm registry auth tokens; .pypirc can hold upload credentials.
+_CREDENTIAL_DOTFILES = {".netrc", "_netrc", ".pgpass", ".npmrc", ".pypirc"}
 _EXPORT_SUFFIXES = (".sql", ".sql.gz", ".dump", ".bak", ".backup")
 _LOG_SUFFIXES = (".log",)
 _DATA_SUFFIXES = (".sqlite", ".sqlite3", ".db")
