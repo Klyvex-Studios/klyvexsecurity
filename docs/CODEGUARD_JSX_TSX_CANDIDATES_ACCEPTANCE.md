@@ -21,7 +21,7 @@ This bounded extension applies the existing **experimental, default-off**, local
 - [x] Added static-template, block-comment, placeholder, expression and unsupported-suffix false-positive cases.
 - [x] Added real temporary Git-index staged-vs-worktree and post-commit exclusion fixture.
 - [x] Updated existing JS/TS source-scope test to reflect the deliberate JSX/TSX expansion.
-- [ ] Python 3.11/3.13 GitHub Actions schema, unit and CLI validation (verify after pushing).
+- [x] GitHub Actions run #40053372228 passed on Python 3.11 and 3.13 at scanner/test commit `75e44bf3`: shared schema validation, all 171 CodeGuard tests, and CLI entry-point checks. This documentation-only update does not change the validated scanner or tests.
 - [ ] Human review and broader Issue #10 false-positive measurement.
 
 ## Validation
