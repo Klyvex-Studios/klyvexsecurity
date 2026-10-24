@@ -13,8 +13,18 @@ This is a **medium-severity / possible-confidence** filename review cue,
 not proof of a secret or breach. Existing `*.tfstate` and
 `*.tfstate.backup` cues remain high severity; generic Terraform
 configuration `*.tf` is not flagged by this rule. Existing example,
-sample, template and dist suffixes are excluded. Other backup rules may
-independently classify backups.
+sample, template and dist suffixes are excluded. Conventional sample
+**stem tokens** (such as `example.tfvars`, `prod.sample.tfvars`, and
+`sample.auto.tfvars.json`) are also excluded when the marker is a whole
+dot/underscore/hyphen-delimited token. Similar-looking live names such as
+`prod_sampled.tfvars` and `test.tfvars` remain review candidates. Other
+backup rules may independently classify backups.
+
+**Tradeoff:** A sample-named file can still contain a real secret; this
+filename-only suppression reduces noisy review cues but does not establish
+that excluded files are safe. An independent content-validation strategy
+and representative false-positive/false-negative measurements remain
+necessary before asserting production-grade coverage.
 
 The scanner reads only Git filename metadata, never Terraform variable
 contents, credentials, provider state, remote backends, or cloud APIs.
@@ -24,13 +34,14 @@ dictionary of common filenames. No new experimental content rule is enabled.
 
 ## Synthetic acceptance
 
-`codeguard/tests/test_terraform_variable_paths.py` adds five tests:
+`codeguard/tests/test_terraform_variable_paths.py` contains six tests:
 
 1. Positive standard suffixes, nested locations and case variants.
-2. Empty stems, near misses, samples/templates and unrelated Terraform files.
-3. Regression compatibility for state, AWS, Docker, GCP, Vault and database cues.
-4. Staged-index detection after worktree deletion, redaction and stable path hash.
-5. Deterministic JSON, sample exclusion, staged-versus-committed behavior.
+2. Empty stems, near misses, sample suffixes and unrelated Terraform files.
+3. Whole-token sample **stem** suppression and live near-miss retention.
+4. Regression compatibility for state, AWS, Docker, GCP, Vault and database cues.
+5. Staged-index detection after worktree deletion, redaction and stable path hash.
+6. Deterministic JSON, both sample naming conventions, staged-versus-committed behavior.
 
 All file contents are synthetic placeholders, not Terraform plans or real
 secrets. These tests verify bounded classifier behavior but **do not**
