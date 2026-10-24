@@ -61,6 +61,16 @@ _TS_TYPED_DECLARATION = re.compile(
 )
 
 
+# Experimental Python-only untyped quoted assignments with a trailing # comment.
+# This is intentionally restricted to .py; dotenv quoted-comment handling has
+# its own pattern, and JS/TS trailing // syntax is handled separately.
+_PY_COMMENTED_ASSIGNMENT = re.compile(
+    rb"(?im)^[ \\t]*(?P<key>api[_-]?key|secret[_-]?key|access[_-]?token|auth[_-]?token|password)"
+    rb"[ \\t]*=[ \\t]*(?P<quote>['\\\"])(?P<value>[^'\\\"\\\\\\r\\n]{12,128})(?P=quote)"
+    rb"[ \\t]*\\#[^\\r\\n]*\\r?$"
+)
+
+
 # Experimental Python-only annotated literal assignments. This is not a
 # Python parser: expressions, interpolations and multiline values are excluded.
 _PY_TYPED_DECLARATION = re.compile(
@@ -195,7 +205,7 @@ def run_secret_assignment_checks(context: ScanContext, *, staged_only: bool = Fa
         if entry.path.lower().endswith(_TS_SOURCE_SUFFIXES):
             patterns += (_TS_TYPED_DECLARATION,)
         if entry.path.lower().endswith(b".py"):
-            patterns += (_PY_TYPED_DECLARATION,)
+            patterns += (_PY_TYPED_DECLARATION, _PY_COMMENTED_ASSIGNMENT)
         # Mask complete static templates before standalone block comments: a
         # documentation line beginning with /* inside a template is not a real
         # comment opener and must not hide assignments after the closing backtick.
@@ -230,7 +240,7 @@ def run_secret_assignment_checks(context: ScanContext, *, staged_only: bool = Fa
                 "scope": "codeguard",
                 "evidence": [{"type": "git-index-heuristic", "summary": "Credential-like assignment detected; value withheld.", "redacted": True}],
                 "remediation": "Review the staged object locally; remove actual credentials and rotate them if exposed.",
-                "metadata": {"path_sha256": path_hash, "line": line, "pattern": ("dotenv-unquoted" if match.re is _DOTENV_UNQUOTED else "dotenv-exported-quoted" if match.re is _DOTENV_EXPORTED_QUOTED else "dotenv-quoted-comment" if match.re is _DOTENV_QUOTED_COMMENT else "js-variable-declaration" if match.re is _JS_DECLARATION else "ts-typed-variable-declaration" if match.re is _TS_TYPED_DECLARATION else "py-typed-variable-declaration" if match.re is _PY_TYPED_DECLARATION else "quoted-assignment")},
+                "metadata": {"path_sha256": path_hash, "line": line, "pattern": ("dotenv-unquoted" if match.re is _DOTENV_UNQUOTED else "dotenv-exported-quoted" if match.re is _DOTENV_EXPORTED_QUOTED else "dotenv-quoted-comment" if match.re is _DOTENV_QUOTED_COMMENT else "js-variable-declaration" if match.re is _JS_DECLARATION else "ts-typed-variable-declaration" if match.re is _TS_TYPED_DECLARATION else "py-typed-variable-declaration" if match.re is _PY_TYPED_DECLARATION else "py-quoted-inline-comment" if match.re is _PY_COMMENTED_ASSIGNMENT else "quoted-assignment")},
                 "created_at": "2026-10-21T00:00:00Z",
             })
     return findings
