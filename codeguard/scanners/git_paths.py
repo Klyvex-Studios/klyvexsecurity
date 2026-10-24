@@ -111,6 +111,10 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # references. Match only the exact .kube/config path, not generic config.
     if len(components) >= 2 and components[-2:] == [".kube", "config"]:
         return ("high", "possible-kubeconfig filename")
+    # Docker CLI config.json may embed registry auth material. Require the
+    # immediate .docker parent to avoid flagging generic JSON config files.
+    if len(components) >= 2 and components[-2:] == [".docker", "config.json"]:
+        return ("high", "possible-docker-registry-config filename")
     if name == ".env" or name.startswith(".env.") or name in _PRIVATE_NAMES:
         return ("high", "configuration-or-key filename")
     if name.endswith(_KEY_SUFFIXES) or _private_key_pem_name(name):
