@@ -108,6 +108,11 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # An exact basename is a review cue, never proof that secrets are present.
     if name == ".git-credentials":
         return ("high", "possible-git-credential-store filename")
+    # Vault CLI token helper may persist a login token in ~/.vault-token.
+    # Match the exact basename only; filename metadata cannot prove a token
+    # is present, and neither the path nor any content enters the finding.
+    if name == ".vault-token":
+        return ("high", "possible-vault-cli-token filename")
     # Terraform state and its native backup can contain provider-managed
     # credentials or other sensitive resource attributes. Filenames are only
     # review cues; never inspect state contents or infer confirmed exposure.
