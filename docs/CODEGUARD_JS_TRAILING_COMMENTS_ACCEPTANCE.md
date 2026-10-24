@@ -19,6 +19,8 @@ Previously, the narrow JS/TS literal-declaration patterns only matched lines end
 - [x] Local regex reproduction confirmed the previous implementation missed a valid JS literal followed by `//`, while matching the same literal without the comment.
 - [x] Added unit tests for plain JS/TS, exported declarations, CRLF, TypeScript annotated literals, comment/placeholder/expression negatives, language boundaries, deterministic output and redaction.
 - [x] Added a real temporary Git-index fixture proving staged bytes are read instead of modified worktree bytes, and committed files are excluded from staged-only scans.
+- [x] Updated two pre-existing JS/TS negative-boundary assertions that incorrectly expected valid trailing-comment literals to remain undetected; the same fixtures now verify precise line numbers and redaction.
+- [x] The first CI attempt (run #40052128080) identified those two stale assertions on Python 3.11 and 3.13; corrected on this PR branch before advancing.
 - [ ] GitHub Actions full Python 3.11/3.13 validation (pending run after PR creation).
 - [ ] Human review, upstream stack reconciliation and broader Issue #10 false-positive measurement.
 
