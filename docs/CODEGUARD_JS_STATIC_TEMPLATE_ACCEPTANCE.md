@@ -28,8 +28,8 @@ expressions, and JSX/TSX remain outside this safeguard. In particular,
 interpolated templates are left unmasked rather than silently suppressing
 potentially executable expressions. An odd-length backslash run before
 `${...}` escapes the dollar and makes it literal; an even-length run leaves
-interpolation active. Both cases have synthetic regression coverage. The existing standalone block-comment
-mask runs first. A residual false positive is possible; all findings
+interpolation active. Both cases have synthetic regression coverage.
+The existing standalone block-comment mask runs first. A residual false positive is possible; all findings
 remain `possible`, not proof of a credential or exploitation.
 
 The detector remains opt-in, local-only, deterministic, Git-index-based,
@@ -50,7 +50,9 @@ are made, and no secret values or filenames are emitted.
       #40038439856 on Python 3.11 and 3.13 (shared schemas,
       CodeGuard unit suite, CLI entry point). This documentation-only
       follow-up does not modify the tested scanner or tests.
-- [ ] Follow-up final-head Python 3.11/3.13 CI validation.
+- [x] Follow-up code/test head `e4799e10` passed GitHub Actions
+      #40046877828 on Python 3.11 and 3.13 (shared schema validation,
+      full CodeGuard unit suite, CLI entry-point checks).
 - [ ] Human review, upstream reconciliation, and Issue #10 real-world
       false-positive measurement.
 
