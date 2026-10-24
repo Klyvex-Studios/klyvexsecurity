@@ -85,9 +85,11 @@ class JsVariableCandidateTests(unittest.TestCase):
             b"const apiKey: string = '" + MARKER + b"';\n"
         )
         findings = self.evaluate(b"src/config.ts", content)
-        self.assertEqual(len(findings), 1)
-        self.assertEqual(findings[0]["metadata"]["line"], 10)
-        self.assertEqual(findings[0]["metadata"]["pattern"], "ts-typed-variable-declaration")
+        # Trailing // comments are now supported literal candidates, not negatives.
+        self.assertEqual(len(findings), 2)
+        self.assertEqual([f["metadata"]["line"] for f in findings], [9, 10])
+        self.assertTrue(all(f["metadata"]["pattern"] == "ts-typed-variable-declaration"
+                            for f in findings))
         self.assertNotIn(MARKER.decode(), json.dumps(findings))
 
     def test_false_positive_boundaries(self):
@@ -100,7 +102,11 @@ class JsVariableCandidateTests(unittest.TestCase):
             b"function fn() { const apiKey = '" + MARKER + b"'; }\n"
             b"const apiKey: number = '" + MARKER + b"';\n"
         )
-        self.assertEqual(self.evaluate(b"config.ts", content), [])
+        findings = self.evaluate(b"config.ts", content)
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]["metadata"]["line"], 5)
+        self.assertEqual(findings[0]["metadata"]["pattern"], "js-variable-declaration")
+        self.assertNotIn(MARKER.decode(), json.dumps(findings))
 
     def test_standalone_block_comments_are_not_candidates(self):
         content = (
