@@ -108,6 +108,12 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # An exact basename is a review cue, never proof that secrets are present.
     if name == ".git-credentials":
         return ("high", "possible-git-credential-store filename")
+    # Terraform state and its native backup can contain provider-managed
+    # credentials or other sensitive resource attributes. Filenames are only
+    # review cues; never inspect state contents or infer confirmed exposure.
+    if ((name.endswith(".tfstate") and len(name) > len(".tfstate")) or
+            (name.endswith(".tfstate.backup") and len(name) > len(".tfstate.backup"))):
+        return ("high", "possible-terraform-state filename")
     # AWS shared-credentials files are identifiable only by their immediate
     # .aws parent directory; a generic credentials basename is not enough.
     if len(components) >= 2 and components[-2:] == [".aws", "credentials"]:
