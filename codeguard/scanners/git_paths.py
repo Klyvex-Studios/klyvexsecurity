@@ -15,6 +15,9 @@ from codeguard.core import (
 
 _SAMPLE_SUFFIXES = (".example", ".sample", ".template", ".dist")
 _PRIVATE_NAMES = {"id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"}
+# These exact credential-store basenames have documented secret-bearing roles.
+# Other .rc/.cnf files are intentionally excluded to avoid broad false positives.
+_CREDENTIAL_DOTFILES = {".netrc", "_netrc", ".pgpass"}
 _EXPORT_SUFFIXES = (".sql", ".sql.gz", ".dump", ".bak", ".backup")
 _LOG_SUFFIXES = (".log",)
 _DATA_SUFFIXES = (".sqlite", ".sqlite3", ".db")
@@ -97,6 +100,8 @@ def _classify(path: bytes) -> tuple[str, str] | None:
         )
     ):
         return None
+    if name in _CREDENTIAL_DOTFILES:
+        return ("high", "possible-credential-dotfile filename")
     if name == ".env" or name.startswith(".env.") or name in _PRIVATE_NAMES:
         return ("high", "configuration-or-key filename")
     if name.endswith(_KEY_SUFFIXES) or _private_key_pem_name(name):
