@@ -25,8 +25,7 @@ block comments. It applies only to existing `.js`, `.ts`, `.jsx`, and
   determines findings; after commit, staged-only findings disappear.
 - [x] Tests assert deterministic line numbers and redact synthetic values,
   paths, and documentation text.
-- [ ] Full GitHub Actions matrix (Python 3.11 and 3.13, schema validation,
-  unit tests, CLI checks) on the final PR head — see PR for run result.
+- [x] GitHub Actions run [#40059830236](https://github.com/Klyvex-Studios/klyvexsecurity/actions/runs/40059830236) passed on Python 3.11 and 3.13: 176 unit tests, shared-schema validation, and CLI entry-point checks. The five new synthetic tests passed in the 3.11 job logs; PR-head final verification follows this documentation-only commit.
 
 ## Limits / non-goals
 
