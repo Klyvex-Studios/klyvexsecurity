@@ -48,6 +48,26 @@ class TerraformVariableFilenameTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertNotEqual(_classify(path.encode("utf-8")), CUE)
 
+    def test_explicit_sample_stem_tokens_do_not_trigger(self):
+        # Terraform examples often put the sample marker *before* .tfvars.
+        # Keep whole-token matching so real environment names still alert.
+        safe = (
+            "example.tfvars", "sample.tfvars.json", "template.auto.tfvars",
+            "prod.sample.tfvars", "prod-example.auto.tfvars.json",
+            "fixtures_terraform.tfvars", "mock.tfvars", "synthetic.tfvars",
+            "team.templates.auto.tfvars.json", "examples.tfvars",
+        )
+        live = (
+            "test.tfvars", "prod_sampled.tfvars", "myexample.tfvars",
+            "production.tfvars", "team.auto.tfvars.json",
+        )
+        for path in safe:
+            with self.subTest(sample=path):
+                self.assertIsNone(_classify(path.encode("utf-8")))
+        for path in live:
+            with self.subTest(live=path):
+                self.assertEqual(_classify(path.encode("utf-8")), CUE)
+
     def test_prior_rules_and_terraform_state_severity_unchanged(self):
         expected = {
             "terraform.tfstate": ("high", "possible-terraform-state filename"),
@@ -118,8 +138,11 @@ class TerraformVariableGitTests(unittest.TestCase):
         (self.root / "terraform.tfvars.example").write_text(
             "SAFE_EXAMPLE_ONLY", encoding="utf-8",
         )
+        (self.root / "sample.auto.tfvars").write_text(
+            "SAFE_SAMPLE_ONLY", encoding="utf-8",
+        )
         self.git("add", "--", "terraform.tfvars", "prod.auto.tfvars.json",
-                 "terraform.tfvars.example")
+                 "terraform.tfvars.example", "sample.auto.tfvars")
         status, output, errors = self.invoke("scan")
         self.assertEqual(status, EXIT_OK, errors)
         findings = [f for f in json.loads(output)["findings"]
@@ -130,6 +153,7 @@ class TerraformVariableGitTests(unittest.TestCase):
         self.assertNotIn(marker, output + errors)
         self.assertNotIn("terraform.tfvars", output + errors)
         self.assertNotIn("prod.auto.tfvars.json", output + errors)
+        self.assertNotIn("sample.auto.tfvars", output + errors)
         staged_status, staged_output, staged_errors = self.invoke("staged")
         self.assertEqual(staged_status, EXIT_OK, staged_errors)
         self.assertEqual(
