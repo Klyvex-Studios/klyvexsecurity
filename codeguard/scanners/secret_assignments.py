@@ -196,7 +196,10 @@ def run_secret_assignment_checks(context: ScanContext, *, staged_only: bool = Fa
             patterns += (_TS_TYPED_DECLARATION,)
         if entry.path.lower().endswith(b".py"):
             patterns += (_PY_TYPED_DECLARATION,)
-        scan_content = (_mask_js_static_multiline_templates(_mask_js_standalone_block_comments(content))
+        # Mask complete static templates before standalone block comments: a
+        # documentation line beginning with /* inside a template is not a real
+        # comment opener and must not hide assignments after the closing backtick.
+        scan_content = (_mask_js_standalone_block_comments(_mask_js_static_multiline_templates(content))
                         if entry.path.lower().endswith(_JS_SOURCE_SUFFIXES) else content)
         matches = sorted((m for pattern in patterns for m in pattern.finditer(scan_content)), key=lambda m: m.start())
         # Python docstrings and other multiline string literals are data, not
