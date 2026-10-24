@@ -36,7 +36,7 @@ class AwsCredentialsPathClassificationTests(unittest.TestCase):
             "credentials", "aws/credentials", ".aws/credential",
             ".aws/credentials.example", ".aws/credentials.sample",
             ".aws/credentials.template", ".aws/credentials.dist",
-            ".aws/credentials.example.local", ".aws/credentials.bak",
+            ".aws/credentials.example.local",
             ".aws/credentials.txt", ".aws/credentials/other",
             ".aws/nested/credentials", ".aws/config", ".aws/README.md",
             "app-aws/credentials", ".aws_credentials",
@@ -44,6 +44,12 @@ class AwsCredentialsPathClassificationTests(unittest.TestCase):
         for path in safe:
             with self.subTest(path=path):
                 self.assertIsNone(_classify(path.encode("utf-8")))
+        # The pre-existing generic .bak classifier may still report this
+        # filename; it must not be misidentified as an AWS credentials file.
+        self.assertNotEqual(
+            _classify(b".aws/credentials.bak"),
+            ("high", "possible-aws-credentials filename"),
+        )
 
     def test_unrelated_exact_credential_dotfiles_keep_their_pattern(self):
         for path in (".netrc", "nested/.pgpass", "_netrc"):
