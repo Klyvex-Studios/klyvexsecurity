@@ -136,6 +136,13 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # Metadata alone cannot establish whether credentials are present.
     if len(components) >= 2 and components[-2:] == ["gh", "hosts.yml"]:
         return ("high", "possible-gh-cli-hosts filename")
+    # Azure CLI token-cache files may contain locally cached authentication
+    # material. Require the immediate .azure directory and exact known names;
+    # generic Azure profiles, logs and JSON files are not credential cues.
+    # A filename match is only a possible-exposure review cue.
+    if (len(components) >= 2 and components[-2] == ".azure"
+            and name in {"msal_token_cache.json", "accesstokens.json"}):
+        return ("high", "possible-azure-cli-token-cache filename")
     if name == ".env" or name.startswith(".env.") or name in _PRIVATE_NAMES:
         return ("high", "configuration-or-key filename")
     if name.endswith(_KEY_SUFFIXES) or _private_key_pem_name(name):
