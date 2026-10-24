@@ -21,7 +21,7 @@ Previously, the narrow JS/TS literal-declaration patterns only matched lines end
 - [x] Added a real temporary Git-index fixture proving staged bytes are read instead of modified worktree bytes, and committed files are excluded from staged-only scans.
 - [x] Updated two pre-existing JS/TS negative-boundary assertions that incorrectly expected valid trailing-comment literals to remain undetected; the same fixtures now verify precise line numbers and redaction.
 - [x] The first CI attempt (run #40052128080) identified those two stale assertions on Python 3.11 and 3.13; corrected on this PR branch before advancing.
-- [ ] GitHub Actions full Python 3.11/3.13 validation (pending run after PR creation).
+- [x] GitHub Actions run #40052179807 passed on Python 3.11 and 3.13 at head `8bff1e02`, including shared schema validation, all 166 CodeGuard unit tests and CLI entry-point checks. This documentation-only follow-up does not alter the tested scanner or tests.
 - [ ] Human review, upstream stack reconciliation and broader Issue #10 false-positive measurement.
 
 ## Validation commands
