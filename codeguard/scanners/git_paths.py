@@ -121,6 +121,11 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # conventional .config/gcloud location); never inspect credential contents.
     if len(components) >= 2 and components[-2:] == ["gcloud", "application_default_credentials.json"]:
         return ("high", "possible-gcloud-adc filename")
+    # GitHub CLI hosts.yml can hold an OAuth token. Require the exact
+    # immediate gh parent and basename; generic hosts.yml is not a cue.
+    # Metadata alone cannot establish whether credentials are present.
+    if len(components) >= 2 and components[-2:] == ["gh", "hosts.yml"]:
+        return ("high", "possible-gh-cli-hosts filename")
     if name == ".env" or name.startswith(".env.") or name in _PRIVATE_NAMES:
         return ("high", "configuration-or-key filename")
     if name.endswith(_KEY_SUFFIXES) or _private_key_pem_name(name):
