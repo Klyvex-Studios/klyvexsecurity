@@ -31,8 +31,10 @@ triple-quoted examples.
 - [x] Existing untyped and typed Python assignment classification is unchanged.
 - [x] A synthetic Git fixture proves staged index content is authoritative
   despite worktree modifications; staged-only results disappear after commit.
-- [ ] GitHub Actions validation on Python 3.11 and 3.13; record the final
-  run and its results in the PR before considering this checkpoint verified.
+- [x] GitHub Actions PR-head run #40061456555 passed on Python 3.11
+  and 3.13: 181 CodeGuard unit tests, shared JSON-schema validation, and
+  CLI entry-point checks. This run includes the updated legacy dotenv
+  boundary expectation for the new Python-only detection.
 - [ ] Human review and upstream stacked PR merges/reconciliation.
 
 ## Limits and security boundary
