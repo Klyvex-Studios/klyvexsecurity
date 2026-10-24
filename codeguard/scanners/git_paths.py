@@ -119,6 +119,14 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     if ((name.endswith(".tfstate") and len(name) > len(".tfstate")) or
             (name.endswith(".tfstate.backup") and len(name) > len(".tfstate.backup"))):
         return ("high", "possible-terraform-state filename")
+    # Terraform variable files may contain sensitive input values, but many
+    # legitimate repositories intentionally track non-secret .tfvars files.
+    # Keep this a medium-severity / possible-confidence filename review cue.
+    # Match standard .tfvars and .tfvars.json suffixes with a nonempty stem;
+    # the earlier sample/template guard excludes known fixture suffixes.
+    if ((name.endswith(".tfvars.json") and len(name) > len(".tfvars.json")) or
+            (name.endswith(".tfvars") and len(name) > len(".tfvars"))):
+        return ("medium", "possible-terraform-variable-values filename")
     # AWS shared-credentials files are identifiable only by their immediate
     # .aws parent directory; a generic credentials basename is not enough.
     if len(components) >= 2 and components[-2:] == [".aws", "credentials"]:
