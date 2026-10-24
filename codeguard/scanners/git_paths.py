@@ -141,6 +141,21 @@ def _classify(path: bytes) -> tuple[str, str] | None:
         if set(re.split(r"[._-]+", stem)).intersection(sample_tokens):
             return None
         return ("medium", "possible-terraform-variable-values filename")
+    # Saved Terraform plan artifacts can serialize sensitive resource values.
+    # Filename metadata cannot prove the contents are sensitive, so this is
+    # a medium-severity, possible-confidence review cue only. The conventional
+    # extensionless "tfplan" and nonempty *.tfplan names are recognized.
+    if name == "tfplan" or (name.endswith(".tfplan") and len(name) > len(".tfplan")):
+        stem = name if name == "tfplan" else name[:-len(".tfplan")]
+        # Explicit whole-token sample markers are not treated as live plans.
+        # This trades off coverage for less noise; it does not certify safety.
+        sample_tokens = {
+            "example", "examples", "sample", "samples", "template",
+            "templates", "fixture", "fixtures", "mock", "dummy", "synthetic",
+        }
+        if set(re.split(r"[._-]+", stem)).intersection(sample_tokens):
+            return None
+        return ("medium", "possible-terraform-plan filename")
     # AWS shared-credentials files are identifiable only by their immediate
     # .aws parent directory; a generic credentials basename is not enough.
     if len(components) >= 2 and components[-2:] == [".aws", "credentials"]:
