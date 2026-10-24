@@ -40,11 +40,38 @@ The five test methods in codeguard/tests/test_docker_config_path.py cover:
 5. Deterministic CLI JSON output, content/path privacy, and staged-only
    exclusion after the synthetic fixture is committed.
 
+
+## Synthetic false-positive / false-negative corpus (follow-up acceptance)
+
+`codeguard/tests/test_docker_path_corpus.py` adds a **38-path synthetic
+classification corpus** specifically for the exact Docker CLI config cue:
+10 expected filename matches (root, nested, case variations) and 28 expected
+non-matches (generic configuration names, samples, near misses, backup variants
+and nested directories). The test asserts this exact confusion matrix:
+
+| | Expected cue | Expected no cue |
+|---|---:|---:|
+| Classified as Docker cue | TP 10 | FP 0 |
+| Not classified as Docker cue | FN 0 | TN 28 |
+
+**Fixture-specific** false-positive rate = 0/28 and false-negative rate = 0/10
+*when the test passes*. These labels describe a filename convention, **not**
+whether the underlying files contain credentials. Some negative filenames may
+still trigger a separate generic backup rule; the corpus tests only the
+Docker-specific classification. This hand-curated corpus is not an independent
+field prevalence estimate, cannot establish a real-world false-positive rate,
+and does not authorize a default-on content detector or claim Issue #5 complete.
+
+Run `python -m unittest codeguard.tests.test_docker_path_corpus -v` and the
+full suite. Record the verified workflow result in PR #53 before treating
+this follow-up acceptance as passing.
+
 ## Validation commands
 
 Run from the repository root with Python 3.11+:
 
     python -m unittest codeguard.tests.test_docker_config_path -v
+    python -m unittest codeguard.tests.test_docker_path_corpus -v
     python -m unittest discover -s codeguard/tests -v
 
 The pull-request GitHub Actions workflow also checks shared JSON schemas and
