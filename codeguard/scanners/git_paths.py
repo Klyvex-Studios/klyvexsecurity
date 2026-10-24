@@ -136,6 +136,13 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # conventional .config/gcloud location); never inspect credential contents.
     if len(components) >= 2 and components[-2:] == ["gcloud", "application_default_credentials.json"]:
         return ("high", "possible-gcloud-adc filename")
+    # Cloud SDK credential and access-token SQLite stores may persist auth
+    # material. Require the immediate gcloud parent and exact known names;
+    # unrelated SQLite databases remain on the ordinary artifact path.
+    # This is a filename-only review cue, not proof of exposed credentials.
+    if (len(components) >= 2 and components[-2] == "gcloud"
+            and name in {"credentials.db", "access_tokens.db"}):
+        return ("high", "possible-gcloud-sdk-credential-db filename")
     # GitHub CLI hosts.yml can hold an OAuth token. Require the exact
     # immediate gh parent and basename; generic hosts.yml is not a cue.
     # Metadata alone cannot establish whether credentials are present.
