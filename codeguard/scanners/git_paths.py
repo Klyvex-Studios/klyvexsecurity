@@ -107,6 +107,10 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # .aws parent directory; a generic credentials basename is not enough.
     if len(components) >= 2 and components[-2:] == [".aws", "credentials"]:
         return ("high", "possible-aws-credentials filename")
+    # A conventional kubeconfig can contain credentials or authentication
+    # references. Match only the exact .kube/config path, not generic config.
+    if len(components) >= 2 and components[-2:] == [".kube", "config"]:
+        return ("high", "possible-kubeconfig filename")
     if name == ".env" or name.startswith(".env.") or name in _PRIVATE_NAMES:
         return ("high", "configuration-or-key filename")
     if name.endswith(_KEY_SUFFIXES) or _private_key_pem_name(name):
