@@ -18,6 +18,13 @@ _PRIVATE_NAMES = {"id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"}
 _EXPORT_SUFFIXES = (".sql", ".sql.gz", ".dump", ".bak", ".backup")
 _LOG_SUFFIXES = (".log",)
 _DATA_SUFFIXES = (".sqlite", ".sqlite3", ".db")
+# SQLite sidecars may retain database pages, transactions or recovery state.
+# Match the complete database suffix plus the sidecar suffix, not a bare -wal.
+_SQLITE_SIDECAR_SUFFIXES = tuple(
+    db_suffix + sidecar
+    for db_suffix in _DATA_SUFFIXES
+    for sidecar in ("-wal", "-shm", "-journal")
+)
 _KEY_SUFFIXES = (".p12", ".pfx", ".key")
 _ARCHIVE_SUFFIXES = (".zip", ".tar.gz", ".tar.xz", ".tar.bz2", ".tar.zst", ".tar", ".tgz", ".7z")
 _ARCHIVE_CUES = {"backup", "backups", "dump", "dumps", "export", "exports"}
@@ -96,6 +103,8 @@ def _classify(path: bytes) -> tuple[str, str] | None:
         return ("high", "private-key-or-keystore filename")
     if _service_account_json_name(name):
         return ("high", "possible-service-account-key filename")
+    if name.endswith(_SQLITE_SIDECAR_SUFFIXES):
+        return ("medium", "possible-database-sidecar filename")
     if name.endswith(_EXPORT_SUFFIXES + _DATA_SUFFIXES):
         return ("medium", "data-export-or-backup filename")
     # Whole-token subject + export cues avoid broad substring matches in CSV names.
