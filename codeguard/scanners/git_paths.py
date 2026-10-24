@@ -104,6 +104,10 @@ def _classify(path: bytes) -> tuple[str, str] | None:
         return None
     if name in _CREDENTIAL_DOTFILES:
         return ("high", "possible-credential-dotfile filename")
+    # Git credential-store may persist URL-embedded credentials in plaintext.
+    # An exact basename is a review cue, never proof that secrets are present.
+    if name == ".git-credentials":
+        return ("high", "possible-git-credential-store filename")
     # AWS shared-credentials files are identifiable only by their immediate
     # .aws parent directory; a generic credentials basename is not enough.
     if len(components) >= 2 and components[-2:] == [".aws", "credentials"]:
