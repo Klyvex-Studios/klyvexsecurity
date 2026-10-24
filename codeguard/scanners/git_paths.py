@@ -115,6 +115,11 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # immediate .docker parent to avoid flagging generic JSON config files.
     if len(components) >= 2 and components[-2:] == [".docker", "config.json"]:
         return ("high", "possible-docker-registry-config filename")
+    # Google Cloud SDK application-default credentials may include OAuth refresh
+    # material. Require the exact gcloud parent and basename (including the
+    # conventional .config/gcloud location); never inspect credential contents.
+    if len(components) >= 2 and components[-2:] == ["gcloud", "application_default_credentials.json"]:
+        return ("high", "possible-gcloud-adc filename")
     if name == ".env" or name.startswith(".env.") or name in _PRIVATE_NAMES:
         return ("high", "configuration-or-key filename")
     if name.endswith(_KEY_SUFFIXES) or _private_key_pem_name(name):
