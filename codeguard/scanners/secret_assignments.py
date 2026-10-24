@@ -14,7 +14,12 @@ from codeguard.scanners.index_blobs import regular_index_blobs
 MAX_CANDIDATE_BLOBS = 256
 MAX_TOTAL_BYTES = 4 * 1024 * 1024
 MAX_FINDINGS = 256
-_TEXT_SUFFIXES = (b".py", b".js", b".ts", b".php", b".json", b".yaml", b".yml", b".toml", b".ini", b".conf", b".properties")
+_TEXT_SUFFIXES = (b".py", b".js", b".ts", b".jsx", b".tsx", b".php", b".json", b".yaml", b".yml", b".toml", b".ini", b".conf", b".properties")
+# JSX/TSX share the narrow literal syntax and suppression boundaries of JS/TS.
+# Type annotations remain TS/TSX-only.
+_JS_SOURCE_SUFFIXES = (b".js", b".ts", b".jsx", b".tsx")
+_TS_SOURCE_SUFFIXES = (b".ts", b".tsx")
+
 _ASSIGNMENT = re.compile(
     rb"(?im)^[ \t]*(?P<keyquote>['\"]?)(?P<key>api[_-]?key|secret[_-]?key|"
     rb"access[_-]?token|auth[_-]?token|password)(?P=keyquote)[ \t]*[:=][ \t]*"
@@ -183,16 +188,16 @@ def run_secret_assignment_checks(context: ScanContext, *, staged_only: bool = Fa
             continue
         path_hash = hashlib.sha256(entry.path).hexdigest()
         patterns = (_ASSIGNMENT, _DOTENV_UNQUOTED, _DOTENV_EXPORTED_QUOTED, _DOTENV_QUOTED_COMMENT) if _live_dotenv(entry.path) else (_ASSIGNMENT,)
-        # Keep the new heuristic confined to JavaScript/TypeScript source files.
+        # Keep the new heuristic confined to JS/TS/JSX/TSX source files.
         # The existing assignment patterns and dotenv behavior are unchanged.
-        if entry.path.lower().endswith((b".js", b".ts")):
+        if entry.path.lower().endswith(_JS_SOURCE_SUFFIXES):
             patterns += (_JS_DECLARATION,)
-        if entry.path.lower().endswith(b".ts"):
+        if entry.path.lower().endswith(_TS_SOURCE_SUFFIXES):
             patterns += (_TS_TYPED_DECLARATION,)
         if entry.path.lower().endswith(b".py"):
             patterns += (_PY_TYPED_DECLARATION,)
         scan_content = (_mask_js_static_multiline_templates(_mask_js_standalone_block_comments(content))
-                        if entry.path.lower().endswith((b".js", b".ts")) else content)
+                        if entry.path.lower().endswith(_JS_SOURCE_SUFFIXES) else content)
         matches = sorted((m for pattern in patterns for m in pattern.finditer(scan_content)), key=lambda m: m.start())
         # Python docstrings and other multiline string literals are data, not
         # executable assignments. Use Python's tokenizer only for this narrow

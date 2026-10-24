@@ -140,12 +140,12 @@ class JsVariableCandidateTests(unittest.TestCase):
         self.assertEqual(len(findings), 1)
         self.assertEqual(findings[0]["metadata"]["line"], 2)
 
-    def test_source_scope_is_js_ts_only(self):
+    def test_source_scope_is_js_ts_jsx_tsx_only(self):
         content = b"const secretKey = '" + MARKER + b"';\n"
-        for path in (b"src/config.js", b"src/config.ts"):
+        for path in (b"src/config.js", b"src/config.ts", b"src/config.jsx", b"src/config.tsx"):
             with self.subTest(path=path):
                 self.assertEqual(len(self.evaluate(path, content)), 1)
-        for path in (b"config.py", b"config.json", b".env", b"config.ini", b"config.jsx"):
+        for path in (b"config.py", b"config.json", b".env", b"config.ini", b"config.mjs"):
             with self.subTest(path=path):
                 self.assertEqual(self.evaluate(path, content), [])
 
