@@ -60,6 +60,25 @@ class JsStaticTemplateTests(unittest.TestCase):
         self.assertEqual(len(findings), 1)
         self.assertEqual(findings[0]["metadata"]["line"], 5)
 
+    def test_escaped_dollar_interpolation_uses_backslash_parity(self):
+        # Odd backslash counts escape a dollar; even counts do not.
+        for count in (1, 2, 3, 4):
+            with self.subTest(backslashes=count):
+                content = (
+                    b"const guide = " + bytes([96]) + b"\n"
+                    + b"api_key = '" + MARKER + b"'\n"
+                    + (b"\\" * count) + b"$" + b"{syntheticValue}\n"
+                    + bytes([96]) + b";\n"
+                    + b"const password = '" + MARKER + b"';\n"
+                )
+                findings = self.evaluate(b"src/guide.ts", content)
+                expected = [5] if count % 2 else [2, 5]
+                self.assertEqual(
+                    [item["metadata"]["line"] for item in findings], expected
+                )
+                self.assertNotIn(MARKER.decode(), json.dumps(findings))
+                self.assertNotIn("src/guide.ts", json.dumps(findings))
+
     def test_interpolated_and_unterminated_templates_are_not_masked(self):
         # Without a complete static literal, do not claim that the entire
         # span is inert: interpolation can contain executable JS expressions.

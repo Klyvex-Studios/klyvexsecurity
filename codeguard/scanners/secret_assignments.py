@@ -87,6 +87,9 @@ _JS_STATIC_MULTILINE_TEMPLATE = re.compile(
 )
 
 
+_JS_TEMPLATE_INTERPOLATION = re.compile(rb"(\\*)\$\{")
+
+
 def _mask_js_static_multiline_templates(content: bytes) -> bytes:
     """Mask static template bodies while preserving byte offsets and newlines.
 
@@ -95,7 +98,12 @@ def _mask_js_static_multiline_templates(content: bytes) -> bytes:
     """
     def replace(match: re.Match[bytes]) -> bytes:
         body = match.group("body")
-        if b"${" in body or b"\n" not in body:
+        # Odd backslash runs escape the dollar; even runs permit interpolation.
+        has_active_interpolation = any(
+            len(marker.group(1)) % 2 == 0
+            for marker in _JS_TEMPLATE_INTERPOLATION.finditer(body)
+        )
+        if has_active_interpolation or b"\n" not in body:
             return match.group()
         start, end = match.span("body")
         left, right = start - match.start(), end - match.start()

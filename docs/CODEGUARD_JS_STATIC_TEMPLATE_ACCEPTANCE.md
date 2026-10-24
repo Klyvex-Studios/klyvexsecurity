@@ -23,10 +23,12 @@ byte offsets, CR/LF positions and line numbers. A real assignment after
 the template is still reported.
 
 The mask is deliberately **not a JavaScript/TypeScript parser**.
-Templates with `${...}` interpolation, unterminated templates, non-declaration
+Templates with active `${...}` interpolation, unterminated templates, non-declaration
 expressions, and JSX/TSX remain outside this safeguard. In particular,
 interpolated templates are left unmasked rather than silently suppressing
-potentially executable expressions. The existing standalone block-comment
+potentially executable expressions. An odd-length backslash run before
+`${...}` escapes the dollar and makes it literal; an even-length run leaves
+interpolation active. Both cases have synthetic regression coverage. The existing standalone block-comment
 mask runs first. A residual false positive is possible; all findings
 remain `possible`, not proof of a credential or exploitation.
 
@@ -40,13 +42,15 @@ are made, and no secret values or filenames are emitted.
 - [x] Real JS/TS credential-like assignments after templates remain visible
       at their original line numbers, with deterministic, redacted evidence.
 - [x] Escaped backticks inside a static template do not end the mask early.
-- [x] Interpolated and unterminated templates are explicitly left unchanged.
+- [x] Active interpolated and unterminated templates are left unchanged;
+      escaped dollar signs with odd/even backslash parity have synthetic tests.
 - [x] Existing non-JS/TS assignment matching is unaffected.
 - [x] A local staged-Git fixture uses index bytes, not later worktree edits.
 - [x] Code/test/documentation head `258529d3` passed GitHub Actions
       #40038439856 on Python 3.11 and 3.13 (shared schemas,
       CodeGuard unit suite, CLI entry point). This documentation-only
       follow-up does not modify the tested scanner or tests.
+- [ ] Follow-up final-head Python 3.11/3.13 CI validation.
 - [ ] Human review, upstream reconciliation, and Issue #10 real-world
       false-positive measurement.
 
