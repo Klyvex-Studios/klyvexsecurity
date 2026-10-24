@@ -156,6 +156,12 @@ def _classify(path: bytes) -> tuple[str, str] | None:
         if set(re.split(r"[._-]+", stem)).intersection(sample_tokens):
             return None
         return ("medium", "possible-terraform-plan filename")
+    # Terraform CLI configuration can store registry/service credentials,
+    # but it can also contain entirely non-sensitive settings. Match only
+    # the documented Unix/macOS and Windows default config basenames; this
+    # metadata-only medium-severity cue never claims an exposed token.
+    if name in {".terraformrc", "terraform.rc"}:
+        return ("medium", "possible-terraform-cli-config filename")
     # AWS shared-credentials files are identifiable only by their immediate
     # .aws parent directory; a generic credentials basename is not enough.
     if len(components) >= 2 and components[-2:] == [".aws", "credentials"]:
