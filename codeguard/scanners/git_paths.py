@@ -89,7 +89,8 @@ def _service_account_json_name(name: str) -> bool:
 
 
 def _classify(path: bytes) -> tuple[str, str] | None:
-    name = path.rsplit(b"/", 1)[-1].decode("utf-8", "surrogateescape").lower()
+    components = path.decode("utf-8", "surrogateescape").lower().split("/")
+    name = components[-1]
     # Sample suffixes are component boundaries, not arbitrary prefixes.
     # Thus .env.sample.local is safe, but .env.examplex is not silently exempt.
     if name.endswith(_SAMPLE_SUFFIXES) or (
@@ -102,6 +103,10 @@ def _classify(path: bytes) -> tuple[str, str] | None:
         return None
     if name in _CREDENTIAL_DOTFILES:
         return ("high", "possible-credential-dotfile filename")
+    # AWS shared-credentials files are identifiable only by their immediate
+    # .aws parent directory; a generic credentials basename is not enough.
+    if len(components) >= 2 and components[-2:] == [".aws", "credentials"]:
+        return ("high", "possible-aws-credentials filename")
     if name == ".env" or name.startswith(".env.") or name in _PRIVATE_NAMES:
         return ("high", "configuration-or-key filename")
     if name.endswith(_KEY_SUFFIXES) or _private_key_pem_name(name):
