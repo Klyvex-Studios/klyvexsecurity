@@ -52,8 +52,14 @@ class QuotedDotenvCommentTests(unittest.TestCase):
 
     def test_false_positive_and_scope_boundaries(self):
         candidate = b"API_KEY='" + MARKER + b"' # synthetic note\r\n"
+        # Python now has its own opt-in inline-# assignment heuristic;
+        # this is not dotenv rule leakage into a non-dotenv file.
+        python_findings = self.evaluate(b"settings.py", candidate)
+        self.assertEqual(len(python_findings), 1)
+        self.assertEqual(python_findings[0]["metadata"]["pattern"], "py-quoted-inline-comment")
+        self.assertNotIn(MARKER.decode(), json.dumps(python_findings))
         for path in (
-            b"settings.py", b"config.json", b".env.example",
+            b"config.json", b".env.example",
             b".env.production.sample", b".env.local.template",
             b".env.dist", b"image.png",
         ):
