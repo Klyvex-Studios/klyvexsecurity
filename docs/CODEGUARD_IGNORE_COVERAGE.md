@@ -207,3 +207,29 @@ coverage. This conservative behavior can over-report uncovered probes
 when a tracked policy is locally edited; it does not inspect Git history
 or prove that ignored secrets are absent. This remains partial Issue #5
 work on PR #66, dependent on PR #65 and its upstream stack.
+
+## Git index flag provenance hardening (2026-10-25)
+
+Git index flags such as `assume-unchanged` and `skip-worktree` can make
+`git diff --quiet` report a tracked `.gitignore` as unchanged even when its
+working-tree contents have been modified locally. Because `git check-ignore`
+reads the working-tree rules, such hidden edits could previously mask gaps in
+the staged ignore policy. This is a reproducible false-negative, not merely
+a filename-pattern extension.
+
+The bounded index query now uses `git ls-files -v -z` for the same two fixed
+policy paths. Only ordinary tracked (`H`) policy sources with a clean
+working-tree diff can establish shared coverage. Sources flagged as
+assume-unchanged (`h`) or skip-worktree (`S`/`s`) are conservatively
+excluded, even when their working-tree rules would match the probes. Invalid
+index metadata fails with a sanitized error. No actual ignore pattern, path,
+or secret is surfaced in findings.
+
+Synthetic Git regressions reproduce hidden root-level edits under both flags
+and a nested `app/.gitignore` skip-worktree case. The tests also verify
+redacted counts, recovery after clearing the flags and staging the policy,
+and no regression to ordinary staged ignore rules. The limitation remains:
+this advisory tests eight representative paths, not every possible secret
+or Git configuration. PR #66 is still a partial Issue #5 checkpoint stacked
+on PR #65 and upstream PRs, requiring human review and eventual upstream
+merges. No auto-merge, approval, or issue closure is authorized.
