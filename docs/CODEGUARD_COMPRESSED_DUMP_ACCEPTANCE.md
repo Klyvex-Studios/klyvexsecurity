@@ -4,7 +4,7 @@
 
 The local-first, deterministic `KLY-GIT-001` filename classifier now includes
 compressed database export names ending in `.sql.xz`, `.sql.bz2`,
-`.sql.zst`, `.dump.gz`, `.dump.xz`, and `.dump.zst`.
+`.sql.zst`, `.dump.gz`, `.dump.xz`, `.dump.bz2`, and `.dump.zst`.
 Existing uncompressed `.sql`/`.dump` and `.sql.gz` handling is unchanged.
 
 These are **medium-severity, possible-confidence review cues** only.
@@ -22,8 +22,8 @@ path or file contents.
   are excluded, but such naming does not guarantee safe contents.
 - Nonstandard extensions, renamed exports, old unreachable Git history,
   untracked files, and secrets in other formats remain outside this rule.
-- These six extensions are intentionally narrow; generic `.xz`, `.zst`,
-  and `.gz` files are not treated as database dumps.
+- These seven extensions are intentionally narrow; generic `.xz`, `.zst`,
+  `.bz2`, and `.gz` files are not treated as database dumps.
 - Path digests are stable identifiers, not anonymity guarantees.
 - Inspect suspected exports locally; if actual sensitive content is found,
   remove it from tracked files, investigate Git history, and follow the
@@ -31,7 +31,8 @@ path or file contents.
 
 ## Synthetic acceptance
 
-Four regression tests cover suffix and negative boundaries, staged-index
+Four regression tests cover suffix and negative boundaries (including
+`.dump.bz2`), staged-index
 metadata after worktree deletion, redacted deterministic CLI/CI behavior
 and policy thresholds, and committed-versus-newly-staged distinctions.
 The fixtures contain no real database content. Synthetic test pass rates
