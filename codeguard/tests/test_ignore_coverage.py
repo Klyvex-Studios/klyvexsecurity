@@ -12,6 +12,26 @@ from codeguard.core import CodeGuardError, create_context
 from codeguard.scanners.ignore_coverage import _bounded_check_ignore, run_ignore_coverage
 
 class IgnoreCoverageTests(unittest.TestCase):
+    @staticmethod
+    def _track_policy(root, *paths):
+        subprocess.run(
+            ["git", "-C", str(root), "add", "--", *paths],
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+
+    def test_untracked_gitignore_cannot_claim_portable_coverage(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            (root / ".gitignore").write_text(".env*\n", encoding="utf-8")
+            # Effective working-tree ignores are not necessarily shared in Git.
+            first = run_ignore_coverage(create_context(root))
+            self.assertEqual(first[0]["metadata"], {
+                "uncovered_probe_count": 8, "probe_count": 8,
+            })
+            self._track_policy(root, ".gitignore")
+            self.assertEqual(run_ignore_coverage(create_context(root)), [])
+
     def test_policy_probes(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -19,9 +39,11 @@ class IgnoreCoverageTests(unittest.TestCase):
             result = run_ignore_coverage(create_context(root))
             self.assertEqual(result[0]["metadata"]["uncovered_probe_count"], 8)
             (root / ".gitignore").write_text(".env\n", encoding="utf-8")
+            self._track_policy(root, ".gitignore")
             result = run_ignore_coverage(create_context(root))
             self.assertEqual(result[0]["metadata"]["uncovered_probe_count"], 6)
             (root / ".gitignore").write_text(".env*\n", encoding="utf-8")
+            self._track_policy(root, ".gitignore")
             self.assertEqual(run_ignore_coverage(create_context(root)), [])
 
     def test_negation_and_determinism(self):
@@ -31,6 +53,7 @@ class IgnoreCoverageTests(unittest.TestCase):
             (root / ".gitignore").write_text(
                 ".env*\n!.env.production\n", encoding="utf-8"
             )
+            self._track_policy(root, ".gitignore")
             first = run_ignore_coverage(create_context(root))
             self.assertEqual(first[0]["metadata"]["uncovered_probe_count"], 2)
             self.assertEqual(first, run_ignore_coverage(create_context(root)))
@@ -59,6 +82,7 @@ class IgnoreCoverageTests(unittest.TestCase):
             (root / ".gitignore").write_text(
                 ".env\n.env.production\n", encoding="utf-8"
             )
+            self._track_policy(root, ".gitignore")
             partial = run_ignore_coverage(create_context(root))
             self.assertEqual(len(partial), 1)
             self.assertEqual(partial[0]["metadata"], {
@@ -68,6 +92,7 @@ class IgnoreCoverageTests(unittest.TestCase):
                 ".env*\n!.env.local\n!.env.production.local\n",
                 encoding="utf-8",
             )
+            self._track_policy(root, ".gitignore")
             negated = run_ignore_coverage(create_context(root))
             self.assertEqual(negated[0]["metadata"]["uncovered_probe_count"], 4)
             self.assertEqual(negated, run_ignore_coverage(create_context(root)))
@@ -84,6 +109,7 @@ class IgnoreCoverageTests(unittest.TestCase):
             root = Path(folder)
             subprocess.run(["git", "init", "-q", str(root)], check=True)
             (root / ".gitignore").write_text("/.env*\n", encoding="utf-8")
+            self._track_policy(root, ".gitignore")
             first = run_ignore_coverage(create_context(root))
             self.assertEqual(len(first), 1)
             self.assertEqual(first[0]["metadata"], {
@@ -96,10 +122,12 @@ class IgnoreCoverageTests(unittest.TestCase):
             (root / ".gitignore").write_text(
                 "/.env*\napp/.env*\n", encoding="utf-8"
             )
+            self._track_policy(root, ".gitignore")
             self.assertEqual(run_ignore_coverage(create_context(root)), [])
             (root / ".gitignore").write_text(
                 ".env*\n!app/.env.production.local\n", encoding="utf-8"
             )
+            self._track_policy(root, ".gitignore")
             negated = run_ignore_coverage(create_context(root))
             self.assertEqual(negated[0]["metadata"], {
                 "uncovered_probe_count": 1, "probe_count": 8,
@@ -114,10 +142,13 @@ class IgnoreCoverageTests(unittest.TestCase):
             subprocess.run(["git", "init", "-q", str(root)], check=True)
             (root / "app").mkdir()
             (root / ".gitignore").write_text("/.env*\n", encoding="utf-8")
+            self._track_policy(root, ".gitignore")
             nested = root / "app" / ".gitignore"
             nested.write_text(".env*\n", encoding="utf-8")
+            self._track_policy(root, "app/.gitignore")
             self.assertEqual(run_ignore_coverage(create_context(root)), [])
             nested.write_text(".env*\n!.env.local\n", encoding="utf-8")
+            self._track_policy(root, "app/.gitignore")
             findings = run_ignore_coverage(create_context(root))
             self.assertEqual(findings[0]["metadata"], {
                 "uncovered_probe_count": 1, "probe_count": 8,
@@ -161,10 +192,12 @@ class IgnoreCoverageTests(unittest.TestCase):
             })
             self.assertNotIn("info/exclude", json.dumps(finding, sort_keys=True))
             (root / ".gitignore").write_text(".env*\n", encoding="utf-8")
+            self._track_policy(root, ".gitignore")
             self.assertEqual(run_ignore_coverage(create_context(root)), [])
             (root / ".gitignore").write_text(
                 ".env*\n!.env.local\n", encoding="utf-8"
             )
+            self._track_policy(root, ".gitignore")
             self.assertEqual(
                 run_ignore_coverage(create_context(root))[0]["metadata"]["uncovered_probe_count"], 2
             )

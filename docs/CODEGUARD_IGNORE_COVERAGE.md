@@ -13,7 +13,7 @@ a credential is present or that a repository has been compromised.
   or secret contents are required.
 - Deliberately disables the user-level global excludes file when probing;
   a team policy must work without a developer's personal Git configuration.
-  Only `.gitignore` matches count as project policy; `.git/info/exclude`
+  Only index-tracked `.gitignore` matches count as portable project policy; `.git/info/exclude`
   is machine-local and cannot establish shared coverage.
 - Emits at most one finding, containing only a count of uncovered probes.
   Neither probe names nor local repository paths appear in the finding.
@@ -42,8 +42,11 @@ content-based secret detection, sensitive-data fixtures, and other
 deployment-artifact checks. Do not close Issue #5 on this checkpoint.
 
 Note: machine-local `.git/info/exclude` and global excludes cannot establish
-project policy. A `.gitignore` file may itself be untracked, so teams must
-review and commit their intended ignore rules before claiming portability.
+project policy. An untracked `.gitignore` does not establish portable coverage:
+the advisory verifies index membership for the two fixed policy locations.
+Staged policy files count because they will be shared when committed. This
+is not a clean-worktree or commit-history audit; unstaged edits to a tracked
+`.gitignore` can still change effective local results.
 
 ## Verified CI checkpoint
 
@@ -166,3 +169,21 @@ This is a scoped hardening checkpoint on PR #66, still partial Issue #5.
 The reader does not prove a repository is free of credentials, and the PR
 remains dependent on #65 and all earlier stacked branches.
 
+
+## Tracked ignore-policy provenance (2026-10-25)
+
+A local, untracked `.gitignore` could previously make the advisory report
+full coverage despite the rules not being shared in the Git index. The
+scanner now reads only the index membership of the two fixed candidate
+policy files (`.gitignore` and `app/.gitignore`) using a bounded,
+local `git ls-files -z` call. A matching rule counts only when its
+`.gitignore` source is index-tracked. Personal/global and info/exclude
+sources still cannot satisfy team coverage. No project file contents or
+private paths are read or emitted. Malformed Git output fails closed.
+
+Synthetic regression verifies that a working-tree-only `.gitignore` leaves
+all eight probes uncovered, while staging that policy restores coverage.
+Existing root/nested/negation fixtures stage their synthetic policy files
+before asserting coverage. This is a partial Issue #5 acceptance correction
+on stacked PR #66; it does not establish a measured false-positive rate or
+make the stack independently merge-ready.

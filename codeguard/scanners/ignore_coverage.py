@@ -83,11 +83,40 @@ def _bounded_check_ignore(root, probe: str) -> tuple[int, bytes]:
             process.stdout.close()
 
 
+def _tracked_policy_sources(root) -> set[bytes]:
+    """Only index-tracked .gitignore files can establish portable team policy."""
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "-z", "--",
+             ".gitignore", "app/.gitignore"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            timeout=GIT_TIMEOUT_SECONDS,
+            check=True,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise CodeGuardError(_IGNORE_ERROR) from exc
+
+    # Exact pathspecs bound legitimate output to the two fixed filenames.
+    output = result.stdout
+    allowed = {b".gitignore", b"app/.gitignore"}
+    if (not isinstance(output, bytes)
+            or len(output) > len(b".gitignore\0app/.gitignore\0")
+            or (output and not output.endswith(b"\0"))):
+        raise CodeGuardError(_IGNORE_ERROR)
+    entries = output[:-1].split(b"\0") if output else []
+    if len(entries) != len(set(entries)) or any(e not in allowed for e in entries):
+        raise CodeGuardError(_IGNORE_ERROR)
+    return set(entries)
+
+
 def run_ignore_coverage(context: ScanContext) -> list[dict[str, object]]:
     """Return at most one low-severity advisory for missing effective ignore coverage."""
     if context.git_root is None:
         return []
     missing = 0
+    tracked_sources = _tracked_policy_sources(context.git_root)
     for probe in _PROBES:
         # --no-index also evaluates paths that are already tracked. Verbose
         # mode identifies the winning ignore source, without emitting it.
@@ -105,7 +134,7 @@ def run_ignore_coverage(context: ScanContext) -> list[dict[str, object]]:
         source, pattern = match.groups()
         # Git -v returns 0 even for an explicit ! negation; count that as
         # uncovered. Only a .gitignore rule is a candidate project policy.
-        if not source.replace(b"\\", b"/").endswith(b".gitignore") or pattern.startswith(b"!"):
+        if source.replace(b"\\", b"/") not in tracked_sources or pattern.startswith(b"!"):
             missing += 1
 
     if not missing:
