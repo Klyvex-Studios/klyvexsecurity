@@ -149,3 +149,20 @@ uncovered), plus malformed and oversized Git metadata. This does not claim
 that an untracked `.gitignore` is shared or that every possible directory
 layout is covered. PR #66 remains a partial Issue #5 checkpoint stacked
 on PR #65 and its predecessors; no issue closure or merge is authorized.
+
+## Bounded Git verbose-output reader (2026-10-25)
+
+The prior Git check-ignore verbose call used a capture-all subprocess helper
+and rejected output above 4 KiB only **after** it had been buffered. A
+malformed or hostile local ignore pattern could therefore consume excess
+memory before the check. The scanner now reads at most 4,097 bytes (the
+4,096-byte limit plus one overflow byte) directly from the subprocess pipe,
+uses the shared 10-second Git timeout, and terminates the child on overflow,
+timeout, or error. Git stderr and patterns remain private. Synthetic
+regressions verify the bounded read size and sanitized spawn failures;
+existing local Git integration fixtures verify unchanged advisory behavior.
+
+This is a scoped hardening checkpoint on PR #66, still partial Issue #5.
+The reader does not prove a repository is free of credentials, and the PR
+remains dependent on #65 and all earlier stacked branches.
+

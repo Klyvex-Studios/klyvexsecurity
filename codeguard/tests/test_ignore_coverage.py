@@ -9,7 +9,7 @@ import unittest
 from unittest import mock
 from pathlib import Path
 from codeguard.core import CodeGuardError, create_context
-from codeguard.scanners.ignore_coverage import run_ignore_coverage
+from codeguard.scanners.ignore_coverage import _bounded_check_ignore, run_ignore_coverage
 
 class IgnoreCoverageTests(unittest.TestCase):
     def test_policy_probes(self):
@@ -176,10 +176,43 @@ class IgnoreCoverageTests(unittest.TestCase):
             subprocess.run(["git", "init", "-q", str(root)], check=True)
             for payload in (b"malformed", b"secret-like-pattern" * 500):
                 with mock.patch(
-                    "codeguard.scanners.ignore_coverage._git",
-                    return_value=subprocess.CompletedProcess([], 0, payload, b""),
+                    "codeguard.scanners.ignore_coverage._bounded_check_ignore",
+                    return_value=(0, payload),
                 ):
                     with self.assertRaisesRegex(
                         CodeGuardError, "Unable to evaluate local Git ignore coverage"
                     ):
                         run_ignore_coverage(create_context(root))
+
+    def test_verbose_output_is_bounded_before_buffering(self):
+        """The reader requests only 4097 bytes, never an unlimited capture."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            process = mock.Mock()
+            process.stdout.read.return_value = b"SYNTHETIC_PATTERN_NOT_SECRET" * 200
+            process.poll.return_value = 0
+            process.returncode = 0
+            with mock.patch(
+                "codeguard.scanners.ignore_coverage.subprocess.Popen",
+                return_value=process,
+            ):
+                with self.assertRaisesRegex(
+                    CodeGuardError, "Unable to evaluate local Git ignore coverage"
+                ) as raised:
+                    _bounded_check_ignore(root, ".env")
+            process.stdout.read.assert_called_once_with(4097)
+            process.stdout.close.assert_called_once()
+            self.assertNotIn("SYNTHETIC_PATTERN_NOT_SECRET", str(raised.exception))
+
+    def test_verbose_reader_sanitizes_git_spawn_failure(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            with mock.patch(
+                "codeguard.scanners.ignore_coverage.subprocess.Popen",
+                side_effect=OSError("SYNTHETIC_PRIVATE_PATH"),
+            ):
+                with self.assertRaises(CodeGuardError) as raised:
+                    _bounded_check_ignore(root, ".env")
+            self.assertNotIn("SYNTHETIC_PRIVATE_PATH", str(raised.exception))

@@ -6,8 +6,12 @@ Never enumerates or prints repository files, ignore patterns, or file contents.
 from __future__ import annotations
 
 import re
+import subprocess
+import threading
 
-from codeguard.core import CodeGuardError, SCHEMA_VERSION, ScanContext, Scanner, _git
+from codeguard.core import (
+    CodeGuardError, GIT_TIMEOUT_SECONDS, SCHEMA_VERSION, ScanContext, Scanner,
+)
 
 # Fixed, synthetic probes; these are not paths discovered in the repository.
 _PROBES = (
@@ -22,6 +26,63 @@ _PROBES = (
 )
 
 
+
+# A maliciously long .gitignore pattern must not be fully buffered in memory.
+# The Git subprocess and its output are both bounded, and diagnostics are
+# intentionally discarded rather than exposing local ignore rules or paths.
+_MAX_VERBOSE_BYTES = 4096
+_IGNORE_ERROR = "Unable to evaluate local Git ignore coverage."
+
+
+def _bounded_check_ignore(root, probe: str) -> tuple[int, bytes]:
+    try:
+        process = subprocess.Popen(
+            ["git", "-C", str(root), "-c", "core.excludesFile=",
+             "check-ignore", "-v", "--no-index", "--", probe],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        )
+    except OSError as exc:
+        raise CodeGuardError(_IGNORE_ERROR) from exc
+
+    expired = threading.Event()
+
+    def on_timeout() -> None:
+        if process.poll() is None:
+            expired.set()
+            try:
+                process.kill()
+            except OSError:
+                pass
+
+    timer = threading.Timer(GIT_TIMEOUT_SECONDS, on_timeout)
+    timer.daemon = True
+    timer.start()
+    try:
+        if process.stdout is None:
+            raise CodeGuardError(_IGNORE_ERROR)
+        output = process.stdout.read(_MAX_VERBOSE_BYTES + 1)
+        if len(output) > _MAX_VERBOSE_BYTES:
+            raise CodeGuardError(_IGNORE_ERROR)
+        process.wait()
+        if expired.is_set() or process.returncode not in (0, 1):
+            raise CodeGuardError(_IGNORE_ERROR)
+        return process.returncode, output
+    except (OSError, ValueError, TypeError) as exc:
+        raise CodeGuardError(_IGNORE_ERROR) from exc
+    finally:
+        timer.cancel()
+        if process.poll() is None:
+            try:
+                process.kill()
+            except OSError:
+                pass
+            process.wait()
+        if process.stdout is not None:
+            process.stdout.close()
+
+
 def run_ignore_coverage(context: ScanContext) -> list[dict[str, object]]:
     """Return at most one low-severity advisory for missing effective ignore coverage."""
     if context.git_root is None:
@@ -31,20 +92,13 @@ def run_ignore_coverage(context: ScanContext) -> list[dict[str, object]]:
         # --no-index also evaluates paths that are already tracked. Verbose
         # mode identifies the winning ignore source, without emitting it.
         # Machine-local info/exclude and global excludes are not team policy.
-        result = _git(
-            context.git_root, "-c", "core.excludesFile=",
-            "check-ignore", "-v", "--no-index", "--", probe,
-        )
-        if result is None or result.returncode not in (0, 1):
-            raise CodeGuardError("Unable to evaluate local Git ignore coverage.")
-        if result.returncode == 1:
+        returncode, output = _bounded_check_ignore(context.git_root, probe)
+        if returncode == 1:
             missing += 1
             continue
-        # Git's verbose output is internal only; reject unexpected or oversized
-        # data rather than exposing ignore patterns, paths or command errors.
-        if len(result.stdout) > 4096:
-            raise CodeGuardError("Unable to evaluate local Git ignore coverage.")
-        rule, separator, checked_path = result.stdout.rstrip(b"\n").rpartition(b"\t")
+        # Git's verbose output is internal only; reject unexpected framing
+        # rather than exposing ignore patterns, paths or command errors.
+        rule, separator, checked_path = output.rstrip(b"\n").rpartition(b"\t")
         match = re.fullmatch(rb"(.+?):[0-9]+:(.*)", rule, flags=re.DOTALL)
         if not separator or checked_path != probe.encode("ascii") or match is None:
             raise CodeGuardError("Unable to evaluate local Git ignore coverage.")
