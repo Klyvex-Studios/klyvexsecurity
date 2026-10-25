@@ -84,7 +84,7 @@ class CompressedDumpPathTests(unittest.TestCase):
                 (root / name).write_text("SYNTHETIC_ONLY", encoding="utf-8")
             self.git(root, "add", "--", *names)
             for command, expected in (
-                ("scan", EXIT_OK), ("staged", EXIT_OK), ("ci", EXIT_POLICY),
+                ("scan", EXIT_OK), ("staged", EXIT_OK), ("ci", EXIT_OK),
             ):
                 with self.subTest(command=command):
                     status, output, errors = self.invoke(root, command)
@@ -101,6 +101,10 @@ class CompressedDumpPathTests(unittest.TestCase):
                     for name in names:
                         self.assertNotIn(name, output + errors)
                     self.assertNotIn("SYNTHETIC_ONLY", output + errors)
+            (root / ".klyvex.toml").write_text(
+                '[codeguard]\\nfail_on = "medium"\\n', encoding="utf-8",
+            )
+            self.assertEqual(self.invoke(root, "ci")[0], EXIT_POLICY)
             (root / ".klyvex.toml").write_text(
                 '[codeguard]\nfail_on = "critical"\n', encoding="utf-8",
             )
