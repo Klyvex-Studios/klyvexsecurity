@@ -23,10 +23,16 @@ _PRIVATE_NAMES = {"id_rsa", "id_dsa", "id_ecdsa", "id_ed25519",
 # of an embedded token. Avoid generic .rc/.cnf and sample/template names.
 # .npmrc can hold npm registry auth tokens; .pypirc can hold upload credentials.
 _CREDENTIAL_DOTFILES = {".netrc", "_netrc", ".pgpass", ".npmrc", ".pypirc"}
-_EXPORT_SUFFIXES = (
-    ".sql", ".sql.gz", ".sql.xz", ".sql.bz2", ".sql.zst",
-    ".dump", ".dump.gz", ".dump.xz", ".dump.bz2", ".dump.zst", ".bak", ".backup",
+_COMPRESSED_DB_SUFFIXES = (
+    ".sql.xz", ".sql.bz2", ".sql.zst",
+    ".dump.gz", ".dump.xz", ".dump.bz2", ".dump.zst",
 )
+# "test" is deliberately not a fixture cue: test databases can contain real data.
+_COMPRESSED_DB_FIXTURE_CUES = {
+    "example", "examples", "sample", "samples", "template", "templates",
+    "fixture", "fixtures", "mock", "dummy", "synthetic", "fake",
+}
+_EXPORT_SUFFIXES = (".sql", ".sql.gz", *_COMPRESSED_DB_SUFFIXES, ".dump", ".bak", ".backup")
 _LOG_SUFFIXES = (".log",)
 _DATA_SUFFIXES = (".sqlite", ".sqlite3", ".db")
 # SQLite sidecars may retain database pages, transactions or recovery state.
@@ -117,6 +123,17 @@ def _service_account_json_name(name: str) -> bool:
     return all(token in allowed for token in tokens)
 
 
+def _compressed_db_fixture_name(name: str) -> bool:
+    """Suppress explicit compressed export fixtures, never infer safe contents."""
+    suffix = next((part for part in _COMPRESSED_DB_SUFFIXES if name.endswith(part)), None)
+    if suffix is None:
+        return False
+    stem = name[:-len(suffix)]
+    return not stem or bool(
+        set(re.split(r"[._-]+", stem)).intersection(_COMPRESSED_DB_FIXTURE_CUES)
+    )
+
+
 def _classify(path: bytes) -> tuple[str, str] | None:
     components = path.decode("utf-8", "surrogateescape").lower().split("/")
     name = components[-1]
@@ -129,6 +146,8 @@ def _classify(path: bytes) -> tuple[str, str] | None:
             for component in name[5:].split(".")
         )
     ):
+        return None
+    if _compressed_db_fixture_name(name):
         return None
     if name in _CREDENTIAL_DOTFILES:
         return ("high", "possible-credential-dotfile filename")

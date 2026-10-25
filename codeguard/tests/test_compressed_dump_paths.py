@@ -35,11 +35,15 @@ class CompressedDumpPathTests(unittest.TestCase):
             "backup.sql.xz", "prod.sql.bz2", "snapshot.sql.zst",
             "db.dump.gz", "db.dump.xz", "db.dump.bz2", "db.dump.zst",
             "nested/PROD.SQL.ZST", "nested/PROD.DUMP.BZ2",
+            "test.sql.xz", "prod-sampled.dump.zst",
         )
         negatives = (
             "db.sql.xz.example", "db.sql.xz.sample",
             "db.sql.xz.tmp", "db.sql.zst.md", "db.dump.gz.template",
             "db.dump.bz2.example", "db.dump.bz2.tmp",
+            "example.sql.xz", "sample.prod.sql.bz2", "prod-fixture.sql.zst",
+            "synthetic.dump.gz", "mock.dump.xz", "template.dump.bz2",
+            "dummy.dump.zst", ".sql.zst", ".dump.zst",
             "frontend.tar.xz", "notes.xz", "dump.gz", "README.md",
         )
         for path in positives:
@@ -80,7 +84,10 @@ class CompressedDumpPathTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             self.git(root, "init", "-q")
-            names = ("prod.sql.xz", "snapshot.dump.zst", "archive.dump.bz2", "frontend.tar.xz")
+            names = (
+                "prod.sql.xz", "snapshot.dump.zst", "archive.dump.bz2",
+                "sample.sql.xz", "fixture.dump.zst", "frontend.tar.xz",
+            )
             for name in names:
                 (root / name).write_text("SYNTHETIC_ONLY", encoding="utf-8")
             self.git(root, "add", "--", *names)

@@ -19,7 +19,13 @@ path or file contents.
 - A tracked compressed SQL file may contain only harmless schema or synthetic
   fixtures; filename metadata cannot distinguish this from a real data dump.
 - Explicit `.example`, `.sample`, `.template`, and `.dist` suffixes
-  are excluded, but such naming does not guarantee safe contents.
+  are excluded. For the seven new compressed formats only, whole filename-stem
+  tokens `example`, `sample`, `template`, `fixture`, `mock`, `dummy`,
+  `synthetic`, `fake` (and their listed plurals) are also excluded, as are
+  extension-only names with no stem. `test` is deliberately not excluded,
+  since test environments can contain real exports. Prefix suppression may
+  miss a genuinely sensitive file misnamed as a fixture; none of these
+  exclusions guarantees safe contents.
 - Nonstandard extensions, renamed exports, old unreachable Git history,
   untracked files, and secrets in other formats remain outside this rule.
 - These seven extensions are intentionally narrow; generic `.xz`, `.zst`,
@@ -32,7 +38,8 @@ path or file contents.
 ## Synthetic acceptance
 
 Four regression tests cover suffix and negative boundaries (including
-`.dump.bz2`), staged-index
+`.dump.bz2`, explicit fixture-prefix exclusions, nonempty-stem checks, and
+near-miss names), staged-index
 metadata after worktree deletion, redacted deterministic CLI/CI behavior
 and policy thresholds, and committed-versus-newly-staged distinctions.
 The fixtures contain no real database content. Synthetic test pass rates
