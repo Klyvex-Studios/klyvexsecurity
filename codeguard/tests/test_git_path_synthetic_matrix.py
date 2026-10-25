@@ -213,8 +213,8 @@ class GitPathSyntheticMatrixTests(unittest.TestCase):
     def test_non_utf8_and_control_character_git_paths_remain_redacted(self):
         """Git -z inventories must preserve raw path identity without exposing it."""
         marker = b"SYNTHETIC_NO_SECRET"
-        positive = (b"nested_\\xff/.env.production", b"newline\\ncontrol/.vault-token")
-        negative = b"ordinary_\\xfe/README.txt"
+        positive = (b"nested_\xff/.env.production", b"newline\ncontrol/.vault-token")
+        negative = b"ordinary_\xfe/README.txt"
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             subprocess.run(
@@ -247,7 +247,7 @@ class GitPathSyntheticMatrixTests(unittest.TestCase):
             encoded = json.dumps(staged, sort_keys=True, ensure_ascii=True)
             self.assertNotIn(marker.decode("ascii"), encoded)
             for forbidden in (".env.production", ".vault-token", "newline",
-                              "nested_", "ordinary_", "\\\\udcff", "\\\\udcfe"):
+                              "nested_", "ordinary_", "\\udcff", "\\udcfe"):
                 self.assertNotIn(forbidden, encoded)
             for finding in staged:
                 self.assertEqual(finding["confidence"], "possible")
