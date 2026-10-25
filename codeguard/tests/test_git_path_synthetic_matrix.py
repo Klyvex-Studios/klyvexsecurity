@@ -157,5 +157,55 @@ class GitPathSyntheticMatrixTests(unittest.TestCase):
             )
 
 
+
+    def test_entire_curated_corpus_through_staged_and_tracked_git(self):
+        """Pin the real Git-inventory path, not just the classifier helper."""
+        marker = "SYNTHETIC_NO_CREDENTIAL_CONTENT"
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            subprocess.run(
+                ["git", "init", "-q", str(root)], check=True,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            for relative in (*POSITIVE, *NEGATIVE):
+                target = root / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(marker, encoding="utf-8")
+            subprocess.run(
+                ["git", "-C", str(root), "add", "--all"], check=True,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+
+            staged = run_git_path_checks(
+                create_context(root, staged=True), staged_only=True
+            )
+            tracked = run_git_path_checks(create_context(root))
+            self.assertEqual(staged, tracked)
+            self.assertEqual(
+                staged,
+                run_git_path_checks(create_context(root, staged=True),
+                                    staged_only=True),
+            )
+            expected = {
+                hashlib.sha256(path.encode("utf-8")).hexdigest(): classification
+                for path, classification in POSITIVE.items()
+            }
+            actual = {
+                finding["metadata"]["path_sha256"]:
+                    (finding["severity"], finding["metadata"]["pattern"])
+                for finding in staged
+            }
+            self.assertEqual(len(staged), len(POSITIVE))
+            self.assertEqual(actual, expected)
+            encoded = json.dumps(staged, sort_keys=True)
+            self.assertNotIn(marker, encoded)
+            for relative in (*POSITIVE, *NEGATIVE):
+                self.assertNotIn('"' + relative + '"', encoded)
+            for finding in staged:
+                self.assertEqual(finding["rule_id"], "KLY-GIT-001")
+                self.assertEqual(finding["confidence"], "possible")
+                self.assertTrue(all("value" not in evidence
+                                    for evidence in finding["evidence"]))
+
 if __name__ == "__main__":
     unittest.main()
