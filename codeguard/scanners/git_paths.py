@@ -80,7 +80,7 @@ def _firebase_adminsdk_key_name(name: str) -> bool:
     Filename metadata is only a possible-exposure cue; no JSON is read.
     """
     match = re.fullmatch(
-        r"([a-z0-9][a-z0-9._-]*)-firebase-adminsdk-[a-z0-9]{5}-[a-f0-9]{10,}\\.json",
+        r"([a-z0-9][a-z0-9._-]*)-firebase-adminsdk-[a-z0-9]{5}-[a-f0-9]{10,}\.json",
         name,
     )
     if match is None:
