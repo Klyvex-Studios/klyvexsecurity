@@ -376,7 +376,7 @@ class GitPathSyntheticMatrixTests(unittest.TestCase):
             # Filesystems that normalize these to one path cannot exercise
             # distinct Git byte identities, so skip instead of asserting
             # platform-dependent behavior.
-            if len(list(root.iterdir())) != 2:
+            if sum(entry.name != ".git" for entry in root.iterdir()) != 2:
                 self.skipTest("Filesystem normalizes Unicode path components.")
             subprocess.run(
                 ["git", "-C", str(root), "add", "--all"], check=True,
