@@ -37,13 +37,13 @@ class IgnoreCoverageTests(unittest.TestCase):
             root = Path(folder)
             subprocess.run(["git", "init", "-q", str(root)], check=True)
             policy = root / ".gitignore"
-            policy.write_text(".env\\n", encoding="utf-8")
+            policy.write_text(".env\n", encoding="utf-8")
             self._track_policy(root, ".gitignore")
             self.assertEqual(
                 run_ignore_coverage(create_context(root))[0]["metadata"]["uncovered_probe_count"], 6
             )
             # A local-only edit must not mask missing shared ignore rules.
-            policy.write_text(".env*\\n", encoding="utf-8")
+            policy.write_text(".env*\n", encoding="utf-8")
             finding = run_ignore_coverage(create_context(root))[0]
             self.assertEqual(finding["metadata"], {
                 "uncovered_probe_count": 8, "probe_count": 8,
@@ -57,14 +57,14 @@ class IgnoreCoverageTests(unittest.TestCase):
             root = Path(folder)
             subprocess.run(["git", "init", "-q", str(root)], check=True)
             (root / "app").mkdir()
-            (root / ".gitignore").write_text("/.env*\\n", encoding="utf-8")
+            (root / ".gitignore").write_text("/.env*\n", encoding="utf-8")
             nested = root / "app" / ".gitignore"
-            nested.write_text(".env\\n", encoding="utf-8")
+            nested.write_text(".env\n", encoding="utf-8")
             self._track_policy(root, ".gitignore", "app/.gitignore")
             self.assertEqual(
                 run_ignore_coverage(create_context(root))[0]["metadata"]["uncovered_probe_count"], 3
             )
-            nested.write_text(".env*\\n", encoding="utf-8")
+            nested.write_text(".env*\n", encoding="utf-8")
             self.assertEqual(
                 run_ignore_coverage(create_context(root))[0]["metadata"]["uncovered_probe_count"], 4
             )
