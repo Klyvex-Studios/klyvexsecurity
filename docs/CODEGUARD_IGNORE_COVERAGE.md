@@ -45,8 +45,8 @@ Note: machine-local `.git/info/exclude` and global excludes cannot establish
 project policy. An untracked `.gitignore` does not establish portable coverage:
 the advisory verifies index membership for the two fixed policy locations.
 Staged policy files count because they will be shared when committed. This
-is not a clean-worktree or commit-history audit; unstaged edits to a tracked
-`.gitignore` can still change effective local results.
+is not a commit-history audit; unstaged changes to a tracked `.gitignore`
+are conservatively excluded as evidence of shared policy until staged.
 
 ## Verified CI checkpoint
 
@@ -187,3 +187,23 @@ Existing root/nested/negation fixtures stage their synthetic policy files
 before asserting coverage. This is a partial Issue #5 acceptance correction
 on stacked PR #66; it does not establish a measured false-positive rate or
 make the stack independently merge-ready.
+
+
+## Unstaged policy edit isolation (2026-10-25)
+
+Git's verbose ignore check reads working-tree rules, but the previous
+index-membership check did not distinguish staged policy from unstaged
+local edits. A developer could stage a partial `.gitignore` and then
+modify the working copy to `.env*`, making the advisory incorrectly
+report full coverage. The scanner now uses a silent, bounded, local
+`git diff --quiet --no-ext-diff` check for each of the two fixed policy
+sources. A tracked source with unstaged differences is not accepted as
+portable evidence; staged changes with a clean working tree still count.
+The check does not print diff contents or expose filenames in findings.
+
+Synthetic root and nested Git fixtures verify that unstaged additions
+cannot mask shared-policy gaps and that staging those additions restores
+coverage. This conservative behavior can over-report uncovered probes
+when a tracked policy is locally edited; it does not inspect Git history
+or prove that ignored secrets are absent. This remains partial Issue #5
+work on PR #66, dependent on PR #65 and its upstream stack.
