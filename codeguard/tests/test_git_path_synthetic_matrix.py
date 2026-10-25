@@ -201,7 +201,7 @@ class GitPathSyntheticMatrixTests(unittest.TestCase):
             encoded = json.dumps(staged, sort_keys=True)
             self.assertNotIn(marker, encoded)
             for relative in (*POSITIVE, *NEGATIVE):
-                self.assertNotIn('"' + relative + '"', encoded)
+                self.assertNotIn(relative, encoded)
             for finding in staged:
                 self.assertEqual(finding["rule_id"], "KLY-GIT-001")
                 self.assertEqual(finding["confidence"], "possible")
@@ -356,6 +356,62 @@ class GitPathSyntheticMatrixTests(unittest.TestCase):
                                     staged_only=True), [],
             )
             self.assertEqual(run_git_path_checks(create_context(root)), [])
+
+
+    @unittest.skipIf(os.name == "nt", "Unicode path normalization varies across Windows filesystems.")
+    def test_distinct_unicode_normalizations_preserve_git_byte_identities(self):
+        """Composed and decomposed Unicode names must not collapse or leak."""
+        marker = "SYNTHETIC_UNICODE_PATH_ONLY"
+        paths = ("caf\u00e9/.env.production", "cafe\u0301/.env.production")
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            subprocess.run(
+                ["git", "init", "-q", str(root)], check=True,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            for relative in paths:
+                target = root / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(marker, encoding="utf-8")
+            # Filesystems that normalize these to one path cannot exercise
+            # distinct Git byte identities, so skip instead of asserting
+            # platform-dependent behavior.
+            if len(list(root.iterdir())) != 2:
+                self.skipTest("Filesystem normalizes Unicode path components.")
+            subprocess.run(
+                ["git", "-C", str(root), "add", "--all"], check=True,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            staged = run_git_path_checks(
+                create_context(root, staged=True), staged_only=True,
+            )
+            tracked = run_git_path_checks(create_context(root))
+            self.assertEqual(staged, tracked)
+            self.assertEqual(len(staged), 2)
+            self.assertEqual(
+                {finding["metadata"]["path_sha256"] for finding in staged},
+                {hashlib.sha256(path.encode("utf-8")).hexdigest()
+                 for path in paths},
+            )
+            self.assertEqual(
+                staged,
+                run_git_path_checks(create_context(root, staged=True),
+                                    staged_only=True),
+            )
+            for encoded in (
+                json.dumps(staged, sort_keys=True, ensure_ascii=False),
+                json.dumps(staged, sort_keys=True, ensure_ascii=True),
+            ):
+                self.assertNotIn(marker, encoded)
+                self.assertNotIn(".env.production", encoded)
+                for relative in paths:
+                    self.assertNotIn(relative, encoded)
+            for finding in staged:
+                self.assertEqual(finding["rule_id"], "KLY-GIT-001")
+                self.assertEqual(finding["severity"], "high")
+                self.assertEqual(finding["confidence"], "possible")
+                self.assertTrue(all("value" not in evidence
+                                    for evidence in finding["evidence"]))
 
 
 if __name__ == "__main__":
