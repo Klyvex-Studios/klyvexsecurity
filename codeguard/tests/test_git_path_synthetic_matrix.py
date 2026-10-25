@@ -305,5 +305,58 @@ class GitPathSyntheticMatrixTests(unittest.TestCase):
             self.assertEqual(assert_metadata_only(), original)
 
 
+    def test_staged_rename_and_index_removal_do_not_report_deleted_sensitive_name(self):
+        """Git-index metadata must reflect the current staged name, not old paths."""
+        marker = "SYNTHETIC_PLACEHOLDER_ONLY"
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            subprocess.run(
+                ["git", "init", "-q", str(root)], check=True,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+
+            def git(*args):
+                subprocess.run(
+                    ["git", "-C", str(root), *args], check=True,
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                )
+
+            original = root / ".env.production"
+            original.write_text(marker, encoding="utf-8")
+            git("add", "--", ".env.production")
+            git("-c", "user.name=Fixture", "-c",
+                "user.email=fixture@example.invalid",
+                "commit", "-qm", "synthetic baseline")
+            # A committed sensitive path is visible to a tracked scan, but is
+            # not a staged change until the index is modified.
+            self.assertEqual(len(run_git_path_checks(create_context(root))), 1)
+            self.assertEqual(
+                run_git_path_checks(create_context(root, staged=True),
+                                    staged_only=True), [],
+            )
+
+            # A rename to an explicit sample name must not re-report the old
+            # sensitive filename from the staged diff or the tracked index.
+            git("mv", "--", ".env.production", ".env.example")
+            self.assertEqual(
+                run_git_path_checks(create_context(root, staged=True),
+                                    staged_only=True), [],
+            )
+            self.assertEqual(run_git_path_checks(create_context(root)), [])
+
+            # Restore the original name, then remove it only from the index.
+            # The sensitive-looking worktree file remains present; metadata
+            # scanners must not inspect it or report a deleted index entry.
+            git("mv", "--", ".env.example", ".env.production")
+            git("rm", "--cached", "--", ".env.production")
+            self.assertTrue(original.is_file())
+            self.assertEqual(original.read_text(encoding="utf-8"), marker)
+            self.assertEqual(
+                run_git_path_checks(create_context(root, staged=True),
+                                    staged_only=True), [],
+            )
+            self.assertEqual(run_git_path_checks(create_context(root)), [])
+
+
 if __name__ == "__main__":
     unittest.main()
