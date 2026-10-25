@@ -25,7 +25,7 @@ _PRIVATE_NAMES = {"id_rsa", "id_dsa", "id_ecdsa", "id_ed25519",
 _CREDENTIAL_DOTFILES = {".netrc", "_netrc", ".pgpass", ".npmrc", ".pypirc"}
 _EXPORT_SUFFIXES = (
     ".sql", ".sql.gz", ".sql.xz", ".sql.bz2", ".sql.zst",
-    ".dump", ".dump.gz", ".dump.xz", ".dump.zst", ".bak", ".backup",
+    ".dump", ".dump.gz", ".dump.xz", ".dump.bz2", ".dump.zst", ".bak", ".backup",
 )
 _LOG_SUFFIXES = (".log",)
 _DATA_SUFFIXES = (".sqlite", ".sqlite3", ".db")
