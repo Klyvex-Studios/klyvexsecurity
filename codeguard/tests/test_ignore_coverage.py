@@ -32,6 +32,37 @@ class IgnoreCoverageTests(unittest.TestCase):
             self._track_policy(root, ".gitignore")
             self.assertEqual(run_ignore_coverage(create_context(root)), [])
 
+    def test_mid_probe_local_edit_cannot_mask_shared_policy_gap(self):
+        """A working-tree ignore edit between provenance and probes is untrusted."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            policy = root / ".gitignore"
+            policy.write_text(".env\\n", encoding="utf-8")
+            self._track_policy(root, ".gitignore")
+            original = _bounded_check_ignore
+            changed = False
+
+            def mutate_then_probe(check_root, probe):
+                nonlocal changed
+                if not changed:
+                    policy.write_text(".env*\\n", encoding="utf-8")
+                    changed = True
+                return original(check_root, probe)
+
+            with mock.patch(
+                "codeguard.scanners.ignore_coverage._bounded_check_ignore",
+                side_effect=mutate_then_probe,
+            ):
+                findings = run_ignore_coverage(create_context(root))
+            self.assertTrue(changed)
+            self.assertEqual(findings[0]["metadata"], {
+                "uncovered_probe_count": 8, "probe_count": 8,
+            })
+            self.assertNotIn(".gitignore", json.dumps(findings, sort_keys=True))
+            self._track_policy(root, ".gitignore")
+            self.assertEqual(run_ignore_coverage(create_context(root)), [])
+
     def test_unstaged_root_policy_cannot_claim_index_coverage(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
