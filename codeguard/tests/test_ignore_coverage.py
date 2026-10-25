@@ -38,7 +38,7 @@ class IgnoreCoverageTests(unittest.TestCase):
             root = Path(folder)
             subprocess.run(["git", "init", "-q", str(root)], check=True)
             policy = root / ".gitignore"
-            policy.write_text(".env\\n", encoding="utf-8")
+            policy.write_text(".env\n", encoding="utf-8")
             self._track_policy(root, ".gitignore")
             original = _bounded_check_ignore
             changed = False
@@ -46,7 +46,7 @@ class IgnoreCoverageTests(unittest.TestCase):
             def mutate_then_probe(check_root, probe):
                 nonlocal changed
                 if not changed:
-                    policy.write_text(".env*\\n", encoding="utf-8")
+                    policy.write_text(".env*\n", encoding="utf-8")
                     changed = True
                 return original(check_root, probe)
 
