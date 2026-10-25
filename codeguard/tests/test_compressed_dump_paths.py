@@ -102,7 +102,7 @@ class CompressedDumpPathTests(unittest.TestCase):
                         self.assertNotIn(name, output + errors)
                     self.assertNotIn("SYNTHETIC_ONLY", output + errors)
             (root / ".klyvex.toml").write_text(
-                '[codeguard]\\nfail_on = "medium"\\n', encoding="utf-8",
+                '[codeguard]\nfail_on = "medium"\n', encoding="utf-8",
             )
             self.assertEqual(self.invoke(root, "ci")[0], EXIT_POLICY)
             (root / ".klyvex.toml").write_text(
