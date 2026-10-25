@@ -74,6 +74,27 @@ def _private_key_pem_name(name: str) -> bool:
     return stem in _PRIVATE_NAMES or {"private", "key"}.issubset(tokens)
 
 
+def _firebase_adminsdk_key_name(name: str) -> bool:
+    """Recognize conventional downloaded Firebase Admin SDK key JSON names.
+
+    Filename metadata is only a possible-exposure cue; no JSON is read.
+    """
+    match = re.fullmatch(
+        r"([a-z0-9][a-z0-9._-]*)-firebase-adminsdk-[a-z0-9]{5}-[a-f0-9]{10,}\\.json",
+        name,
+    )
+    if match is None:
+        return False
+    # Explicit fixture names should not create noisy key-exposure findings.
+    # Do not suppress a generic "test" project: that may be a real project.
+    sample_cues = {
+        "example", "examples", "sample", "samples", "fixture", "fixtures",
+        "template", "templates", "mock", "dummy", "synthetic",
+    }
+    project_tokens = set(re.split(r"[._-]+", match.group(1)))
+    return not bool(project_tokens.intersection(sample_cues))
+
+
 def _service_account_json_name(name: str) -> bool:
     """Conservative filename-only hint for possible cloud service-account keys."""
     if not name.endswith(".json"):
@@ -234,6 +255,11 @@ def _classify(path: bytes) -> tuple[str, str] | None:
         return ("high", "possible-pkcs8-private-key filename")
     if name.endswith(_KEY_SUFFIXES) or _private_key_pem_name(name):
         return ("high", "private-key-or-keystore filename")
+    # Conventional downloaded Firebase Admin SDK service-account key names
+    # include a short key identifier and a hex fingerprint. Require the full
+    # filename shape rather than flagging all firebase*.json files.
+    if _firebase_adminsdk_key_name(name):
+        return ("high", "possible-firebase-adminsdk-key filename")
     if _service_account_json_name(name):
         return ("high", "possible-service-account-key filename")
     if name.endswith(_SQLITE_SIDECAR_SUFFIXES):
