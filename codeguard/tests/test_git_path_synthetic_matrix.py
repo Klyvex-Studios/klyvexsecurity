@@ -255,5 +255,55 @@ class GitPathSyntheticMatrixTests(unittest.TestCase):
                                     for evidence in finding["evidence"]))
 
 
+    @unittest.skipIf(os.name == "nt", "Symlink creation is not reliably available on Windows.")
+    def test_git_symlink_entries_are_filename_only_without_target_reads(self):
+        """Tracked/staged symlinks are classified by Git name, never dereferenced."""
+        marker = "SYNTHETIC_EXTERNAL_TARGET_MUST_NOT_APPEAR"
+        with tempfile.TemporaryDirectory() as temp:
+            parent = Path(temp)
+            root = parent / "repo"
+            root.mkdir()
+            outside = parent / "outside-synthetic-target.txt"
+            outside.write_text(marker, encoding="utf-8")
+            subprocess.run(
+                ["git", "init", "-q", str(root)], check=True,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            (root / ".env.production").symlink_to(outside)
+            (root / "README.md").symlink_to(outside)
+            subprocess.run(
+                ["git", "-C", str(root), "add", "--", ".env.production", "README.md"],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+
+            def assert_metadata_only():
+                staged = run_git_path_checks(
+                    create_context(root, staged=True), staged_only=True,
+                )
+                tracked = run_git_path_checks(create_context(root))
+                self.assertEqual(staged, tracked)
+                self.assertEqual(len(staged), 1)
+                self.assertEqual(staged[0]["severity"], "high")
+                self.assertEqual(staged[0]["confidence"], "possible")
+                self.assertEqual(
+                    staged[0]["metadata"]["path_sha256"],
+                    hashlib.sha256(b".env.production").hexdigest(),
+                )
+                encoded = json.dumps(staged, sort_keys=True)
+                for forbidden in (
+                    marker, ".env.production", "outside-synthetic-target.txt",
+                    str(outside),
+                ):
+                    self.assertNotIn(forbidden, encoded)
+                self.assertTrue(all(
+                    "value" not in evidence for evidence in staged[0]["evidence"]
+                ))
+                return staged
+
+            original = assert_metadata_only()
+            outside.unlink()  # Dangling symlinks must not affect Git metadata scans.
+            self.assertEqual(assert_metadata_only(), original)
+
+
 if __name__ == "__main__":
     unittest.main()
