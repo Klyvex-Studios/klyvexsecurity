@@ -288,3 +288,67 @@ class IgnoreCoverageTests(unittest.TestCase):
                 with self.assertRaises(CodeGuardError) as raised:
                     _bounded_check_ignore(root, ".env")
             self.assertNotIn("SYNTHETIC_PRIVATE_PATH", str(raised.exception))
+
+    def test_index_flags_cannot_hide_unstaged_policy_edits(self):
+        """Assume-unchanged and skip-worktree suppress Git diff, not Git ignore."""
+        for flag, clear in (
+            ("--assume-unchanged", "--no-assume-unchanged"),
+            ("--skip-worktree", "--no-skip-worktree"),
+        ):
+            with self.subTest(flag=flag), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                subprocess.run(["git", "init", "-q", str(root)], check=True)
+                policy = root / ".gitignore"
+                policy.write_text(".env\\n", encoding="utf-8")
+                self._track_policy(root, ".gitignore")
+                subprocess.run(
+                    ["git", "-C", str(root), "update-index", flag, ".gitignore"],
+                    check=True,
+                )
+                policy.write_text(".env*\\n", encoding="utf-8")
+                # Git diff --quiet reports clean when either index bit is set.
+                diff = subprocess.run(
+                    ["git", "-C", str(root), "diff", "--quiet", "--", ".gitignore"],
+                    check=False,
+                )
+                self.assertEqual(diff.returncode, 0)
+                hidden = run_ignore_coverage(create_context(root))
+                self.assertEqual(hidden[0]["metadata"], {
+                    "uncovered_probe_count": 8, "probe_count": 8,
+                })
+                self.assertNotIn(".gitignore", json.dumps(hidden, sort_keys=True))
+                subprocess.run(
+                    ["git", "-C", str(root), "update-index", clear, ".gitignore"],
+                    check=True,
+                )
+                self.assertEqual(
+                    run_ignore_coverage(create_context(root))[0]["metadata"]["uncovered_probe_count"],
+                    8,
+                )
+                self._track_policy(root, ".gitignore")
+                self.assertEqual(run_ignore_coverage(create_context(root)), [])
+
+    def test_nested_skip_worktree_cannot_mask_missing_policy(self):
+        """Nested .gitignore index flags cannot claim portable nested coverage."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            (root / "app").mkdir()
+            (root / ".gitignore").write_text("/.env*\\n", encoding="utf-8")
+            nested = root / "app" / ".gitignore"
+            nested.write_text(".env\\n", encoding="utf-8")
+            self._track_policy(root, ".gitignore", "app/.gitignore")
+            self.assertEqual(
+                run_ignore_coverage(create_context(root))[0]["metadata"]["uncovered_probe_count"],
+                3,
+            )
+            subprocess.run(
+                ["git", "-C", str(root), "update-index", "--skip-worktree", "app/.gitignore"],
+                check=True,
+            )
+            nested.write_text(".env*\\n", encoding="utf-8")
+            hidden = run_ignore_coverage(create_context(root))
+            self.assertEqual(hidden[0]["metadata"], {
+                "uncovered_probe_count": 4, "probe_count": 8,
+            })
+            self.assertNotIn("app/.gitignore", json.dumps(hidden, sort_keys=True))
