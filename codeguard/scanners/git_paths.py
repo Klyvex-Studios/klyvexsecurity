@@ -200,6 +200,11 @@ def _classify(path: bytes) -> tuple[str, str] | None:
         return ("high", "possible-azure-cli-token-cache filename")
     if name == ".env" or name.startswith(".env.") or name in _PRIVATE_NAMES:
         return ("high", "configuration-or-key filename")
+    # PuTTY's .ppk format stores private-key material. A filename alone
+    # cannot establish key validity, passphrase protection or exposure.
+    # Require a nonempty stem to avoid classifying a bare extension name.
+    if name.endswith(".ppk") and len(name) > len(".ppk"):
+        return ("high", "possible-putty-private-key filename")
     if name.endswith(_KEY_SUFFIXES) or _private_key_pem_name(name):
         return ("high", "private-key-or-keystore filename")
     if _service_account_json_name(name):
