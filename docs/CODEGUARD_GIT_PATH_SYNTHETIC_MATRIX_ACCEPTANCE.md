@@ -50,6 +50,23 @@ findings. Windows skips this raw-byte fixture because its filesystem API does
 not support POSIX byte-path semantics. This tests output privacy and byte
 handling only; it does not add filename detections or prove real-world accuracy.
 
+### Unicode normalization and full-corpus redaction boundary
+
+A synthetic Git fixture stages two distinct UTF-8 path byte sequences using
+composed and decomposed Unicode directory components, each with the same
+sensitive basename. On filesystems preserving both paths, it verifies that
+the scanner returns **two distinct SHA-256 identities** derived from the
+original UTF-8 Git bytes, with deterministic staged/tracked parity and no
+filename or placeholder-content disclosure in either ASCII-escaped or
+Unicode-preserving JSON serialization. Filesystems collapsing the two names
+skip this byte-distinction fixture; Windows is skipped for portability.
+
+The full curated-corpus test also now rejects **any occurrence** of each raw
+fixture path in serialized findings, not only a quoted whole-path string.
+This strengthens the existing redaction assertion without changing scanner
+rules, severity, policy, or default enablement. Neither test establishes
+real-world detection precision or recall.
+
 All fixtures use a temporary local repository; no external Git fetch, secret,
 cloud API, runtime agent, network scan or adversarial target is involved.
 
