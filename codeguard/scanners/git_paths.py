@@ -211,6 +211,17 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # treating filename metadata as a confirmed high-severity secret leak.
     if name.endswith(".kdbx") and len(name) > len(".kdbx"):
         return ("medium", "possible-keepass-vault filename")
+    # Java/Android keystore files may hold private or secret keys, but may
+    # instead contain only public certificates or a conventional debug key.
+    # Metadata alone cannot prove exposure; report a medium/possible review cue.
+    # Require a nonempty stem and preserve the global sample-suffix guard.
+    java_suffix = next(
+        (suffix for suffix in (".keystore", ".jceks", ".jks")
+         if name.endswith(suffix) and len(name) > len(suffix)),
+        None,
+    )
+    if java_suffix is not None:
+        return ("medium", "possible-java-keystore filename")
     if name.endswith(_KEY_SUFFIXES) or _private_key_pem_name(name):
         return ("high", "private-key-or-keystore filename")
     if _service_account_json_name(name):
