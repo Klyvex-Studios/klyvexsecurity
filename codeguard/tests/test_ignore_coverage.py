@@ -6,8 +6,9 @@ import json
 from codeguard.cli import EXIT_OK, main
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
-from codeguard.core import create_context
+from codeguard.core import CodeGuardError, create_context
 from codeguard.scanners.ignore_coverage import run_ignore_coverage
 
 class IgnoreCoverageTests(unittest.TestCase):
@@ -145,3 +146,40 @@ class IgnoreCoverageTests(unittest.TestCase):
                     self.assertEqual(
                         document["findings"][0]["metadata"]["probe_count"], 8
                     )
+
+    def test_git_info_exclude_is_not_shared_policy(self):
+        """Machine-local Git exclusions must not hide missing .gitignore rules."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            (root / ".git" / "info" / "exclude").write_text(
+                ".env*\n", encoding="utf-8"
+            )
+            finding = run_ignore_coverage(create_context(root))[0]
+            self.assertEqual(finding["metadata"], {
+                "uncovered_probe_count": 8, "probe_count": 8,
+            })
+            self.assertNotIn("info/exclude", json.dumps(finding, sort_keys=True))
+            (root / ".gitignore").write_text(".env*\n", encoding="utf-8")
+            self.assertEqual(run_ignore_coverage(create_context(root)), [])
+            (root / ".gitignore").write_text(
+                ".env*\n!.env.local\n", encoding="utf-8"
+            )
+            self.assertEqual(
+                run_ignore_coverage(create_context(root))[0]["metadata"]["uncovered_probe_count"], 2
+            )
+
+    def test_unexpected_verbose_git_output_fails_closed(self):
+        """Malformed or oversized Git output must not be reflected in findings."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            for payload in (b"malformed", b"secret-like-pattern" * 500):
+                with mock.patch(
+                    "codeguard.scanners.ignore_coverage._git",
+                    return_value=subprocess.CompletedProcess([], 0, payload, b""),
+                ):
+                    with self.assertRaisesRegex(
+                        CodeGuardError, "Unable to evaluate local Git ignore coverage"
+                    ):
+                        run_ignore_coverage(create_context(root))

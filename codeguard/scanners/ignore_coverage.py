@@ -5,6 +5,8 @@ Never enumerates or prints repository files, ignore patterns, or file contents.
 """
 from __future__ import annotations
 
+import re
+
 from codeguard.core import CodeGuardError, SCHEMA_VERSION, ScanContext, Scanner, _git
 
 # Fixed, synthetic probes; these are not paths discovered in the repository.
@@ -26,16 +28,30 @@ def run_ignore_coverage(context: ScanContext) -> list[dict[str, object]]:
         return []
     missing = 0
     for probe in _PROBES:
-        # --no-index evaluates ignore patterns even if a file is already tracked.
-        # Do not consult the user's global excludesfile: local project policy
-        # should be reproducible across machines. .git/info/exclude still applies.
+        # --no-index also evaluates paths that are already tracked. Verbose
+        # mode identifies the winning ignore source, without emitting it.
+        # Machine-local info/exclude and global excludes are not team policy.
         result = _git(
             context.git_root, "-c", "core.excludesFile=",
-            "check-ignore", "-q", "--no-index", "--", probe,
+            "check-ignore", "-v", "--no-index", "--", probe,
         )
         if result is None or result.returncode not in (0, 1):
             raise CodeGuardError("Unable to evaluate local Git ignore coverage.")
         if result.returncode == 1:
+            missing += 1
+            continue
+        # Git's verbose output is internal only; reject unexpected or oversized
+        # data rather than exposing ignore patterns, paths or command errors.
+        if len(result.stdout) > 4096:
+            raise CodeGuardError("Unable to evaluate local Git ignore coverage.")
+        rule, separator, checked_path = result.stdout.rstrip(b"\n").rpartition(b"\t")
+        match = re.fullmatch(rb"(.+?):[0-9]+:(.*)", rule, flags=re.DOTALL)
+        if not separator or checked_path != probe.encode("ascii") or match is None:
+            raise CodeGuardError("Unable to evaluate local Git ignore coverage.")
+        source, pattern = match.groups()
+        # Git -v returns 0 even for an explicit ! negation; count that as
+        # uncovered. Only a .gitignore rule is a candidate project policy.
+        if not source.replace(b"\\", b"/").endswith(b".gitignore") or pattern.startswith(b"!"):
             missing += 1
 
     if not missing:

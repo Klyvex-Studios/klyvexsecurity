@@ -8,12 +8,13 @@ a credential is present or that a repository has been compromised.
 
 - In `scan` and `ci`, check whether the repository's effective local Git
   ignore rules exclude eight fixed representative environment-file paths (four root and four nested).
-- Uses `git check-ignore --no-index --quiet` so already-tracked files do
+- Uses `git check-ignore --no-index --verbose` so already-tracked files do
   not mask missing policy coverage. No shell, network, hooks, source reads,
   or secret contents are required.
 - Deliberately disables the user-level global excludes file when probing;
   a team policy must work without a developer's personal Git configuration.
-  Local repository ignore rules and `.git/info/exclude` still participate.
+  Only `.gitignore` matches count as project policy; `.git/info/exclude`
+  is machine-local and cannot establish shared coverage.
 - Emits at most one finding, containing only a count of uncovered probes.
   Neither probe names nor local repository paths appear in the finding.
 - The rule is not invoked in `staged` mode because it evaluates repository
@@ -40,9 +41,9 @@ claiming Issue #5 complete, evaluate real authorized repositories and add
 content-based secret detection, sensitive-data fixtures, and other
 deployment-artifact checks. Do not close Issue #5 on this checkpoint.
 
-Note: `.git/info/exclude` still participates in the effective local result, but
-is not shared in version control. Teams should review checked-in `.gitignore`
-separately before claiming portable coverage across developer machines.
+Note: machine-local `.git/info/exclude` and global excludes cannot establish
+project policy. A `.gitignore` file may itself be untracked, so teams must
+review and commit their intended ignore rules before claiming portability.
 
 ## Verified CI checkpoint
 
@@ -130,3 +131,21 @@ absence of probe names in JSON findings. These are local Git-policy
 observations, not evidence of leaked credentials. This remains partial
 Issue #5 work on PR #66, stacked on PR #65 and earlier dependencies;
 upstream merges and owner review remain required.
+
+
+## Machine-local exclusion isolation (2026-10-25)
+
+A machine-local `.git/info/exclude` entry could previously suppress this
+advisory even when no project `.gitignore` protected the same filename.
+The scanner now uses bounded Git verbose metadata internally to distinguish
+the winning ignore source and explicit `!` negations. Only an effective
+`.gitignore` match counts as project coverage. Global excludes remain
+disabled. The Git output is parsed in memory, never surfaced in findings or
+errors, and malformed/oversized output fails with a sanitized error.
+
+Synthetic regressions cover an info/exclude-only repository (8/8 uncovered),
+an added project `.gitignore` (0/8 uncovered), and a project negation (2/8
+uncovered), plus malformed and oversized Git metadata. This does not claim
+that an untracked `.gitignore` is shared or that every possible directory
+layout is covered. PR #66 remains a partial Issue #5 checkpoint stacked
+on PR #65 and its predecessors; no issue closure or merge is authorized.
