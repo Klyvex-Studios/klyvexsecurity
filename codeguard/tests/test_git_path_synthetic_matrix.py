@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 import tempfile
 import unittest
@@ -206,6 +207,53 @@ class GitPathSyntheticMatrixTests(unittest.TestCase):
                 self.assertEqual(finding["confidence"], "possible")
                 self.assertTrue(all("value" not in evidence
                                     for evidence in finding["evidence"]))
+
+
+    @unittest.skipIf(os.name == "nt", "Raw POSIX filename bytes are unavailable on Windows.")
+    def test_non_utf8_and_control_character_git_paths_remain_redacted(self):
+        """Git -z inventories must preserve raw path identity without exposing it."""
+        marker = b"SYNTHETIC_NO_SECRET"
+        positive = (b"nested_\\xff/.env.production", b"newline\\ncontrol/.vault-token")
+        negative = b"ordinary_\\xfe/README.txt"
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            subprocess.run(
+                ["git", "init", "-q", str(root)], check=True,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            for relative in (*positive, negative):
+                target = os.fsencode(root) + b"/" + relative
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                with open(target, "wb") as handle:
+                    handle.write(marker)
+            subprocess.run(
+                ["git", "-C", str(root), "add", "--all"], check=True,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            staged = run_git_path_checks(
+                create_context(root, staged=True), staged_only=True,
+            )
+            tracked = run_git_path_checks(create_context(root))
+            self.assertEqual(staged, tracked)
+            self.assertEqual(
+                staged, run_git_path_checks(create_context(root, staged=True),
+                                            staged_only=True),
+            )
+            self.assertEqual(len(staged), len(positive))
+            self.assertEqual(
+                {finding["metadata"]["path_sha256"] for finding in staged},
+                {hashlib.sha256(path).hexdigest() for path in positive},
+            )
+            encoded = json.dumps(staged, sort_keys=True, ensure_ascii=True)
+            self.assertNotIn(marker.decode("ascii"), encoded)
+            for forbidden in (".env.production", ".vault-token", "newline",
+                              "nested_", "ordinary_", "\\\\udcff", "\\\\udcfe"):
+                self.assertNotIn(forbidden, encoded)
+            for finding in staged:
+                self.assertEqual(finding["confidence"], "possible")
+                self.assertTrue(all("value" not in evidence
+                                    for evidence in finding["evidence"]))
+
 
 if __name__ == "__main__":
     unittest.main()
