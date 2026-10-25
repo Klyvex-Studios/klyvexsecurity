@@ -87,7 +87,7 @@ def _tracked_policy_sources(root) -> set[bytes]:
     """Only index-tracked .gitignore files can establish portable team policy."""
     try:
         result = subprocess.run(
-            ["git", "-C", str(root), "ls-files", "-z", "--",
+            ["git", "-C", str(root), "ls-files", "-v", "-z", "--",
              ".gitignore", "app/.gitignore"],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
@@ -98,20 +98,29 @@ def _tracked_policy_sources(root) -> set[bytes]:
     except (OSError, subprocess.SubprocessError) as exc:
         raise CodeGuardError(_IGNORE_ERROR) from exc
 
-    # Exact pathspecs bound legitimate output to the two fixed filenames.
+    # -v exposes index flags that can suppress normal diff checks:
+    # H = ordinary tracked; h = assume-unchanged; S/s = skip-worktree.
+    # Hidden local edits must not count as shared ignore policy.
     output = result.stdout
     allowed = {b".gitignore", b"app/.gitignore"}
     if (not isinstance(output, bytes)
-            or len(output) > len(b".gitignore\0app/.gitignore\0")
+            or len(output) > sum(len(path) + 3 for path in allowed)
             or (output and not output.endswith(b"\0"))):
         raise CodeGuardError(_IGNORE_ERROR)
     entries = output[:-1].split(b"\0") if output else []
-    if len(entries) != len(set(entries)) or any(e not in allowed for e in entries):
-        raise CodeGuardError(_IGNORE_ERROR)
+    sources = {}
+    for entry in entries:
+        if (len(entry) < 3 or entry[1:2] != b" "
+                or entry[:1] not in (b"H", b"h", b"S", b"s")
+                or entry[2:] not in allowed or entry[2:] in sources):
+            raise CodeGuardError(_IGNORE_ERROR)
+        sources[entry[2:]] = entry[:1]
     # Git check-ignore reads working-tree rules, which may contain unstaged
-    # changes absent from the index. Only clean tracked policy sources count.
+    # changes absent from the index. Only ordinary clean sources count.
     clean_sources = set()
-    for path in entries:
+    for path, flag in sources.items():
+        if flag != b"H":
+            continue
         try:
             status = subprocess.run(
                 ["git", "-C", str(root), "diff", "--quiet", "--no-ext-diff",
