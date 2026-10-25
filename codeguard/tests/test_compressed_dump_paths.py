@@ -33,12 +33,13 @@ class CompressedDumpPathTests(unittest.TestCase):
     def test_exact_compressed_dump_suffixes_and_near_misses(self):
         positives = (
             "backup.sql.xz", "prod.sql.bz2", "snapshot.sql.zst",
-            "db.dump.gz", "db.dump.xz", "db.dump.zst",
-            "nested/PROD.SQL.ZST",
+            "db.dump.gz", "db.dump.xz", "db.dump.bz2", "db.dump.zst",
+            "nested/PROD.SQL.ZST", "nested/PROD.DUMP.BZ2",
         )
         negatives = (
             "db.sql.xz.example", "db.sql.xz.sample",
             "db.sql.xz.tmp", "db.sql.zst.md", "db.dump.gz.template",
+            "db.dump.bz2.example", "db.dump.bz2.tmp",
             "frontend.tar.xz", "notes.xz", "dump.gz", "README.md",
         )
         for path in positives:
@@ -56,7 +57,7 @@ class CompressedDumpPathTests(unittest.TestCase):
             root = Path(folder)
             self.git(root, "init", "-q")
             (root / "nested").mkdir()
-            path = "nested/synthetic.sql.xz"
+            path = "nested/synthetic.dump.bz2"
             marker = "SYNTHETIC_NO_REAL_DATABASE_DATA"
             (root / path).write_text(marker, encoding="utf-8")
             self.git(root, "add", "--", path)
@@ -79,7 +80,7 @@ class CompressedDumpPathTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             self.git(root, "init", "-q")
-            names = ("prod.sql.xz", "snapshot.dump.zst", "frontend.tar.xz")
+            names = ("prod.sql.xz", "snapshot.dump.zst", "archive.dump.bz2", "frontend.tar.xz")
             for name in names:
                 (root / name).write_text("SYNTHETIC_ONLY", encoding="utf-8")
             self.git(root, "add", "--", *names)
@@ -93,7 +94,7 @@ class CompressedDumpPathTests(unittest.TestCase):
                         item for item in json.loads(output)["findings"]
                         if item["rule_id"] == "KLY-GIT-001"
                     ]
-                    self.assertEqual(len(findings), 2)
+                    self.assertEqual(len(findings), 3)
                     self.assertTrue(all(item["confidence"] == "possible"
                                         and item["severity"] == "medium"
                                         for item in findings))
