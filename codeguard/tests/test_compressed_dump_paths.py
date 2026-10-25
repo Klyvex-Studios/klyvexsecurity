@@ -61,7 +61,7 @@ class CompressedDumpPathTests(unittest.TestCase):
             root = Path(folder)
             self.git(root, "init", "-q")
             (root / "nested").mkdir()
-            path = "nested/synthetic.dump.bz2"
+            path = "nested/staging.dump.bz2"
             marker = "SYNTHETIC_NO_REAL_DATABASE_DATA"
             (root / path).write_text(marker, encoding="utf-8")
             self.git(root, "add", "--", path)
