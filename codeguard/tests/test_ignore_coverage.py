@@ -299,13 +299,13 @@ class IgnoreCoverageTests(unittest.TestCase):
                 root = Path(folder)
                 subprocess.run(["git", "init", "-q", str(root)], check=True)
                 policy = root / ".gitignore"
-                policy.write_text(".env\\n", encoding="utf-8")
+                policy.write_text(".env\n", encoding="utf-8")
                 self._track_policy(root, ".gitignore")
                 subprocess.run(
                     ["git", "-C", str(root), "update-index", flag, ".gitignore"],
                     check=True,
                 )
-                policy.write_text(".env*\\n", encoding="utf-8")
+                policy.write_text(".env*\n", encoding="utf-8")
                 # Git diff --quiet reports clean when either index bit is set.
                 diff = subprocess.run(
                     ["git", "-C", str(root), "diff", "--quiet", "--", ".gitignore"],
@@ -334,9 +334,9 @@ class IgnoreCoverageTests(unittest.TestCase):
             root = Path(folder)
             subprocess.run(["git", "init", "-q", str(root)], check=True)
             (root / "app").mkdir()
-            (root / ".gitignore").write_text("/.env*\\n", encoding="utf-8")
+            (root / ".gitignore").write_text("/.env*\n", encoding="utf-8")
             nested = root / "app" / ".gitignore"
-            nested.write_text(".env\\n", encoding="utf-8")
+            nested.write_text(".env\n", encoding="utf-8")
             self._track_policy(root, ".gitignore", "app/.gitignore")
             self.assertEqual(
                 run_ignore_coverage(create_context(root))[0]["metadata"]["uncovered_probe_count"],
@@ -346,7 +346,7 @@ class IgnoreCoverageTests(unittest.TestCase):
                 ["git", "-C", str(root), "update-index", "--skip-worktree", "app/.gitignore"],
                 check=True,
             )
-            nested.write_text(".env*\\n", encoding="utf-8")
+            nested.write_text(".env*\n", encoding="utf-8")
             hidden = run_ignore_coverage(create_context(root))
             self.assertEqual(hidden[0]["metadata"], {
                 "uncovered_probe_count": 4, "probe_count": 8,
