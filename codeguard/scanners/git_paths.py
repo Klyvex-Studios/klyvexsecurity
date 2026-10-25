@@ -222,6 +222,12 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     )
     if java_suffix is not None:
         return ("medium", "possible-java-keystore filename")
+    # PKCS#8 .p8 files commonly carry signing/authentication private keys,
+    # including Apple service keys. A filename is only a possible exposure cue:
+    # do not read, parse, or claim the contents are an unencrypted private key.
+    # Require a nonempty basename stem; the global sample suffix guard applies.
+    if name.endswith(".p8") and len(name) > len(".p8"):
+        return ("high", "possible-pkcs8-private-key filename")
     if name.endswith(_KEY_SUFFIXES) or _private_key_pem_name(name):
         return ("high", "private-key-or-keystore filename")
     if _service_account_json_name(name):
