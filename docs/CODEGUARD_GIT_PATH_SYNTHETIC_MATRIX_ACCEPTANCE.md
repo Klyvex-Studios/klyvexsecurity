@@ -66,6 +66,21 @@ requires the same deterministic staged/tracked results. This pins the intended
 real credentials. Windows skips the test because symlink privileges and
 semantics vary. The test does not imply Git symlinks are inherently malicious.
 
+### Staged rename and index-removal boundaries
+
+A local synthetic Git regression first commits a sensitive-looking filename,
+then renames it to an explicitly sample-named file. Both the staged-diff and
+tracked-index filename scanners must stop reporting the original name. The
+fixture then restores the original name and removes it **from the Git index
+only**, leaving its synthetic worktree file in place. Both metadata-only
+scanners must remain silent: a staged deletion is not an exposed staged
+artifact, and untracked worktree content is outside this rule's scope.
+
+This specifically guards against false positives from deleted/renamed Git
+paths and accidental worktree-content inspection. It does **not** imply that
+removing a sensitive file from the index erases earlier Git history or
+remediates a genuine credential leak. No real secrets are used.
+
 ## Validation
 
 Run from the repository root with Python and Git installed:
