@@ -108,7 +108,27 @@ def _tracked_policy_sources(root) -> set[bytes]:
     entries = output[:-1].split(b"\0") if output else []
     if len(entries) != len(set(entries)) or any(e not in allowed for e in entries):
         raise CodeGuardError(_IGNORE_ERROR)
-    return set(entries)
+    # Git check-ignore reads working-tree rules, which may contain unstaged
+    # changes absent from the index. Only clean tracked policy sources count.
+    clean_sources = set()
+    for path in entries:
+        try:
+            status = subprocess.run(
+                ["git", "-C", str(root), "diff", "--quiet", "--no-ext-diff",
+                 "--", path.decode("ascii")],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=GIT_TIMEOUT_SECONDS,
+                check=False,
+            ).returncode
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise CodeGuardError(_IGNORE_ERROR) from exc
+        if status == 0:
+            clean_sources.add(path)
+        elif status != 1:
+            raise CodeGuardError(_IGNORE_ERROR)
+    return clean_sources
 
 
 def run_ignore_coverage(context: ScanContext) -> list[dict[str, object]]:
