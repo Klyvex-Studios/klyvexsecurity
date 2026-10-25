@@ -146,6 +146,7 @@ def run_ignore_coverage(context: ScanContext) -> list[dict[str, object]]:
         return []
     missing = 0
     tracked_sources = _tracked_policy_sources(context.git_root)
+    candidate_sources: list[bytes] = []
     for probe in _PROBES:
         # --no-index also evaluates paths that are already tracked. Verbose
         # mode identifies the winning ignore source, without emitting it.
@@ -163,8 +164,18 @@ def run_ignore_coverage(context: ScanContext) -> list[dict[str, object]]:
         source, pattern = match.groups()
         # Git -v returns 0 even for an explicit ! negation; count that as
         # uncovered. Only a .gitignore rule is a candidate project policy.
-        if source.replace(b"\\", b"/") not in tracked_sources or pattern.startswith(b"!"):
+        if pattern.startswith(b"!"):
             missing += 1
+        else:
+            candidate_sources.append(source.replace(b"\\", b"/"))
+
+    # Git check-ignore reads working-tree rules. A policy file may change
+    # after the initial clean-index check but before the probes complete.
+    # Recheck provenance after probing and count any unstable source as
+    # uncovered, rather than accepting a local-only ignore rule as shared.
+    if candidate_sources:
+        stable_sources = tracked_sources & _tracked_policy_sources(context.git_root)
+        missing += sum(source not in stable_sources for source in candidate_sources)
 
     if not missing:
         return []
