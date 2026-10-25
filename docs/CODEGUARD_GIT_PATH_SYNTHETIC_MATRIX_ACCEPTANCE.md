@@ -41,6 +41,15 @@ two safe names, with only a synthetic placeholder as file content. It asserts:
 - Path SHA-256 digests match the original Git path bytes.
 - The evidence objects contain no raw `value` field.
 
+An additional POSIX-only synthetic fixture creates Git paths containing raw non-UTF-8
+bytes (including 0xFF/0xFE) and a newline/control-character path component.
+It verifies staged/tracked parity, deterministic SHA-256 identities computed
+from **original path bytes**, exact positive count, and absence of path text,
+surrogate escape representations and placeholder content from serialized
+findings. Windows skips this raw-byte fixture because its filesystem API does
+not support POSIX byte-path semantics. This tests output privacy and byte
+handling only; it does not add filename detections or prove real-world accuracy.
+
 All fixtures use a temporary local repository; no external Git fetch, secret,
 cloud API, runtime agent, network scan or adversarial target is involved.
 
