@@ -32,6 +32,45 @@ class IgnoreCoverageTests(unittest.TestCase):
             self._track_policy(root, ".gitignore")
             self.assertEqual(run_ignore_coverage(create_context(root)), [])
 
+    def test_unstaged_root_policy_cannot_claim_index_coverage(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            policy = root / ".gitignore"
+            policy.write_text(".env\\n", encoding="utf-8")
+            self._track_policy(root, ".gitignore")
+            self.assertEqual(
+                run_ignore_coverage(create_context(root))[0]["metadata"]["uncovered_probe_count"], 6
+            )
+            # A local-only edit must not mask missing shared ignore rules.
+            policy.write_text(".env*\\n", encoding="utf-8")
+            finding = run_ignore_coverage(create_context(root))[0]
+            self.assertEqual(finding["metadata"], {
+                "uncovered_probe_count": 8, "probe_count": 8,
+            })
+            self.assertNotIn(".gitignore", json.dumps(finding, sort_keys=True))
+            self._track_policy(root, ".gitignore")
+            self.assertEqual(run_ignore_coverage(create_context(root)), [])
+
+    def test_unstaged_nested_policy_cannot_mask_shared_gap(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            (root / "app").mkdir()
+            (root / ".gitignore").write_text("/.env*\\n", encoding="utf-8")
+            nested = root / "app" / ".gitignore"
+            nested.write_text(".env\\n", encoding="utf-8")
+            self._track_policy(root, ".gitignore", "app/.gitignore")
+            self.assertEqual(
+                run_ignore_coverage(create_context(root))[0]["metadata"]["uncovered_probe_count"], 3
+            )
+            nested.write_text(".env*\\n", encoding="utf-8")
+            self.assertEqual(
+                run_ignore_coverage(create_context(root))[0]["metadata"]["uncovered_probe_count"], 4
+            )
+            self._track_policy(root, "app/.gitignore")
+            self.assertEqual(run_ignore_coverage(create_context(root)), [])
+
     def test_policy_probes(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
