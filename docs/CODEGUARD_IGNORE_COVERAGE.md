@@ -7,7 +7,7 @@ a credential is present or that a repository has been compromised.
 ## Rule behavior
 
 - In `scan` and `ci`, check whether the repository's effective local Git
-  ignore rules exclude four fixed representative environment-file names.
+  ignore rules exclude six fixed representative environment-file paths (root and nested).
 - Uses `git check-ignore --no-index --quiet` so already-tracked files do
   not mask missing policy coverage. No shell, network, hooks, source reads,
   or secret contents are required.
@@ -30,7 +30,7 @@ with `python -m unittest discover -s codeguard/tests -v` on Python 3.11
 and 3.13, plus shared schema validation.
 
 This rule intentionally checks only representative environment-file
-coverage, not every sensitive extension, nested directory, deployment
+coverage, not every sensitive extension, nested directory layout, deployment
 artifact, or arbitrary ignore-policy exception. Git ignore rules also do
 not retroactively untrack already-committed files. The scanner does not
 read Git object contents or search Git history.
@@ -88,3 +88,24 @@ policy, exact-name policy, glob policy and negated glob policy. Full Python
 
 This is a **partial** Issue #5 improvement stacked after PR #65; it does
 not close #5 or bypass the upstream human-review and merge gates.
+
+## Nested environment-file path acceptance (2026-10-25)
+
+The same fixed synthetic probe set now includes `app/.env` and
+`app/.env.production.local` alongside the four root-level names. This
+addresses a concrete false-negative: a root-anchored `/.env*` rule covers
+root environment files but **does not** protect nested application files.
+The probes do not enumerate actual project paths or read file contents;
+`app/` is a representative synthetic path, not a discovery result.
+
+A synthetic Git fixture confirms that root-anchored policy leaves exactly
+two of six probes uncovered; an explicit nested rule covers them, while
+an explicit nested negation again produces one uncovered probe. Findings
+remain a single low-severity, possible-confidence advisory containing only
+counts. No path, filename or secret value is included in output. This is
+representative coverage, not proof that every nested path is protected.
+
+Validation: `python -m unittest discover -s codeguard/tests -v` and
+shared schema/CLI checks in GitHub Actions for Python 3.11 and 3.13.
+This is still partial Issue #5 work, stacked on PR #65 and earlier PRs;
+owner review and upstream merges remain required.

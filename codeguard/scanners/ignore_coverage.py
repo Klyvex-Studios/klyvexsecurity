@@ -13,6 +13,8 @@ _PROBES = (
     ".env.production",
     ".env.local",
     ".env.production.local",
+    "app/.env",
+    "app/.env.production.local",
 )
 
 
