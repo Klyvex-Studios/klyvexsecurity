@@ -24,6 +24,14 @@ sensitive values or whether a custom-named file is sensitive.
 
 ## Redaction and deterministic integration
 
+The full-corpus integration fixture additionally stages **every** curated
+positive and negative filename in a fresh local Git repository, and compares
+both staged and tracked findings against the complete expected severity/cue
+map using SHA-256 path identities. It asserts no negative fixture produces a
+finding, checks deterministic ordering and redaction, and uses only synthetic
+placeholder content. This closes the earlier integration-coverage gap; it does
+not establish real-world detection accuracy.
+
 The temporary local Git fixture stages three conventional candidate names and
 two safe names, with only a synthetic placeholder as file content. It asserts:
 
