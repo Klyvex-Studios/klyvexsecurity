@@ -14,7 +14,11 @@ from codeguard.core import (
 )
 
 _SAMPLE_SUFFIXES = (".example", ".sample", ".template", ".dist")
-_PRIVATE_NAMES = {"id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"}
+# OpenSSH security-key-backed *_sk identity files contain sensitive private-key
+# handles, not necessarily exportable private-key bytes. Treat exact conventional
+# names as review cues; never imply the hardware token itself is compromised.
+_PRIVATE_NAMES = {"id_rsa", "id_dsa", "id_ecdsa", "id_ed25519",
+                  "id_ecdsa_sk", "id_ed25519_sk"}
 # Exact credential-capable dotfiles only; a match is a review cue, not proof
 # of an embedded token. Avoid generic .rc/.cnf and sample/template names.
 # .npmrc can hold npm registry auth tokens; .pypirc can hold upload credentials.
