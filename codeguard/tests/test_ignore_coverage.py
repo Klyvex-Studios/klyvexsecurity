@@ -112,11 +112,11 @@ class IgnoreCoverageTests(unittest.TestCase):
             root = Path(folder)
             subprocess.run(["git", "init", "-q", str(root)], check=True)
             (root / "app").mkdir()
-            (root / ".gitignore").write_text("/.env*\\n", encoding="utf-8")
+            (root / ".gitignore").write_text("/.env*\n", encoding="utf-8")
             nested = root / "app" / ".gitignore"
-            nested.write_text(".env*\\n", encoding="utf-8")
+            nested.write_text(".env*\n", encoding="utf-8")
             self.assertEqual(run_ignore_coverage(create_context(root)), [])
-            nested.write_text(".env*\\n!.env.local\\n", encoding="utf-8")
+            nested.write_text(".env*\n!.env.local\n", encoding="utf-8")
             findings = run_ignore_coverage(create_context(root))
             self.assertEqual(findings[0]["metadata"], {
                 "uncovered_probe_count": 1, "probe_count": 8,
