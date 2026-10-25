@@ -16,10 +16,10 @@ class IgnoreCoverageTests(unittest.TestCase):
             root = Path(folder)
             subprocess.run(["git", "init", "-q", str(root)], check=True)
             result = run_ignore_coverage(create_context(root))
-            self.assertEqual(result[0]["metadata"]["uncovered_probe_count"], 6)
+            self.assertEqual(result[0]["metadata"]["uncovered_probe_count"], 8)
             (root / ".gitignore").write_text(".env\n", encoding="utf-8")
             result = run_ignore_coverage(create_context(root))
-            self.assertEqual(result[0]["metadata"]["uncovered_probe_count"], 4)
+            self.assertEqual(result[0]["metadata"]["uncovered_probe_count"], 6)
             (root / ".gitignore").write_text(".env*\n", encoding="utf-8")
             self.assertEqual(run_ignore_coverage(create_context(root)), [])
 
@@ -31,7 +31,7 @@ class IgnoreCoverageTests(unittest.TestCase):
                 ".env*\n!.env.production\n", encoding="utf-8"
             )
             first = run_ignore_coverage(create_context(root))
-            self.assertEqual(first[0]["metadata"]["uncovered_probe_count"], 1)
+            self.assertEqual(first[0]["metadata"]["uncovered_probe_count"], 2)
             self.assertEqual(first, run_ignore_coverage(create_context(root)))
             self.assertEqual(first[0]["confidence"], "possible")
             self.assertEqual(first[0]["severity"], "low")
@@ -48,7 +48,7 @@ class IgnoreCoverageTests(unittest.TestCase):
                  "core.excludesFile", str(excludes)], check=True
             )
             finding = run_ignore_coverage(create_context(root))[0]
-            self.assertEqual(finding["metadata"]["uncovered_probe_count"], 6)
+            self.assertEqual(finding["metadata"]["uncovered_probe_count"], 8)
 
     def test_local_suffix_gaps_and_negation_precedence(self):
         """Explicit .env rules need not cover local variants; Git negations win."""
@@ -61,14 +61,14 @@ class IgnoreCoverageTests(unittest.TestCase):
             partial = run_ignore_coverage(create_context(root))
             self.assertEqual(len(partial), 1)
             self.assertEqual(partial[0]["metadata"], {
-                "uncovered_probe_count": 3, "probe_count": 6,
+                "uncovered_probe_count": 4, "probe_count": 8,
             })
             (root / ".gitignore").write_text(
                 ".env*\n!.env.local\n!.env.production.local\n",
                 encoding="utf-8",
             )
             negated = run_ignore_coverage(create_context(root))
-            self.assertEqual(negated[0]["metadata"]["uncovered_probe_count"], 3)
+            self.assertEqual(negated[0]["metadata"]["uncovered_probe_count"], 4)
             self.assertEqual(negated, run_ignore_coverage(create_context(root)))
             for finding in (partial[0], negated[0]):
                 serialized = json.dumps(finding, sort_keys=True)
@@ -86,11 +86,11 @@ class IgnoreCoverageTests(unittest.TestCase):
             first = run_ignore_coverage(create_context(root))
             self.assertEqual(len(first), 1)
             self.assertEqual(first[0]["metadata"], {
-                "uncovered_probe_count": 2, "probe_count": 6,
+                "uncovered_probe_count": 4, "probe_count": 8,
             })
             self.assertEqual(first, run_ignore_coverage(create_context(root)))
             serialized = json.dumps(first, sort_keys=True)
-            for probe in ("app/.env", "app/.env.production.local"):
+            for probe in ("app/.env", "app/.env.production", "app/.env.local", "app/.env.production.local"):
                 self.assertNotIn(probe, serialized)
             (root / ".gitignore").write_text(
                 "/.env*\napp/.env*\n", encoding="utf-8"
@@ -101,10 +101,30 @@ class IgnoreCoverageTests(unittest.TestCase):
             )
             negated = run_ignore_coverage(create_context(root))
             self.assertEqual(negated[0]["metadata"], {
-                "uncovered_probe_count": 1, "probe_count": 6,
+                "uncovered_probe_count": 1, "probe_count": 8,
             })
             self.assertNotIn("app/.env.production.local",
                              json.dumps(negated, sort_keys=True))
+
+    def test_nested_gitignore_rules_and_local_negation(self):
+        """Nested policy is evaluated for every representative env variant."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            (root / "app").mkdir()
+            (root / ".gitignore").write_text("/.env*\\n", encoding="utf-8")
+            nested = root / "app" / ".gitignore"
+            nested.write_text(".env*\\n", encoding="utf-8")
+            self.assertEqual(run_ignore_coverage(create_context(root)), [])
+            nested.write_text(".env*\\n!.env.local\\n", encoding="utf-8")
+            findings = run_ignore_coverage(create_context(root))
+            self.assertEqual(findings[0]["metadata"], {
+                "uncovered_probe_count": 1, "probe_count": 8,
+            })
+            self.assertEqual(findings, run_ignore_coverage(create_context(root)))
+            rendered = json.dumps(findings, sort_keys=True)
+            self.assertNotIn("app/.env.local", rendered)
+            self.assertNotIn(".gitignore", rendered)
 
     def test_cli_mode_boundaries(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -119,9 +139,9 @@ class IgnoreCoverageTests(unittest.TestCase):
                 document = json.loads(output.getvalue())
                 ids = [item["rule_id"] for item in document["findings"]]
                 self.assertEqual(ids, [] if mode == "staged" else ["KLY-GIT-002"])
-                for probe in (".env.production", ".env.local", ".env.production.local", "app/.env", "app/.env.production.local"):
+                for probe in (".env.production", ".env.local", ".env.production.local", "app/.env", "app/.env.production", "app/.env.local", "app/.env.production.local"):
                     self.assertNotIn(probe, output.getvalue())
                 if mode != "staged":
                     self.assertEqual(
-                        document["findings"][0]["metadata"]["probe_count"], 6
+                        document["findings"][0]["metadata"]["probe_count"], 8
                     )

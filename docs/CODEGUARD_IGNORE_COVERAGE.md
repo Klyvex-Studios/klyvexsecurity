@@ -7,7 +7,7 @@ a credential is present or that a repository has been compromised.
 ## Rule behavior
 
 - In `scan` and `ci`, check whether the repository's effective local Git
-  ignore rules exclude six fixed representative environment-file paths (root and nested).
+  ignore rules exclude eight fixed representative environment-file paths (four root and four nested).
 - Uses `git check-ignore --no-index --quiet` so already-tracked files do
   not mask missing policy coverage. No shell, network, hooks, source reads,
   or secret contents are required.
@@ -109,3 +109,24 @@ Validation: `python -m unittest discover -s codeguard/tests -v` and
 shared schema/CLI checks in GitHub Actions for Python 3.11 and 3.13.
 This is still partial Issue #5 work, stacked on PR #65 and earlier PRs;
 owner review and upstream merges remain required.
+
+
+## Complete root/nested environment-name matrix (2026-10-25)
+
+The fixed synthetic probes now test the same four names at both the
+repository root and under a representative `app/` directory: `.env`,
+`.env.production`, `.env.local`, and `.env.production.local`.
+This closes the partial nested-name matrix gap without enumerating real
+project paths or reading any file contents. The scanner still emits one
+low-severity, possible-confidence advisory with counts only, and it remains
+excluded from staged mode. Coverage is representative, not exhaustive.
+
+Synthetic Git integration verifies: no policy (8 uncovered), exact
+`.env` policy (6 uncovered), glob policy (0), explicit local-override
+negations (4), root-only `/.env*` policy (4 nested uncovered), and a
+nested `app/.gitignore` rule with a scoped negation (1 uncovered).
+Regression tests assert deterministic output, CLI mode isolation and
+absence of probe names in JSON findings. These are local Git-policy
+observations, not evidence of leaked credentials. This remains partial
+Issue #5 work on PR #66, stacked on PR #65 and earlier dependencies;
+upstream merges and owner review remain required.
