@@ -82,7 +82,7 @@ class IgnoreCoverageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             subprocess.run(["git", "init", "-q", str(root)], check=True)
-            (root / ".gitignore").write_text("/.env*\\n", encoding="utf-8")
+            (root / ".gitignore").write_text("/.env*\n", encoding="utf-8")
             first = run_ignore_coverage(create_context(root))
             self.assertEqual(len(first), 1)
             self.assertEqual(first[0]["metadata"], {
@@ -93,11 +93,11 @@ class IgnoreCoverageTests(unittest.TestCase):
             for probe in ("app/.env", "app/.env.production.local"):
                 self.assertNotIn(probe, serialized)
             (root / ".gitignore").write_text(
-                "/.env*\\napp/.env*\\n", encoding="utf-8"
+                "/.env*\napp/.env*\n", encoding="utf-8"
             )
             self.assertEqual(run_ignore_coverage(create_context(root)), [])
             (root / ".gitignore").write_text(
-                ".env*\\n!app/.env.production.local\\n", encoding="utf-8"
+                ".env*\n!app/.env.production.local\n", encoding="utf-8"
             )
             negated = run_ignore_coverage(create_context(root))
             self.assertEqual(negated[0]["metadata"], {
