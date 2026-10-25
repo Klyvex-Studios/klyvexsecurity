@@ -8,7 +8,12 @@ from __future__ import annotations
 from codeguard.core import CodeGuardError, SCHEMA_VERSION, ScanContext, Scanner, _git
 
 # Fixed, synthetic probes; these are not paths discovered in the repository.
-_PROBES = (".env", ".env.production")
+_PROBES = (
+    ".env",
+    ".env.production",
+    ".env.local",
+    ".env.production.local",
+)
 
 
 def run_ignore_coverage(context: ScanContext) -> list[dict[str, object]]:

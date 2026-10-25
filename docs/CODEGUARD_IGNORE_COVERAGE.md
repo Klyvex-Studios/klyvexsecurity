@@ -7,7 +7,7 @@ a credential is present or that a repository has been compromised.
 ## Rule behavior
 
 - In `scan` and `ci`, check whether the repository's effective local Git
-  ignore rules exclude two fixed representative environment-file names.
+  ignore rules exclude four fixed representative environment-file names.
 - Uses `git check-ignore --no-index --quiet` so already-tracked files do
   not mask missing policy coverage. No shell, network, hooks, source reads,
   or secret contents are required.
@@ -67,3 +67,24 @@ The GitHub connector rejected attempts to update the PR description or
 post an acceptance comment; this in-repository note preserves the results
 for reviewers. The latest documentation-only commit requires its own CI
 verification before a final green-head claim can be made.
+
+
+## Local suffix coverage extension (2026-10-25; stacked checkpoint)
+
+The fixed synthetic probes now cover `.env`, `.env.production`,
+`.env.local` and `.env.production.local`. Exact ignore entries for
+the first two names do **not** imply coverage of local overrides; Git's
+actual `check-ignore --no-index` result is authoritative, including
+later `!` negations. This remains a single low-severity, possible-confidence
+advisory with only counts in findings. It does not enumerate files, inspect
+secrets, or claim the presence of an exposed credential.
+
+Regression fixtures assert partial coverage, glob coverage, explicit
+negations, per-run determinism, personal-global-ignore isolation, CLI
+scan/ci/staged boundaries, and redaction of all four synthetic probe names.
+The local Git command behavior was checked for all four probes against no
+policy, exact-name policy, glob policy and negated glob policy. Full Python
+3.11/3.13 CI results must be confirmed on the new branch head.
+
+This is a **partial** Issue #5 improvement stacked after PR #65; it does
+not close #5 or bypass the upstream human-review and merge gates.

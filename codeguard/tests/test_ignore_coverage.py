@@ -16,10 +16,10 @@ class IgnoreCoverageTests(unittest.TestCase):
             root = Path(folder)
             subprocess.run(["git", "init", "-q", str(root)], check=True)
             result = run_ignore_coverage(create_context(root))
-            self.assertEqual(result[0]["metadata"]["uncovered_probe_count"], 2)
+            self.assertEqual(result[0]["metadata"]["uncovered_probe_count"], 4)
             (root / ".gitignore").write_text(".env\n", encoding="utf-8")
             result = run_ignore_coverage(create_context(root))
-            self.assertEqual(result[0]["metadata"]["uncovered_probe_count"], 1)
+            self.assertEqual(result[0]["metadata"]["uncovered_probe_count"], 3)
             (root / ".gitignore").write_text(".env*\n", encoding="utf-8")
             self.assertEqual(run_ignore_coverage(create_context(root)), [])
 
@@ -48,7 +48,34 @@ class IgnoreCoverageTests(unittest.TestCase):
                  "core.excludesFile", str(excludes)], check=True
             )
             finding = run_ignore_coverage(create_context(root))[0]
-            self.assertEqual(finding["metadata"]["uncovered_probe_count"], 2)
+            self.assertEqual(finding["metadata"]["uncovered_probe_count"], 4)
+
+    def test_local_suffix_gaps_and_negation_precedence(self):
+        """Explicit .env rules need not cover local variants; Git negations win."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            (root / ".gitignore").write_text(
+                ".env\n.env.production\n", encoding="utf-8"
+            )
+            partial = run_ignore_coverage(create_context(root))
+            self.assertEqual(len(partial), 1)
+            self.assertEqual(partial[0]["metadata"], {
+                "uncovered_probe_count": 2, "probe_count": 4,
+            })
+            (root / ".gitignore").write_text(
+                ".env*\n!.env.local\n!.env.production.local\n",
+                encoding="utf-8",
+            )
+            negated = run_ignore_coverage(create_context(root))
+            self.assertEqual(negated[0]["metadata"]["uncovered_probe_count"], 2)
+            self.assertEqual(negated, run_ignore_coverage(create_context(root)))
+            for finding in (partial[0], negated[0]):
+                serialized = json.dumps(finding, sort_keys=True)
+                for probe in (".env.local", ".env.production.local"):
+                    self.assertNotIn(probe, serialized)
+                self.assertEqual(finding["severity"], "low")
+                self.assertEqual(finding["confidence"], "possible")
 
     def test_cli_mode_boundaries(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -63,4 +90,9 @@ class IgnoreCoverageTests(unittest.TestCase):
                 document = json.loads(output.getvalue())
                 ids = [item["rule_id"] for item in document["findings"]]
                 self.assertEqual(ids, [] if mode == "staged" else ["KLY-GIT-002"])
-                self.assertNotIn(".env.production", output.getvalue())
+                for probe in (".env.production", ".env.local", ".env.production.local"):
+                    self.assertNotIn(probe, output.getvalue())
+                if mode != "staged":
+                    self.assertEqual(
+                        document["findings"][0]["metadata"]["probe_count"], 4
+                    )
