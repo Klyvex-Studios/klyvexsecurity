@@ -205,6 +205,12 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # Require a nonempty stem to avoid classifying a bare extension name.
     if name.endswith(".ppk") and len(name) > len(".ppk"):
         return ("high", "possible-putty-private-key filename")
+    # KeePass .kdbx files are encrypted credential vaults. Their presence in
+    # Git deserves review but does not establish plaintext exposure, weak
+    # protection or a compromised password. Use medium/possible to avoid
+    # treating filename metadata as a confirmed high-severity secret leak.
+    if name.endswith(".kdbx") and len(name) > len(".kdbx"):
+        return ("medium", "possible-keepass-vault filename")
     if name.endswith(_KEY_SUFFIXES) or _private_key_pem_name(name):
         return ("high", "private-key-or-keystore filename")
     if _service_account_json_name(name):
