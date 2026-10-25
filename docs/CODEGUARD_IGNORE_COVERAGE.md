@@ -233,3 +233,19 @@ this advisory tests eight representative paths, not every possible secret
 or Git configuration. PR #66 is still a partial Issue #5 checkpoint stacked
 on PR #65 and upstream PRs, requiring human review and eventual upstream
 merges. No auto-merge, approval, or issue closure is authorized.
+
+## Mid-probe ignore-policy edit isolation (2026-10-25)
+
+A working-tree `.gitignore` can change between the initial clean-index
+provenance check and the eight Git ignore probes. Without a second check,
+a local-only change from a narrow rule to a broad `.env*` rule could make
+missing shared policy look fully covered. The scanner now rechecks the
+fixed index-tracked policy sources after the probes and accepts a match
+only when its source is ordinary, tracked, and clean at both checkpoints.
+An unstable source is conservatively counted as uncovered; findings remain
+redacted and count-only. A synthetic Git regression changes the policy
+between the first check and the probes, verifies 8/8 uncovered, then stages
+the rule and verifies coverage recovers. This mitigates ordinary concurrent
+edits; it is not an atomic Git snapshot or a defense against an adversary
+who deliberately changes and restores files between checks. The PR remains
+partial Issue #5 work, stacked on #65 and its predecessors.
