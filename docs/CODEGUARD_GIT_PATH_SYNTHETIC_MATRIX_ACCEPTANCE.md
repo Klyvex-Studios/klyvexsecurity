@@ -53,6 +53,19 @@ handling only; it does not add filename detections or prove real-world accuracy.
 All fixtures use a temporary local repository; no external Git fetch, secret,
 cloud API, runtime agent, network scan or adversarial target is involved.
 
+### Git symlink metadata-only boundary
+
+A POSIX-only synthetic fixture stages a sensitive-name symlink and an ordinary
+README symlink, both initially pointing to the same external **synthetic**
+placeholder file. It checks that only the sensitive Git *filename* is classified,
+that its finding uses the SHA-256 of the link path (not its target), and that
+neither the target filename, target contents, nor the link filename is emitted.
+It then deletes the external placeholder, leaving both symlinks dangling, and
+requires the same deterministic staged/tracked results. This pins the intended
+**no symlink dereference / no content read** security boundary without inspecting
+real credentials. Windows skips the test because symlink privileges and
+semantics vary. The test does not imply Git symlinks are inherently malicious.
+
 ## Validation
 
 Run from the repository root with Python and Git installed:
