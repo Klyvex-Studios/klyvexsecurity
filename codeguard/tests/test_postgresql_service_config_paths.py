@@ -32,7 +32,7 @@ class PostgreSQLServiceFilenameClassificationTests(unittest.TestCase):
                      ".pg_service.conf.example", ".pg_service.conf.sample",
                      ".pg_service.conf.template", ".pg_service.conf.dist",
                      "postgres/.pg_service.conf/notes.txt",
-                     "postgres/pg_service.conf", "postgres/.pg_service.conf.bak"):
+                     "postgres/pg_service.conf", "postgres/.pg_service.conf.old"):
             with self.subTest(path=path):
                 self.assertIsNone(_classify(path.encode("utf-8")))
         self.assertEqual(
