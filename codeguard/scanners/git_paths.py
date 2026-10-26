@@ -108,8 +108,13 @@ def _archive_backup_candidate(name: str) -> bool:
     if suffix is None:
         return False
     tokens = set(re.split(r"[._-]+", name[:-len(suffix)]))
+    # A test label alone does not establish that an explicitly production/live
+    # backup is synthetic. Strong fixture markers still suppress the heuristic.
+    exclusions = (_ARCHIVE_SAMPLE_CUES - {"test", "tests"}
+                  if tokens.intersection(_STRUCTURED_PRODUCTION_CUES)
+                  else _ARCHIVE_SAMPLE_CUES)
     return (bool(tokens.intersection(_ARCHIVE_CUES))
-            and not bool(tokens.intersection(_ARCHIVE_SAMPLE_CUES)))
+            and not bool(tokens.intersection(exclusions)))
 
 
 def _private_key_pem_name(name: str) -> bool:
