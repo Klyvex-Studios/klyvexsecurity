@@ -78,6 +78,9 @@ _STRUCTURED_SUFFIXES = (".csv", ".tsv", ".json", ".jsonl", ".ndjson")
 _STRUCTURED_SUBJECTS = {"customer", "customers", "client", "clients", "employee", "employees", "payroll", "user", "users"}
 _STRUCTURED_EXPORT_CUES = {"export", "exports", "dump", "backup", "records", "roster", "production", "prod", "live"}
 _STRUCTURED_SAMPLE_CUES = {"example", "sample", "template", "fixture", "mock", "dummy", "test", "tests"}
+# Test-labelled exports can still be live/production data. Retain strong fixture
+# exclusions, but let explicit production markers override only test/tests.
+_STRUCTURED_PRODUCTION_CUES = {"production", "prod", "live"}
 _ARCHIVE_SAMPLE_CUES = _STRUCTURED_SAMPLE_CUES | {"examples", "samples", "fixtures", "fake", "synthetic", "testing"}
 
 
@@ -87,7 +90,13 @@ def _structured_data_export(name: str) -> bool:
     if suffix is None:
         return False
     tokens = set(re.split(r"[._-]+", name[:-len(suffix)]))
-    return (not tokens.intersection(_STRUCTURED_SAMPLE_CUES)
+    # A "test" token alone is ambiguous; a separate explicit production cue
+    # is stronger evidence than a test label. Genuine sample/fixture markers
+    # continue to suppress this filename-only, possible-confidence heuristic.
+    exclusions = (_STRUCTURED_SAMPLE_CUES - {"test", "tests"}
+                  if tokens.intersection(_STRUCTURED_PRODUCTION_CUES)
+                  else _STRUCTURED_SAMPLE_CUES)
+    return (not tokens.intersection(exclusions)
             and bool(tokens.intersection(_STRUCTURED_SUBJECTS))
             and bool(tokens.intersection(_STRUCTURED_EXPORT_CUES)))
 
