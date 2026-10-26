@@ -254,6 +254,12 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # is present, and neither the path nor any content enters the finding.
     if name == ".vault-token":
         return ("high", "possible-vault-cli-token filename")
+    # direnv loads .envrc as shell configuration after explicit user approval.
+    # A tracked .envrc may contain local environment values or commands, but
+    # its filename alone cannot establish a secret leak or unsafe execution.
+    # Treat only the exact conventional basename as a medium/possible cue.
+    if name == ".envrc":
+        return ("medium", "possible-direnv-config filename")
     # Terraform state and its native backup can contain provider-managed
     # credentials or other sensitive resource attributes. Filenames are only
     # review cues; never inspect state contents or infer confirmed exposure.
