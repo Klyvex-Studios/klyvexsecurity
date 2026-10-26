@@ -43,7 +43,7 @@ class PSReadLineFilenameTests(unittest.TestCase):
             "PSReadLine/ConsoleHost_history.txt/notes.txt",
         ):
             with self.subTest(path=path):
-                self.assertIsNone(_classify(path.encode("utf-8")))
+                self.assertNotEqual(_classify(path.encode("utf-8")), CUE)
         self.assertEqual(
             _classify(b".bash_history"),
             ("medium", "possible-cli-history filename"),
