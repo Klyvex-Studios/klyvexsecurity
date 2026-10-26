@@ -268,6 +268,12 @@ def _classify(path: bytes) -> tuple[str, str] | None:
         return ("high", "possible-mysql-client-config filename")
     if name == ".mylogin.cnf":
         return ("medium", "possible-mysql-login-store filename")
+    # PostgreSQL service definitions can contain passwords or connection
+    # settings, but the conventional ~/.pg_service.conf filename alone is
+    # only a possible-exposure cue. Do not inspect service file contents or
+    # flag generic pg_service.conf configurations and templates.
+    if name == ".pg_service.conf":
+        return ("medium", "possible-postgresql-service-config filename")
     # Interactive shell/database REPL history files can persist commands that
     # include credentials or sensitive queries. An exact basename is only a
     # possible-exposure review cue: never inspect history or infer contents.
