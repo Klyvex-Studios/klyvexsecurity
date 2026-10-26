@@ -35,6 +35,23 @@ class CompressedLogFilenameTests(unittest.TestCase):
                         _classify(name.encode()), ("low", "compressed-log filename")
                     )
 
+    def test_numeric_rotated_compressed_log_boundaries(self):
+        for name in ("access.log.0.gz", "access.log.1.gz",
+                     "nested/ACCESS.LOG.42.XZ", "audit.log.999.zip",
+                     "events.log.12.zstd", "trace.log.7.bz2",
+                     "error.log.3.zst"):
+            with self.subTest(name=name):
+                self.assertEqual(
+                    _classify(name.encode()), ("low", "compressed-log filename")
+                )
+        for name in (".log.1.gz", "sample.log.1.gz",
+                     "nested/fixture.log.2.xz", "mock.log.3.zst",
+                     "access.log.01.gz", "access.log.1000.gz",
+                     "access.log.-1.gz", "access.log.1.gzip",
+                     "access.log.1.gz.tmp", "access.log.2026-10-26.gz"):
+            with self.subTest(name=name):
+                self.assertIsNone(_classify(name.encode()))
+
     def test_fixture_exclusions_and_suffix_boundaries(self):
         for suffix in (".log.gz", ".log.xz", ".log.bz2",
                        ".log.zst", ".log.zstd", ".log.zip"):
@@ -59,14 +76,16 @@ class CompressedLogFilenameTests(unittest.TestCase):
             self.git(root, "init", "-q")
             names = ("access.log.gz", "error.log.xz", "audit.log.bz2",
                      "trace.log.zst", "events.log.zstd", "request.log.zip",
-                     "sample.log.gz", ".log.zip", "notes.gz", "log.zip")
+                     "sample.log.gz", ".log.zip", "notes.gz", "log.zip",
+                     "access.log.1.gz", "trace.log.2.xz",
+                     "sample.log.1.gz", ".log.1.gz")
             for name in names:
                 (root / name).write_text("SYNTHETIC_ONLY", encoding="utf-8")
             self.git(root, "add", "--", *names)
             (root / "access.log.gz").unlink()
             context = create_context(root, staged=True)
             findings = run_git_path_checks(context, staged_only=True)
-            self.assertEqual(len(findings), 6)
+            self.assertEqual(len(findings), 8)
             self.assertTrue(all(f["severity"] == "low" for f in findings))
             self.assertTrue(all(f["confidence"] == "possible" for f in findings))
             self.assertEqual(findings, run_git_path_checks(context, staged_only=True))
@@ -76,7 +95,7 @@ class CompressedLogFilenameTests(unittest.TestCase):
                     self.assertEqual(status, EXIT_OK)
                     matches = [f for f in json.loads(output)["findings"]
                                if f["rule_id"] == "KLY-GIT-001"]
-                    self.assertEqual(len(matches), 6)
+                    self.assertEqual(len(matches), 8)
                     self.assertEqual(output, self.invoke(root, command)[1])
                     for name in names:
                         self.assertNotIn(name, output + errors)
@@ -86,8 +105,8 @@ class CompressedLogFilenameTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             self.git(root, "init", "-q")
-            (root / "access.log.gz").write_text("SYNTHETIC_ONLY", encoding="utf-8")
-            self.git(root, "add", "--", "access.log.gz")
+            (root / "access.log.1.gz").write_text("SYNTHETIC_ONLY", encoding="utf-8")
+            self.git(root, "add", "--", "access.log.1.gz")
             (root / ".klyvex.toml").write_text(
                 '[codeguard]\nfail_on = "low"\n', encoding="utf-8"
             )

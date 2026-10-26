@@ -5,7 +5,11 @@
 Extend the local, deterministic `KLY-GIT-001` Git-path scanner to recognize
 tracked/staged names ending in `.log.gz`, `.log.xz`, `.log.bz2`,
 `.log.zst`, `.log.zstd`, or `.log.zip`, case-insensitively. A nonempty
-basename stem is required. These are **low severity / possible confidence**
+basename stem is required. Also recognize conservatively numbered logrotate
+artifacts such as `access.log.1.gz` and `audit.log.42.xz` across the same
+six compression suffixes. Numeric rotation indices are limited to 0–999,
+without leading zeros; date-stamped or arbitrary suffix patterns are not
+matched. These are **low severity / possible confidence**
 review cues, not evidence that a file contains real logs or secrets.
 
 The existing `.log` finding remains low severity. Explicit whole-token
@@ -38,11 +42,12 @@ python scripts/validate_schemas.py
 python -m codeguard scan --project . --format json
 ```
 
-Four synthetic tests cover six suffixes, uppercase and nested names, explicit
-fixture exclusions, suffix-only and near-miss boundaries, preserved
-`backup.log.zip` severity, staged Git-index detection after worktree
-deletion, deterministic redacted JSON, configurable CI thresholds, and
-committed-versus-staged separation. Record the final GitHub Actions results
+Five synthetic tests cover six direct and numeric-rotation suffix families,
+uppercase and nested names, explicit fixture exclusions, bounded rotation
+indices, suffix-only and near-miss boundaries, preserved `backup.log.zip`
+severity, staged Git-index detection after worktree deletion, deterministic
+redacted JSON, configurable CI thresholds, and committed-versus-staged
+separation. Rotated fixtures and extension-only rotated names remain excluded. Record the final GitHub Actions results
 in the PR body.
 
 ## Review stack

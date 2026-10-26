@@ -52,6 +52,11 @@ _EXPORT_SUFFIXES = (".sql", *_COMPRESSED_DB_SUFFIXES, *_ZIP_BACKUP_SUFFIXES, ".d
 _COMPRESSED_LOG_SUFFIXES = (
     ".log.gz", ".log.xz", ".log.bz2", ".log.zst", ".log.zstd", ".log.zip",
 )
+# Numeric logrotate suffixes are common, but only 0-999 without zero padding
+# are recognized to avoid matching arbitrary dotted data/archive names.
+_ROTATED_COMPRESSED_LOG_RE = re.compile(
+    r"(?P<stem>.+)\.log\.(?:0|[1-9][0-9]{0,2})\.(?:gz|xz|bz2|zst|zstd|zip)"
+)
 _LOG_SUFFIXES = (".log",)
 _DATA_SUFFIXES = (".sqlite", ".sqlite3", ".db")
 # SQLite sidecars may retain database pages, transactions or recovery state.
@@ -153,12 +158,20 @@ def _compressed_db_fixture_name(name: str) -> bool:
     )
 
 
+def _compressed_log_stem(name: str) -> str | None:
+    """Return basename stem for direct or conservatively numbered compressed logs."""
+    suffix = next((part for part in _COMPRESSED_LOG_SUFFIXES if name.endswith(part)), None)
+    if suffix is not None:
+        return name[:-len(suffix)]
+    match = _ROTATED_COMPRESSED_LOG_RE.fullmatch(name)
+    return match.group("stem") if match else None
+
+
 def _compressed_log_fixture_name(name: str) -> bool:
     """Exclude explicit compressed-log fixtures and extension-only filenames."""
-    suffix = next((part for part in _COMPRESSED_LOG_SUFFIXES if name.endswith(part)), None)
-    if suffix is None:
+    stem = _compressed_log_stem(name)
+    if stem is None:
         return False
-    stem = name[:-len(suffix)]
     return not stem or bool(
         set(re.split(r"[._-]+", stem)).intersection(_COMPRESSED_DB_FIXTURE_CUES)
     )
@@ -336,8 +349,7 @@ def _classify(path: bytes) -> tuple[str, str] | None:
         return ("medium", "potential-structured-personal-data-export filename")
     if _archive_backup_candidate(name):
         return ("medium", "potential-backup-archive filename")
-    if any(name.endswith(suffix) and len(name) > len(suffix)
-           for suffix in _COMPRESSED_LOG_SUFFIXES):
+    if _compressed_log_stem(name):
         return ("low", "compressed-log filename")
     # A bare .log extension is not sufficient evidence of a log artifact.
     if any(name.endswith(suffix) and len(name) > len(suffix)
