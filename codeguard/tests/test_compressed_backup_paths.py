@@ -107,9 +107,9 @@ class CompressedBackupGitTests(unittest.TestCase):
             (root / name).write_text("SYNTHETIC_ONLY", encoding="utf-8")
             self.git(root, "add", "--", name)
             config = root / ".klyvex.toml"
-            config.write_text('[codeguard]\\nfail_on = "medium"\\n', encoding="utf-8")
+            config.write_text('[codeguard]\nfail_on = "medium"\n', encoding="utf-8")
             self.assertEqual(self.invoke(root, "ci")[0], EXIT_POLICY)
-            config.write_text('[codeguard]\\nfail_on = "high"\\n', encoding="utf-8")
+            config.write_text('[codeguard]\nfail_on = "high"\n', encoding="utf-8")
             self.assertEqual(self.invoke(root, "ci")[0], EXIT_OK)
             self.git(
                 root, "-c", "user.name=Fixture", "-c",
