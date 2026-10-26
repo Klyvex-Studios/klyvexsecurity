@@ -261,6 +261,14 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     if name in {".bash_history", ".zsh_history", ".python_history",
                 ".mysql_history", ".psql_history"}:
         return ("medium", "possible-cli-history filename")
+    # PowerShell PSReadLine persists interactive command history in the
+    # conventional ConsoleHost_history.txt file under its PSReadLine folder.
+    # Require the immediate parent and exact basename: a generic text file
+    # with this name is not enough. Metadata only; contents are never read.
+    if len(components) >= 2 and components[-2:] == [
+        "psreadline", "consolehost_history.txt"
+    ]:
+        return ("medium", "possible-powershell-history filename")
     # direnv loads .envrc as shell configuration after explicit user approval.
     # A tracked .envrc may contain local environment values or commands, but
     # its filename alone cannot establish a secret leak or unsafe execution.
