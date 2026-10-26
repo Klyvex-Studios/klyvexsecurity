@@ -23,6 +23,12 @@ _PRIVATE_NAMES = {"id_rsa", "id_dsa", "id_ecdsa", "id_ed25519",
 # of an embedded token. Avoid generic .rc/.cnf and sample/template names.
 # .npmrc can hold npm registry auth tokens; .pypirc can hold upload credentials.
 _CREDENTIAL_DOTFILES = {".netrc", "_netrc", ".pgpass", ".npmrc", ".pypirc"}
+# Redis 7 multipart AOF uses a manifest and numbered base/incremental segments.
+# Only the conventional appendonly.aof prefix and bounded, non-zero sequence
+# numbers are considered; arbitrary *.aof / *.rdb names remain out of scope.
+_REDIS_MULTIPART_AOF_RE = re.compile(
+    r"appendonly\.aof\.[1-9][0-9]{0,5}\.(?:base\.(?:rdb|aof)|incr\.aof)"
+)
 _COMPRESSED_DB_SUFFIXES = (
     ".sql.gz", ".sql.xz", ".sql.bz2", ".sql.zst", ".sql.zstd",
     ".dump.gz", ".dump.xz", ".dump.bz2", ".dump.zst", ".dump.zstd",
@@ -276,6 +282,11 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # inferred from broad .rdb/.aof extensions to avoid unrelated matches.
     if name in {"dump.rdb", "appendonly.aof"}:
         return ("medium", "possible-redis-persistence filename")
+    # Redis 7 multipart AOF manifests and conventional numbered segments may
+    # contain or reference application data. Metadata alone is not evidence of
+    # real Redis contents, and no manifest or segment bytes are opened.
+    if name == "appendonly.aof.manifest" or _REDIS_MULTIPART_AOF_RE.fullmatch(name):
+        return ("medium", "possible-redis-multipart-aof filename")
     # direnv loads .envrc as shell configuration after explicit user approval.
     # A tracked .envrc may contain local environment values or commands, but
     # its filename alone cannot establish a secret leak or unsafe execution.
