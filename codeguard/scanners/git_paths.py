@@ -283,7 +283,11 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # Require a nonempty basename stem; the global sample suffix guard applies.
     if name.endswith(".p8") and len(name) > len(".p8"):
         return ("high", "possible-pkcs8-private-key filename")
-    if name.endswith(_KEY_SUFFIXES) or _private_key_pem_name(name):
+    # Require a basename stem for generic key/keystore extensions. Bare
+    # extension-only filenames are too ambiguous for a high-severity cue.
+    # Preserve the existing conservative private-key PEM filename checks.
+    if (any(name.endswith(suffix) and len(name) > len(suffix)
+            for suffix in _KEY_SUFFIXES) or _private_key_pem_name(name)):
         return ("high", "private-key-or-keystore filename")
     # Conventional downloaded Firebase Admin SDK service-account key names
     # include a short key identifier and a hex fingerprint. Require the full
