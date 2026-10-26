@@ -254,6 +254,13 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # is present, and neither the path nor any content enters the finding.
     if name == ".vault-token":
         return ("high", "possible-vault-cli-token filename")
+    # Interactive shell/database REPL history files can persist commands that
+    # include credentials or sensitive queries. An exact basename is only a
+    # possible-exposure review cue: never inspect history or infer contents.
+    # Many such files are harmless, empty, or deliberately synthetic.
+    if name in {".bash_history", ".zsh_history", ".python_history",
+                ".mysql_history", ".psql_history"}:
+        return ("medium", "possible-cli-history filename")
     # direnv loads .envrc as shell configuration after explicit user approval.
     # A tracked .envrc may contain local environment values or commands, but
     # its filename alone cannot establish a secret leak or unsafe execution.
