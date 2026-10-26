@@ -24,7 +24,7 @@ _PRIVATE_NAMES = {"id_rsa", "id_dsa", "id_ecdsa", "id_ed25519",
 # .npmrc can hold npm registry auth tokens; .pypirc can hold upload credentials.
 _CREDENTIAL_DOTFILES = {".netrc", "_netrc", ".pgpass", ".npmrc", ".pypirc"}
 _COMPRESSED_DB_SUFFIXES = (
-    ".sql.xz", ".sql.bz2", ".sql.zst",
+    ".sql.gz", ".sql.xz", ".sql.bz2", ".sql.zst",
     ".dump.gz", ".dump.xz", ".dump.bz2", ".dump.zst",
 )
 # "test" is deliberately not a fixture cue: test databases can contain real data.
@@ -32,7 +32,7 @@ _COMPRESSED_DB_FIXTURE_CUES = {
     "example", "examples", "sample", "samples", "template", "templates",
     "fixture", "fixtures", "mock", "dummy", "synthetic", "fake",
 }
-_EXPORT_SUFFIXES = (".sql", ".sql.gz", *_COMPRESSED_DB_SUFFIXES, ".dump", ".bak", ".backup")
+_EXPORT_SUFFIXES = (".sql", *_COMPRESSED_DB_SUFFIXES, ".dump", ".bak", ".backup")
 _LOG_SUFFIXES = (".log",)
 _DATA_SUFFIXES = (".sqlite", ".sqlite3", ".db")
 # SQLite sidecars may retain database pages, transactions or recovery state.

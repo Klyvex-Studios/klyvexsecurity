@@ -3,9 +3,11 @@
 ## Scope
 
 The local-first, deterministic `KLY-GIT-001` filename classifier now includes
-compressed database export names ending in `.sql.xz`, `.sql.bz2`,
+compressed database export names ending in `.sql.gz`, `.sql.xz`, `.sql.bz2`,
 `.sql.zst`, `.dump.gz`, `.dump.xz`, `.dump.bz2`, and `.dump.zst`.
-Existing uncompressed `.sql`/`.dump` and `.sql.gz` handling is unchanged.
+Uncompressed `.sql`/`.dump` handling is unchanged. Existing `.sql.gz`
+detection now applies the same explicit synthetic-fixture exclusions as the
+seven newer compressed formats, fixing inconsistent false-positive handling.
 
 These are **medium-severity, possible-confidence review cues** only.
 The scanner uses Git-tracked or staged filename metadata; it does **not**
@@ -19,7 +21,7 @@ path or file contents.
 - A tracked compressed SQL file may contain only harmless schema or synthetic
   fixtures; filename metadata cannot distinguish this from a real data dump.
 - Explicit `.example`, `.sample`, `.template`, and `.dist` suffixes
-  are excluded. For the seven new compressed formats only, whole filename-stem
+  are excluded. For these eight compressed formats only, whole filename-stem
   tokens `example`, `sample`, `template`, `fixture`, `mock`, `dummy`,
   `synthetic`, `fake` (and their listed plurals) are also excluded, as are
   extension-only names with no stem. `test` is deliberately not excluded,
@@ -28,7 +30,7 @@ path or file contents.
   exclusions guarantees safe contents.
 - Nonstandard extensions, renamed exports, old unreachable Git history,
   untracked files, and secrets in other formats remain outside this rule.
-- These seven extensions are intentionally narrow; generic `.xz`, `.zst`,
+- These eight extensions are intentionally narrow; generic `.xz`, `.zst`,
   `.bz2`, and `.gz` files are not treated as database dumps.
 - Path digests are stable identifiers, not anonymity guarantees.
 - Inspect suspected exports locally; if actual sensitive content is found,
@@ -38,7 +40,7 @@ path or file contents.
 ## Synthetic acceptance
 
 Four regression tests cover suffix and negative boundaries (including
-`.dump.bz2`, explicit fixture-prefix exclusions, nonempty-stem checks, and
+`.dump.bz2`, `.sql.gz` fixture parity, explicit fixture-prefix exclusions, nonempty-stem checks, and
 near-miss names), staged-index
 metadata after worktree deletion, redacted deterministic CLI/CI behavior
 and policy thresholds, and committed-versus-newly-staged distinctions.

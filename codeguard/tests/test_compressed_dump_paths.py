@@ -32,18 +32,18 @@ class CompressedDumpPathTests(unittest.TestCase):
 
     def test_exact_compressed_dump_suffixes_and_near_misses(self):
         positives = (
-            "backup.sql.xz", "prod.sql.bz2", "snapshot.sql.zst",
+            "prod.sql.gz", "backup.sql.xz", "prod.sql.bz2", "snapshot.sql.zst",
             "db.dump.gz", "db.dump.xz", "db.dump.bz2", "db.dump.zst",
             "nested/PROD.SQL.ZST", "nested/PROD.DUMP.BZ2",
-            "test.sql.xz", "prod-sampled.dump.zst",
+            "test.sql.gz", "test.sql.xz", "prod-sampled.dump.zst",
         )
         negatives = (
             "db.sql.xz.example", "db.sql.xz.sample",
             "db.sql.xz.tmp", "db.sql.zst.md", "db.dump.gz.template",
             "db.dump.bz2.example", "db.dump.bz2.tmp",
-            "example.sql.xz", "sample.prod.sql.bz2", "prod-fixture.sql.zst",
+            "sample.sql.gz", "example.sql.xz", "sample.prod.sql.bz2", "prod-fixture.sql.zst",
             "synthetic.dump.gz", "mock.dump.xz", "template.dump.bz2",
-            "dummy.dump.zst", ".sql.zst", ".dump.zst",
+            "dummy.dump.zst", ".sql.gz", ".sql.zst", ".dump.zst",
             "frontend.tar.xz", "notes.xz", "dump.gz", "README.md",
         )
         for path in positives:
@@ -85,8 +85,8 @@ class CompressedDumpPathTests(unittest.TestCase):
             root = Path(folder)
             self.git(root, "init", "-q")
             names = (
-                "prod.sql.xz", "snapshot.dump.zst", "archive.dump.bz2",
-                "sample.sql.xz", "fixture.dump.zst", "frontend.tar.xz",
+                "prod.sql.gz", "prod.sql.xz", "snapshot.dump.zst", "archive.dump.bz2",
+                "sample.sql.gz", "sample.sql.xz", "fixture.dump.zst", "frontend.tar.xz",
             )
             for name in names:
                 (root / name).write_text("SYNTHETIC_ONLY", encoding="utf-8")
@@ -101,7 +101,7 @@ class CompressedDumpPathTests(unittest.TestCase):
                         item for item in json.loads(output)["findings"]
                         if item["rule_id"] == "KLY-GIT-001"
                     ]
-                    self.assertEqual(len(findings), 3)
+                    self.assertEqual(len(findings), 4)
                     self.assertTrue(all(item["confidence"] == "possible"
                                         and item["severity"] == "medium"
                                         for item in findings))
