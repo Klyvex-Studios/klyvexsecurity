@@ -38,12 +38,15 @@ _COMPRESSED_DB_SUFFIXES = (
     ".sqlite.zst", ".sqlite3.zst", ".db.zst",
     ".sqlite.zstd", ".sqlite3.zstd", ".db.zstd",
 )
+# ZIP-packaged backups are filename-only review cues; they may be benign.
+# Keep them separate from database-specific formats for precise documentation.
+_ZIP_BACKUP_SUFFIXES = (".bak.zip", ".backup.zip")
 # "test" is deliberately not a fixture cue: test databases can contain real data.
 _COMPRESSED_DB_FIXTURE_CUES = {
     "example", "examples", "sample", "samples", "template", "templates",
     "fixture", "fixtures", "mock", "dummy", "synthetic", "fake",
 }
-_EXPORT_SUFFIXES = (".sql", *_COMPRESSED_DB_SUFFIXES, ".dump", ".bak", ".backup")
+_EXPORT_SUFFIXES = (".sql", *_COMPRESSED_DB_SUFFIXES, *_ZIP_BACKUP_SUFFIXES, ".dump", ".bak", ".backup")
 _LOG_SUFFIXES = (".log",)
 _DATA_SUFFIXES = (".sqlite", ".sqlite3", ".db")
 # SQLite sidecars may retain database pages, transactions or recovery state.
@@ -136,7 +139,7 @@ def _service_account_json_name(name: str) -> bool:
 
 def _compressed_db_fixture_name(name: str) -> bool:
     """Suppress explicit compressed export fixtures, never infer safe contents."""
-    suffix = next((part for part in _COMPRESSED_DB_SUFFIXES if name.endswith(part)), None)
+    suffix = next((part for part in (*_COMPRESSED_DB_SUFFIXES, *_ZIP_BACKUP_SUFFIXES) if name.endswith(part)), None)
     if suffix is None:
         return False
     stem = name[:-len(suffix)]
