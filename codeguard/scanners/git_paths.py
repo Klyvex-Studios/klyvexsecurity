@@ -274,6 +274,11 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # flag generic pg_service.conf configurations and templates.
     if name == ".pg_service.conf":
         return ("medium", "possible-postgresql-service-config filename")
+    # s3cmd commonly persists S3-compatible access credentials in .s3cfg.
+    # Exact filename metadata is only a possible-exposure review cue; do not
+    # read config contents, infer usable keys, or flag arbitrary *.s3cfg files.
+    if name == ".s3cfg":
+        return ("medium", "possible-s3cmd-config filename")
     # Interactive shell/database REPL history files can persist commands that
     # include credentials or sensitive queries. An exact basename is only a
     # possible-exposure review cue: never inspect history or infer contents.
