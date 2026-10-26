@@ -260,6 +260,14 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # is present, and neither the path nor any content enters the finding.
     if name == ".vault-token":
         return ("high", "possible-vault-cli-token filename")
+    # MySQL clients may store plaintext passwords in ~/.my.cnf or encrypted
+    # login credentials in ~/.mylogin.cnf. A matching basename is only a
+    # review cue, not evidence that credentials or usable secrets are present.
+    # Avoid generic my.cnf server configurations and sample/template suffixes.
+    if name == ".my.cnf":
+        return ("high", "possible-mysql-client-config filename")
+    if name == ".mylogin.cnf":
+        return ("medium", "possible-mysql-login-store filename")
     # Interactive shell/database REPL history files can persist commands that
     # include credentials or sensitive queries. An exact basename is only a
     # possible-exposure review cue: never inspect history or infer contents.
