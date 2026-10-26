@@ -28,7 +28,11 @@ class ArtifactSuffixStemBoundaryTests(unittest.TestCase):
 
     def test_bare_extensions_and_near_misses_are_not_artifact_cues(self):
         suffixes = (".sql", ".dump", ".bak", ".backup",
-                    ".db", ".sqlite", ".sqlite3", ".log")
+                    ".db", ".sqlite", ".sqlite3", ".log") + tuple(
+            db + sidecar
+            for db in (".db", ".sqlite", ".sqlite3")
+            for sidecar in ("-wal", "-shm", "-journal")
+        )
         for suffix in suffixes:
             for path in ("nested/" + suffix, "nested/" + suffix.upper()):
                 with self.subTest(path=path):
@@ -54,6 +58,9 @@ class ArtifactSuffixStemBoundaryTests(unittest.TestCase):
             "prod.sql.gz": ("medium", "data-export-or-backup filename"),
             "app.db.zstd": ("medium", "data-export-or-backup filename"),
             "app.sqlite-wal": ("medium", "possible-database-sidecar filename"),
+            "nested/STORE.DB-WAL": ("medium", "possible-database-sidecar filename"),
+            "cache.sqlite3-shm": ("medium", "possible-database-sidecar filename"),
+            "cache.sqlite-journal": ("medium", "possible-database-sidecar filename"),
         }
         for path, expected in candidates.items():
             with self.subTest(path=path):
@@ -66,14 +73,15 @@ class ArtifactSuffixStemBoundaryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             self.git(root, "init", "-q")
-            names = (".sql", ".db", ".log", "prod.sql", "snapshot.db", "access.log")
+            names = (".sql", ".db", ".log", ".db-wal",
+                     "prod.sql", "snapshot.db", "access.log", "session.db-wal")
             for name in names:
                 (root / name).write_text("SYNTHETIC_ONLY", encoding="utf-8")
             self.git(root, "add", "--", *names)
             (root / "prod.sql").unlink()
             context = create_context(root, staged=True)
             findings = run_git_path_checks(context, staged_only=True)
-            self.assertEqual(len(findings), 3)
+            self.assertEqual(len(findings), 4)
             self.assertEqual({f["severity"] for f in findings}, {"medium", "low"})
             self.assertTrue(all(f["confidence"] == "possible" for f in findings))
             self.assertEqual(findings, run_git_path_checks(context, staged_only=True))
@@ -83,7 +91,7 @@ class ArtifactSuffixStemBoundaryTests(unittest.TestCase):
                     self.assertEqual(status, EXIT_OK)
                     matches = [f for f in json.loads(output)["findings"]
                                if f["rule_id"] == "KLY-GIT-001"]
-                    self.assertEqual(len(matches), 3)
+                    self.assertEqual(len(matches), 4)
                     self.assertEqual(output, self.invoke(root, command)[1])
                     for name in names:
                         self.assertNotIn(name, output + errors)
@@ -93,9 +101,11 @@ class ArtifactSuffixStemBoundaryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             self.git(root, "init", "-q")
-            for name in (".backup", "release.backup", "access.log"):
+            names = (".backup", "release.backup", "access.log",
+                     ".sqlite3-shm", "cache.sqlite3-shm")
+            for name in names:
                 (root / name).write_text("SYNTHETIC_ONLY", encoding="utf-8")
-            self.git(root, "add", "--", ".backup", "release.backup", "access.log")
+            self.git(root, "add", "--", *names)
             (root / ".klyvex.toml").write_text(
                 '[codeguard]\nfail_on = "medium"\n', encoding="utf-8"
             )
@@ -110,7 +120,7 @@ class ArtifactSuffixStemBoundaryTests(unittest.TestCase):
             self.assertEqual(run_git_path_checks(
                 create_context(root, staged=True), staged_only=True), [])
             tracked = run_git_path_checks(create_context(root))
-            self.assertEqual(len(tracked), 2)
+            self.assertEqual(len(tracked), 3)
             self.assertEqual({f["severity"] for f in tracked}, {"medium", "low"})
 
 

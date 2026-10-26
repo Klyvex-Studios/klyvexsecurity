@@ -296,7 +296,10 @@ def _classify(path: bytes) -> tuple[str, str] | None:
         return ("high", "possible-firebase-adminsdk-key filename")
     if _service_account_json_name(name):
         return ("high", "possible-service-account-key filename")
-    if name.endswith(_SQLITE_SIDECAR_SUFFIXES):
+    # A sidecar suffix alone (.db-wal, .sqlite-shm, etc.) is ambiguous.
+    # Require a nonempty database stem, just as for ordinary database files.
+    if any(name.endswith(suffix) and len(name) > len(suffix)
+           for suffix in _SQLITE_SIDECAR_SUFFIXES):
         return ("medium", "possible-database-sidecar filename")
     # Extension-only names such as .sql, .db, or .backup are ambiguous.
     # Require a nonempty basename stem, including for compressed suffixes;

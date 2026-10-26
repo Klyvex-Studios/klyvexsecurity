@@ -8,8 +8,11 @@ a nonempty basename stem for ordinary database/export/backup suffixes
 `.log`. Bare extension-only names no longer trigger low/medium review cues.
 Nested/case-variant filenames with nonempty stems remain detectable.
 
-The same stem rule applies to compressed database suffixes; existing explicit
-sample/fixture exclusions and SQLite sidecar matching are unchanged.
+The same stem rule applies to compressed database suffixes and SQLite
+sidecars (`.db-wal`, `.sqlite-shm`, `.sqlite3-journal`, and other variants).
+An extension-only sidecar name no longer triggers a review cue; a sidecar
+with a nonempty database stem still does. Existing explicit compressed
+sample/fixture exclusions are unchanged.
 This is a filename-boundary correction, not a new rule or a change in defaults.
 
 ## Privacy, evidence and tradeoffs
@@ -20,8 +23,9 @@ This is a filename-boundary correction, not a new rule or a change in defaults.
   are parsed, printed, transmitted or uploaded.
 - Reports contain generic fixed descriptions and SHA-256 path digests, never
   raw filenames. Digests can be guessed and are not anonymity guarantees.
-- A truly sensitive file named only `.db`, `.sql` or `.log` will now be
-  missed by this filename heuristic. This deliberate false-negative tradeoff
+- A truly sensitive file named only `.db`, `.sql`, `.log`, or a bare
+  sidecar suffix such as `.db-wal` will now be missed by this filename
+  heuristic. This deliberate false-negative tradeoff
   reduces ambiguous low/medium findings. Other independent scanners may
   still flag a file on separate evidence.
 - Synthetic fixtures demonstrate regression behavior, **not measured
@@ -37,7 +41,8 @@ python -m codeguard scan --project . --format json
 ```
 
 Four synthetic tests cover bare suffixes and near misses, positive and
-compressed/sidecar regressions, staged-index behavior after worktree deletion,
+compressed/sidecar regressions (including all nine extension-only SQLite
+sidecars), staged-index behavior after worktree deletion,
 deterministic redaction, configurable CI thresholds and committed/staged
 separation.
 
