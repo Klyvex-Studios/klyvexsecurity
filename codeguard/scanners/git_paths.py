@@ -57,6 +57,11 @@ _COMPRESSED_LOG_SUFFIXES = (
 _ROTATED_COMPRESSED_LOG_RE = re.compile(
     r"(?P<stem>.+)\.log\.(?:0|[1-9][0-9]{0,2})\.(?:gz|xz|bz2|zst|zstd|zip)"
 )
+# Uncompressed logrotate names are also common Git-tracked artifacts.
+# Only bounded decimal indices 0-999 without leading zeros are recognized.
+_ROTATED_PLAIN_LOG_RE = re.compile(
+    r"(?P<stem>.+)\.log\.(?:0|[1-9][0-9]{0,2})"
+)
 _LOG_SUFFIXES = (".log",)
 _DATA_SUFFIXES = (".sqlite", ".sqlite3", ".db")
 # SQLite sidecars may retain database pages, transactions or recovery state.
@@ -165,6 +170,17 @@ def _compressed_log_stem(name: str) -> str | None:
         return name[:-len(suffix)]
     match = _ROTATED_COMPRESSED_LOG_RE.fullmatch(name)
     return match.group("stem") if match else None
+
+
+def _plain_rotated_log_stem(name: str) -> str | None:
+    """Return a non-fixture stem for a bounded uncompressed log rotation."""
+    match = _ROTATED_PLAIN_LOG_RE.fullmatch(name)
+    if match is None:
+        return None
+    stem = match.group("stem")
+    if set(re.split(r"[._-]+", stem)).intersection(_COMPRESSED_DB_FIXTURE_CUES):
+        return None
+    return stem
 
 
 def _compressed_log_fixture_name(name: str) -> bool:
@@ -351,6 +367,10 @@ def _classify(path: bytes) -> tuple[str, str] | None:
         return ("medium", "potential-backup-archive filename")
     if _compressed_log_stem(name):
         return ("low", "compressed-log filename")
+    # Uncompressed numeric rotations are filename-only review cues, never
+    # evidence of actual log content or secrets. Explicit fixtures are excluded.
+    if _plain_rotated_log_stem(name):
+        return ("low", "rotated-log filename")
     # A bare .log extension is not sufficient evidence of a log artifact.
     if any(name.endswith(suffix) and len(name) > len(suffix)
            for suffix in _LOG_SUFFIXES):
