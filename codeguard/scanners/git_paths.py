@@ -26,9 +26,12 @@ _CREDENTIAL_DOTFILES = {".netrc", "_netrc", ".pgpass", ".npmrc", ".pypirc"}
 _COMPRESSED_DB_SUFFIXES = (
     ".sql.gz", ".sql.xz", ".sql.bz2", ".sql.zst",
     ".dump.gz", ".dump.xz", ".dump.bz2", ".dump.zst",
-    # Gzip-compressed SQLite databases are possible tracked data exports.
-    # Metadata-only: no gzip/SQLite inspection or confirmed-content claim.
+    # Compressed SQLite databases are possible tracked data exports.
+    # Metadata-only: never decompress/parse or infer confirmed exposure.
     ".sqlite.gz", ".sqlite3.gz", ".db.gz",
+    ".sqlite.xz", ".sqlite3.xz", ".db.xz",
+    ".sqlite.bz2", ".sqlite3.bz2", ".db.bz2",
+    ".sqlite.zst", ".sqlite3.zst", ".db.zst",
 )
 # "test" is deliberately not a fixture cue: test databases can contain real data.
 _COMPRESSED_DB_FIXTURE_CUES = {

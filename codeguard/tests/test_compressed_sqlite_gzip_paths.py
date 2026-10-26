@@ -38,7 +38,7 @@ class CompressedSqliteGzipTests(unittest.TestCase):
             "sample.db.gz", "example.sqlite.gz", "prod-fixture.sqlite3.gz",
             "synthetic.db.gz", "template.sqlite.gz", "dummy.sqlite3.gz",
             "prod.db.gz.example", "prod.sqlite.gz.tmp",
-            "prod.sqlite3.gz.md", "prod.db.gzip", "prod.db.xz",
+            "prod.sqlite3.gz.md", "prod.db.gzip", "prod.db.lz4",
             "readme.gz", "frontend.tar.gz", "database.sqlite3",
         )
         for name in positives:
