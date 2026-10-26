@@ -82,7 +82,12 @@ _SQLITE_SIDECAR_SUFFIXES = tuple(
     for sidecar in ("-wal", "-shm", "-journal")
 )
 _KEY_SUFFIXES = (".p12", ".pfx", ".key")
-_ARCHIVE_SUFFIXES = (".zip", ".tar.gz", ".tar.xz", ".tar.bz2", ".tar.zst", ".tar", ".tgz", ".7z")
+# Zstandard tarballs commonly use .tar.zst, .tar.zstd, or .tzst.
+# This is a whole-token archive filename cue, never evidence of contents.
+_ARCHIVE_SUFFIXES = (
+    ".zip", ".tar.gz", ".tar.xz", ".tar.bz2", ".tar.zst",
+    ".tar.zstd", ".tzst", ".tar", ".tgz", ".7z",
+)
 _ARCHIVE_CUES = {"backup", "backups", "dump", "dumps", "export", "exports"}
 _STRUCTURED_SUFFIXES = (".csv", ".tsv", ".json", ".jsonl", ".ndjson")
 _STRUCTURED_SUBJECTS = {"customer", "customers", "client", "clients", "employee", "employees", "payroll", "user", "users"}
