@@ -269,6 +269,13 @@ def _classify(path: bytes) -> tuple[str, str] | None:
         "psreadline", "consolehost_history.txt"
     ]:
         return ("medium", "possible-powershell-history filename")
+    # Redis RDB snapshots and append-only files can contain application data.
+    # Exact conventional basenames are metadata-only review cues, not evidence
+    # that the file is a real Redis database or contains sensitive values.
+    # Custom Redis filenames and multipart AOF segments are intentionally not
+    # inferred from broad .rdb/.aof extensions to avoid unrelated matches.
+    if name in {"dump.rdb", "appendonly.aof"}:
+        return ("medium", "possible-redis-persistence filename")
     # direnv loads .envrc as shell configuration after explicit user approval.
     # A tracked .envrc may contain local environment values or commands, but
     # its filename alone cannot establish a secret leak or unsafe execution.
