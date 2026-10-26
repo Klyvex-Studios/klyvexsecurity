@@ -41,12 +41,22 @@ _COMPRESSED_DB_SUFFIXES = (
 # ZIP-packaged backups are filename-only review cues; they may be benign.
 # Keep them separate from database-specific formats for precise documentation.
 _ZIP_BACKUP_SUFFIXES = (".bak.zip", ".backup.zip")
+# Conventional compressed backup suffixes are possible artifacts, not proof of
+# contents. Require a basename stem and retain explicit fixture exclusions.
+_COMPRESSED_BACKUP_SUFFIXES = tuple(
+    f".{kind}.{compression}"
+    for kind in ("bak", "backup")
+    for compression in ("gz", "xz", "bz2", "zst", "zstd")
+)
 # "test" is deliberately not a fixture cue: test databases can contain real data.
 _COMPRESSED_DB_FIXTURE_CUES = {
     "example", "examples", "sample", "samples", "template", "templates",
     "fixture", "fixtures", "mock", "dummy", "synthetic", "fake",
 }
-_EXPORT_SUFFIXES = (".sql", *_COMPRESSED_DB_SUFFIXES, *_ZIP_BACKUP_SUFFIXES, ".dump", ".bak", ".backup")
+_EXPORT_SUFFIXES = (
+    ".sql", *_COMPRESSED_DB_SUFFIXES, *_COMPRESSED_BACKUP_SUFFIXES,
+    *_ZIP_BACKUP_SUFFIXES, ".dump", ".bak", ".backup",
+)
 # Common compressed log exports are filename-only, low-severity review cues.
 # No archive decompression or log-content inspection is performed.
 _COMPRESSED_LOG_SUFFIXES = (
@@ -167,8 +177,14 @@ def _service_account_json_name(name: str) -> bool:
 
 
 def _compressed_db_fixture_name(name: str) -> bool:
-    """Suppress explicit compressed export fixtures, never infer safe contents."""
-    suffix = next((part for part in (*_COMPRESSED_DB_SUFFIXES, *_ZIP_BACKUP_SUFFIXES) if name.endswith(part)), None)
+    """Suppress explicit compressed export/backup fixtures, never infer safe contents."""
+    suffix = next(
+        (part for part in (
+            *_COMPRESSED_DB_SUFFIXES, *_COMPRESSED_BACKUP_SUFFIXES,
+            *_ZIP_BACKUP_SUFFIXES,
+        ) if name.endswith(part)),
+        None,
+    )
     if suffix is None:
         return False
     stem = name[:-len(suffix)]
