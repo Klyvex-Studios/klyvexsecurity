@@ -24,14 +24,16 @@ _PRIVATE_NAMES = {"id_rsa", "id_dsa", "id_ecdsa", "id_ed25519",
 # .npmrc can hold npm registry auth tokens; .pypirc can hold upload credentials.
 _CREDENTIAL_DOTFILES = {".netrc", "_netrc", ".pgpass", ".npmrc", ".pypirc"}
 _COMPRESSED_DB_SUFFIXES = (
-    ".sql.gz", ".sql.xz", ".sql.bz2", ".sql.zst",
-    ".dump.gz", ".dump.xz", ".dump.bz2", ".dump.zst",
+    ".sql.gz", ".sql.xz", ".sql.bz2", ".sql.zst", ".sql.zstd",
+    ".dump.gz", ".dump.xz", ".dump.bz2", ".dump.zst", ".dump.zstd",
     # Compressed SQLite databases are possible tracked data exports.
+    # Both .zst and .zstd are conventional Zstandard filename suffixes.
     # Metadata-only: never decompress/parse or infer confirmed exposure.
     ".sqlite.gz", ".sqlite3.gz", ".db.gz",
     ".sqlite.xz", ".sqlite3.xz", ".db.xz",
     ".sqlite.bz2", ".sqlite3.bz2", ".db.bz2",
     ".sqlite.zst", ".sqlite3.zst", ".db.zst",
+    ".sqlite.zstd", ".sqlite3.zstd", ".db.zstd",
 )
 # "test" is deliberately not a fixture cue: test databases can contain real data.
 _COMPRESSED_DB_FIXTURE_CUES = {
