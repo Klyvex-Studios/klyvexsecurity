@@ -26,6 +26,9 @@ _CREDENTIAL_DOTFILES = {".netrc", "_netrc", ".pgpass", ".npmrc", ".pypirc"}
 _COMPRESSED_DB_SUFFIXES = (
     ".sql.gz", ".sql.xz", ".sql.bz2", ".sql.zst", ".sql.zstd",
     ".dump.gz", ".dump.xz", ".dump.bz2", ".dump.zst", ".dump.zstd",
+    # Zip-packaged database exports are possible artifacts, not proof of contents.
+    # Only explicit database extensions directly before .zip qualify.
+    ".sql.zip", ".dump.zip", ".db.zip", ".sqlite.zip", ".sqlite3.zip",
     # Compressed SQLite databases are possible tracked data exports.
     # Both .zst and .zstd are conventional Zstandard filename suffixes.
     # Metadata-only: never decompress/parse or infer confirmed exposure.
