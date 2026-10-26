@@ -298,7 +298,11 @@ def _classify(path: bytes) -> tuple[str, str] | None:
         return ("high", "possible-service-account-key filename")
     if name.endswith(_SQLITE_SIDECAR_SUFFIXES):
         return ("medium", "possible-database-sidecar filename")
-    if name.endswith(_EXPORT_SUFFIXES + _DATA_SUFFIXES):
+    # Extension-only names such as .sql, .db, or .backup are ambiguous.
+    # Require a nonempty basename stem, including for compressed suffixes;
+    # preserve the earlier explicit compressed-fixture exclusion.
+    if any(name.endswith(suffix) and len(name) > len(suffix)
+           for suffix in _EXPORT_SUFFIXES + _DATA_SUFFIXES):
         return ("medium", "data-export-or-backup filename")
     # Whole-token subject + export cues avoid broad substring matches in CSV names.
     if name.endswith(".csv") and _structured_data_export(name):
@@ -307,7 +311,9 @@ def _classify(path: bytes) -> tuple[str, str] | None:
         return ("medium", "potential-structured-personal-data-export filename")
     if _archive_backup_candidate(name):
         return ("medium", "potential-backup-archive filename")
-    if name.endswith(_LOG_SUFFIXES):
+    # A bare .log extension is not sufficient evidence of a log artifact.
+    if any(name.endswith(suffix) and len(name) > len(suffix)
+           for suffix in _LOG_SUFFIXES):
         return ("low", "log filename")
     return None
 
