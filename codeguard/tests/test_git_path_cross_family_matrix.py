@@ -8,6 +8,7 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import io
+import os
 import json
 import shutil
 import subprocess
@@ -185,6 +186,74 @@ class CrossFamilyGitIntegrationTests(unittest.TestCase):
             sum(f["rule_id"] == "KLY-GIT-001" for f in tracked),
             len(candidates),
         )
+
+
+    def test_control_characters_and_unicode_in_git_names_are_redacted(self):
+        # Git -z inventories must not confuse embedded newlines/tabs with
+        # record separators or disclose a path in CLI text/JSON output.
+        candidates = (".env.\nCafé", ".env.\tλ")
+        benign = "safe\nREADME.md"
+        marker = "SYNTHETIC_UNUSUAL_FILENAME_CONTENT"
+        for relative in (*candidates, benign):
+            path = self.root / relative
+            path.write_text(marker, encoding="utf-8")
+        self.git("add", "--", *candidates, benign)
+
+        staged = run_git_path_checks(create_context(self.root, staged=True),
+                                     staged_only=True)
+        self.assertEqual(len(staged), len(candidates))
+        self.assertEqual(
+            {f["metadata"]["path_sha256"] for f in staged},
+            {hashlib.sha256(p.encode("utf-8")).hexdigest() for p in candidates},
+        )
+        self.assertTrue(all(f["confidence"] == "possible" for f in staged))
+        self.assertEqual(staged, run_git_path_checks(
+            create_context(self.root, staged=True), staged_only=True,
+        ))
+        for command in ("scan", "staged"):
+            status, output, errors = self.invoke(command)
+            self.assertEqual(status, EXIT_OK, errors)
+            self.assertEqual(
+                sum(f["rule_id"] == "KLY-GIT-001"
+                    for f in json.loads(output)["findings"]),
+                len(candidates),
+            )
+            for raw in (*candidates, benign, marker):
+                self.assertNotIn(raw, output + errors)
+                self.assertNotIn(json.dumps(raw, ensure_ascii=True)[1:-1],
+                                 output + errors)
+
+    @unittest.skipUnless(os.name == "posix",
+                         "Non-UTF-8 Git path bytes require a POSIX filesystem")
+    def test_non_utf8_git_filename_preserves_raw_digest_and_redaction(self):
+        # A surrogateescaped name must round-trip to the original Git bytes.
+        # The digest identifies the raw index path, not a replacement-decoded
+        # spelling; neither raw path nor content appears in findings.
+        raw = b".env.\xff"
+        name = os.fsdecode(raw)
+        marker = "SYNTHETIC_NONUTF8_FILENAME_CONTENT"
+        (self.root / name).write_text(marker, encoding="utf-8")
+        self.git("add", "--", name)
+
+        digest = hashlib.sha256(raw).hexdigest()
+        for staged_only in (True, False):
+            findings = run_git_path_checks(
+                create_context(self.root, staged=staged_only),
+                staged_only=staged_only,
+            )
+            self.assertEqual(len(findings), 1)
+            self.assertEqual(findings[0]["metadata"]["path_sha256"], digest)
+            self.assertEqual(findings[0]["confidence"], "possible")
+        for command in ("scan", "staged"):
+            status, output, errors = self.invoke(command)
+            self.assertEqual(status, EXIT_OK, errors)
+            self.assertEqual(
+                json.loads(output)["findings"][0]["metadata"]["path_sha256"],
+                digest,
+            )
+            self.assertNotIn(marker, output + errors)
+            self.assertNotIn(json.dumps(name, ensure_ascii=True)[1:-1],
+                             output + errors)
 
 
 if __name__ == "__main__":
