@@ -279,6 +279,14 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # read config contents, infer usable keys, or flag arbitrary *.s3cfg files.
     if name == ".s3cfg":
         return ("medium", "possible-s3cmd-config filename")
+    # pip's conventional user-level pip.conf/pip.ini configuration can hold
+    # index-url / extra-index-url values with embedded package-registry tokens.
+    # Require the immediate pip or .pip directory plus an exact config basename:
+    # generic pip.conf files elsewhere are not assumed to be auth material.
+    # Filename metadata only: no config content or credential is inspected.
+    if (len(components) >= 2 and components[-2] in {"pip", ".pip"}
+            and name in {"pip.conf", "pip.ini"}):
+        return ("medium", "possible-pip-package-index-config filename")
     # rclone stores remote settings and sometimes OAuth tokens or access keys
     # in the conventional rclone/rclone.conf path. Require the immediate parent
     # to avoid treating arbitrary rclone.conf files as credential evidence.
