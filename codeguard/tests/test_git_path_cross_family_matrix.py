@@ -226,8 +226,8 @@ class CrossFamilyGitIntegrationTests(unittest.TestCase):
     def test_terminal_control_and_bidi_filenames_do_not_leak_in_text_or_json(self):
         # A filename is untrusted input even when Git accepts escape sequences
         # or bidirectional formatting controls. Neither output mode may echo it.
-        candidates = (".env.\\x1b[31m", ".env.\\u202e", ".env.\\rCR")
-        benign = "safe\\x1b[0m.txt"
+        candidates = (".env.\x1b[31m", ".env.\u202e", ".env.\rCR")
+        benign = "safe\x1b[0m.txt"
         marker = "SYNTHETIC_CONTROL_PATH_PRIVACY_MARKER"
         for relative in (*candidates, benign):
             (self.root / relative).write_text(marker, encoding="utf-8")
