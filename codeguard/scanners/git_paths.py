@@ -297,6 +297,12 @@ def _classify(path: bytes) -> tuple[str, str] | None:
                 ".mysql_history", ".psql_history", ".rediscli_history",
                 ".sqlite_history"}:
         return ("medium", "possible-cli-history filename")
+    # fish stores interactive commands in fish/fish_history under its data
+    # directory. Require the immediate fish parent to avoid matching generic
+    # files with this basename. Filename metadata is only a review cue; no
+    # shell history is read and no credential exposure is inferred.
+    if len(components) >= 2 and components[-2:] == ["fish", "fish_history"]:
+        return ("medium", "possible-fish-shell-history filename")
     # PowerShell PSReadLine persists interactive command history in the
     # conventional ConsoleHost_history.txt file under its PSReadLine folder.
     # Require the immediate parent and exact basename: a generic text file
