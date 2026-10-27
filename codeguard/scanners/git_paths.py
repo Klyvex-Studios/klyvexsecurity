@@ -293,6 +293,14 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # do not read TOML, assume secrets exist, or flag unrelated auth.toml files.
     if len(components) >= 2 and components[-2:] == ["pypoetry", "auth.toml"]:
         return ("medium", "possible-poetry-auth-config filename")
+    # Cargo's conventional .cargo/credentials and credentials.toml files can
+    # store registry login tokens. Require the exact immediate .cargo parent
+    # and known basenames; arbitrary credentials.toml is not enough.
+    # Metadata is only a possible-exposure cue, not evidence of a valid token.
+    # Never read file contents or contact a registry.
+    if (len(components) >= 2 and components[-2] == ".cargo"
+            and name in {"credentials", "credentials.toml"}):
+        return ("high", "possible-cargo-registry-credentials filename")
     # Ruby Bundler may persist private gem-server authentication in its
     # conventional .bundle/config file. The filename is only a possible
     # exposure review cue; do not read YAML, infer tokens, or flag generic
