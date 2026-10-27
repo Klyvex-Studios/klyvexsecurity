@@ -308,6 +308,11 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # do not read commands, infer credentials, or inspect the worktree.
     if name == ".node_repl_history":
         return ("medium", "possible-node-repl-history filename")
+    # Ruby's interactive IRB can persist entered commands in .irb_history.
+    # The exact basename is only a possible exposure cue; never read history
+    # contents or imply that a matching file contains credentials.
+    if name == ".irb_history":
+        return ("medium", "possible-ruby-irb-history filename")
     # PowerShell PSReadLine persists interactive command history in the
     # conventional ConsoleHost_history.txt file under its PSReadLine folder.
     # Require the immediate parent and exact basename: a generic text file
