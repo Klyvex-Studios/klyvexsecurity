@@ -307,6 +307,13 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # inspect YAML, infer token validity, or expose the original Git path.
     if len(components) >= 2 and components[-2:] == [".gem", "credentials"]:
         return ("high", "possible-rubygems-credentials filename")
+    # Maven user-level settings may include server credentials or encrypted
+    # master-password material. Require the exact immediate .m2 directory
+    # and conventional filenames; arbitrary settings.xml is not evidence.
+    # Metadata-only: do not read XML or imply a usable credential exists.
+    if (len(components) >= 2 and components[-2] == ".m2"
+            and name in {"settings.xml", "settings-security.xml"}):
+        return ("medium", "possible-maven-user-settings filename")
     # Ruby Bundler may persist private gem-server authentication in its
     # conventional .bundle/config file. The filename is only a possible
     # exposure review cue; do not read YAML, infer tokens, or flag generic
