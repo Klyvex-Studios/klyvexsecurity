@@ -261,7 +261,8 @@ class CrossFamilyGitIntegrationTests(unittest.TestCase):
                             for f in parsed["findings"]), len(candidates),
                     )
                 else:
-                    self.assertIn(f"Findings: {len(candidates)}", output)
+                    self.assertEqual(output.count("KLY-GIT-001:"), len(candidates))
+                    # Ignore-policy advice is a separate registered rule.
                 for raw in (*candidates, benign, marker):
                     self.assertNotIn(raw, output + errors)
                     self.assertNotIn(json.dumps(raw, ensure_ascii=True)[1:-1],
