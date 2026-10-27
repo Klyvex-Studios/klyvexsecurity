@@ -289,8 +289,10 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # include credentials or sensitive queries. An exact basename is only a
     # possible-exposure review cue: never inspect history or infer contents.
     # Many such files are harmless, empty, or deliberately synthetic.
+    # redis-cli can persist interactive commands, including AUTH invocations,
+    # in the conventional .rediscli_history file. This is only a filename cue.
     if name in {".bash_history", ".zsh_history", ".python_history",
-                ".mysql_history", ".psql_history"}:
+                ".mysql_history", ".psql_history", ".rediscli_history"}:
         return ("medium", "possible-cli-history filename")
     # PowerShell PSReadLine persists interactive command history in the
     # conventional ConsoleHost_history.txt file under its PSReadLine folder.
