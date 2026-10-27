@@ -223,6 +223,53 @@ class CrossFamilyGitIntegrationTests(unittest.TestCase):
                 self.assertNotIn(json.dumps(raw, ensure_ascii=True)[1:-1],
                                  output + errors)
 
+    def test_terminal_control_and_bidi_filenames_do_not_leak_in_text_or_json(self):
+        # A filename is untrusted input even when Git accepts escape sequences
+        # or bidirectional formatting controls. Neither output mode may echo it.
+        candidates = (".env.\\x1b[31m", ".env.\\u202e", ".env.\\rCR")
+        benign = "safe\\x1b[0m.txt"
+        marker = "SYNTHETIC_CONTROL_PATH_PRIVACY_MARKER"
+        for relative in (*candidates, benign):
+            (self.root / relative).write_text(marker, encoding="utf-8")
+        self.git("add", "--", *candidates, benign)
+
+        expected = {hashlib.sha256(p.encode("utf-8")).hexdigest()
+                    for p in candidates}
+        for staged_only in (True, False):
+            findings = run_git_path_checks(
+                create_context(self.root, staged=staged_only),
+                staged_only=staged_only,
+            )
+            self.assertEqual(
+                {f["metadata"]["path_sha256"] for f in findings}, expected,
+            )
+            self.assertTrue(all(f["confidence"] == "possible"
+                                for f in findings))
+
+        for command in ("scan", "staged"):
+            for output_format in ("json", "text"):
+                stdout, stderr = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                    status = main([command, "--project", str(self.root),
+                                   "--format", output_format])
+                output, errors = stdout.getvalue(), stderr.getvalue()
+                self.assertEqual(status, EXIT_OK, errors)
+                if output_format == "json":
+                    parsed = json.loads(output)
+                    self.assertEqual(
+                        sum(f["rule_id"] == "KLY-GIT-001"
+                            for f in parsed["findings"]), len(candidates),
+                    )
+                else:
+                    self.assertIn(f"Findings: {len(candidates)}", output)
+                for raw in (*candidates, benign, marker):
+                    self.assertNotIn(raw, output + errors)
+                    self.assertNotIn(json.dumps(raw, ensure_ascii=True)[1:-1],
+                                     output + errors)
+                self.assertNotIn("\\x1b[31m", output + errors)
+                self.assertNotIn("\\u202e", output + errors)
+
+
     @unittest.skipUnless(os.name == "posix",
                          "Non-UTF-8 Git path bytes require a POSIX filesystem")
     def test_non_utf8_git_filename_preserves_raw_digest_and_redaction(self):
