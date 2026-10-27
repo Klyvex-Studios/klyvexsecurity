@@ -118,7 +118,17 @@ class IPythonHistoryGitTests(unittest.TestCase):
         for command in ("scan", "staged"):
             status, output, errors = self.invoke(command)
             self.assertEqual(status, EXIT_OK, errors)
-            self.assertEqual(len(ipython_findings(json.loads(output)["findings"])), 2)
+            # Public JSON sanitization may omit the internal pattern field.
+            # Identify the two expected findings by their deterministic IDs.
+            expected_ids = {
+                "git-path-" + hashlib.sha256(path.encode()).hexdigest()[:24]
+                for path in CANDIDATES
+            }
+            observed_ids = {
+                finding["finding_id"] for finding in json.loads(output)["findings"]
+                if finding["finding_id"] in expected_ids
+            }
+            self.assertEqual(observed_ids, expected_ids)
             self.assertEqual(output, self.invoke(command)[1])
             for sensitive in (*CANDIDATES, marker):
                 self.assertNotIn(sensitive, output + errors)
