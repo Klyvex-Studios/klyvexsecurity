@@ -1,0 +1,34 @@
+# Staged Git type-change acceptance — partial Issue #5
+
+## Problem and evidence
+
+Git reports a staged regular-file-to-symlink conversion as change type `T`. The previous staged inventory used `git diff --cached --name-only --diff-filter=ACMR -z`, which excluded `T`. A local synthetic repository reproduced a silent omission for `.env.production` converted to a symlink. Git's `--diff-filter=ACMRT` includes the sensitive filename.
+
+This is a staged-path **false negative**, not evidence that a symlink target contains a secret. No symlink target or file contents need to be read.
+
+## Bounded change
+
+- Include `T` alongside added, copied, modified and renamed staged names in `codeguard/core.py`. Preserve NUL-delimited Git metadata, byte and record caps, timeouts, sanitized errors and redaction.
+- Add a POSIX synthetic regression that commits ordinary `.env.production` and `README.md` files, then stages both as symlinks to a nonexistent target.
+- Assert both type-changed paths appear in the staged inventory, but only the sensitive name creates a `KLY-GIT-001` finding.
+- Verify `possible` confidence, original filename SHA-256, no raw filenames or synthetic marker/target in JSON CLI output, and no staged findings after committing the conversion.
+- Do not dereference symlinks, read secrets, enable experimental content rules, scan remote repositories, or change CI policy.
+
+## Validation
+
+Reproduction was performed in an isolated local Git repository with synthetic files: the old `ACMR` filter returned an empty name list, while `ACMRT` returned both paths and Git reported both as `T`.
+
+Required PR-head validation:
+
+```sh
+python -m unittest codeguard.tests.test_git_path_cross_family_matrix -v
+python -m unittest discover -s codeguard/tests -v
+python scripts/validate_schemas.py
+python -m codeguard staged --project . --format json
+```
+
+CI must run on Python 3.11 and 3.13. The new symlink fixture is POSIX-only; Windows skips it, so platform-specific behavior remains a coverage limitation. Verify final CI status before claiming acceptance.
+
+## Dependencies and release gates
+
+This checkpoint is stacked on PR #116 head `56837f75fe7281614fd805f2a0c83f055528cc01`, which itself depends on PRs #17–#115. It is not independently merge-ready. Issue #5 still requires false-positive/negative measurement on authorized samples, critical review, integration/reconciliation and owner decisions. No auto-merge, approval or issue closure.
