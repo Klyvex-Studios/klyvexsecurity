@@ -313,6 +313,16 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # contents or imply that a matching file contains credentials.
     if name == ".irb_history":
         return ("medium", "possible-ruby-irb-history filename")
+    # IPython persists interactive input in the conventional SQLite history
+    # database under .ipython/profile_<name>/history.sqlite. Require the
+    # exact .ipython parent and a bounded profile name; arbitrary history.sqlite
+    # files still follow the generic database-artifact path below.
+    # Filename metadata is only a possible-exposure cue, never proof of
+    # sensitive commands. Do not open or parse the SQLite file.
+    if (len(components) >= 3 and components[-3] == ".ipython"
+            and name == "history.sqlite"
+            and re.fullmatch(r"profile_[a-z0-9][a-z0-9_-]{0,63}", components[-2])):
+        return ("medium", "possible-ipython-history filename")
     # PowerShell PSReadLine persists interactive command history in the
     # conventional ConsoleHost_history.txt file under its PSReadLine folder.
     # Require the immediate parent and exact basename: a generic text file
