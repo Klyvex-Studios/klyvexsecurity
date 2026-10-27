@@ -29,12 +29,18 @@ class FishHistoryClassificationTests(unittest.TestCase):
 
     def test_near_misses_fixtures_and_existing_shell_history(self):
         for path in ("fish_history", "other/fish_history",
-                     "fish/fish_history.txt", "fish/fish_history.bak",
+                     "fish/fish_history.txt",
                      "fish/fish_history.example", "fish/fish_history.sample",
                      "fish/fish_history.template", "fish/fish_history.dist",
                      "fish/fish_historyx", "fish/subdir/fish_history"):
             with self.subTest(path=path):
                 self.assertIsNone(_classify(path.encode()))
+        # The existing generic backup rule still applies to .bak names;
+        # only the new fish-history cue must reject this near miss.
+        self.assertEqual(
+            _classify(b"fish/fish_history.bak"),
+            ("medium", "data-export-or-backup filename"),
+        )
         self.assertEqual(
             _classify(b".bash_history"),
             ("medium", "possible-cli-history filename"),
