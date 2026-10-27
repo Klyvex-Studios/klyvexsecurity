@@ -322,6 +322,14 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # No properties content or Git-index blob is read or exposed.
     if len(components) >= 2 and components[-2:] == [".gradle", "gradle.properties"]:
         return ("medium", "possible-gradle-user-properties filename")
+    # Composer may store HTTP basic and registry OAuth credentials in auth.json
+    # under COMPOSER_HOME (commonly .composer or composer). Require an exact
+    # immediate parent and basename; generic auth.json is not enough. A Git
+    # filename match is only a possible-exposure review cue, never proof of
+    # valid credentials. Do not parse JSON or read Git-index/worktree content.
+    if (len(components) >= 2 and components[-2] in {".composer", "composer"}
+            and name == "auth.json"):
+        return ("medium", "possible-composer-auth-config filename")
     # Ruby Bundler may persist private gem-server authentication in its
     # conventional .bundle/config file. The filename is only a possible
     # exposure review cue; do not read YAML, infer tokens, or flag generic
