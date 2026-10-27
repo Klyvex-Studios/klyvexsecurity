@@ -291,8 +291,11 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # Many such files are harmless, empty, or deliberately synthetic.
     # redis-cli can persist interactive commands, including AUTH invocations,
     # in the conventional .rediscli_history file. This is only a filename cue.
+    # The SQLite shell can persist interactive SQL in ~/.sqlite_history;
+    # its basename alone does not establish that sensitive queries are present.
     if name in {".bash_history", ".zsh_history", ".python_history",
-                ".mysql_history", ".psql_history", ".rediscli_history"}:
+                ".mysql_history", ".psql_history", ".rediscli_history",
+                ".sqlite_history"}:
         return ("medium", "possible-cli-history filename")
     # PowerShell PSReadLine persists interactive command history in the
     # conventional ConsoleHost_history.txt file under its PSReadLine folder.
