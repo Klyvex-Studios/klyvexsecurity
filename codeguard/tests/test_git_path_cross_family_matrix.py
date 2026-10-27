@@ -304,5 +304,48 @@ class CrossFamilyGitIntegrationTests(unittest.TestCase):
                              output + errors)
 
 
+    @unittest.skipUnless(os.name == "posix", "Git symlink type-change fixture requires POSIX")
+    def test_staged_type_change_is_detected_without_reading_symlink_target(self):
+        # Git records regular-file -> symlink conversions as type T. A staged
+        # scanner must not silently omit the sensitive name or follow the link.
+        sensitive, benign = ".env.production", "README.md"
+        marker = "SYNTHETIC_TYPECHANGE_CONTENT_NOT_A_SECRET"
+        for name in (sensitive, benign):
+            (self.root / name).write_text(marker, encoding="utf-8")
+        self.git("add", "--", sensitive, benign)
+        self.git("-c", "user.name=Fixture", "-c",
+                 "user.email=fixture@example.invalid", "commit", "-qm", "baseline")
+
+        for name in (sensitive, benign):
+            (self.root / name).unlink()
+            (self.root / name).symlink_to("SYNTHETIC_NONEXISTENT_TARGET")
+        self.git("add", "--", sensitive, benign)
+        context = create_context(self.root, staged=True)
+        self.assertEqual(set(context.staged_paths), {sensitive, benign})
+        findings = run_git_path_checks(context, staged_only=True)
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]["rule_id"], "KLY-GIT-001")
+        self.assertEqual(findings[0]["confidence"], "possible")
+        self.assertEqual(findings[0]["metadata"]["path_sha256"],
+                         hashlib.sha256(sensitive.encode()).hexdigest())
+
+        status, output, errors = self.invoke("staged")
+        self.assertEqual(status, EXIT_OK, errors)
+        cli_findings = [f for f in json.loads(output)["findings"]
+                        if f["rule_id"] == "KLY-GIT-001"]
+        self.assertEqual(len(cli_findings), 1)
+        self.assertEqual(cli_findings[0]["metadata"]["path_sha256"],
+                         hashlib.sha256(sensitive.encode()).hexdigest())
+        for private in (sensitive, benign, marker, "SYNTHETIC_NONEXISTENT_TARGET"):
+            self.assertNotIn(private, output + errors)
+
+        self.git("-c", "user.name=Fixture", "-c",
+                 "user.email=fixture@example.invalid", "commit", "-qm", "type change")
+        self.assertEqual(create_context(self.root, staged=True).staged_paths, ())
+        self.assertEqual(run_git_path_checks(
+            create_context(self.root, staged=True), staged_only=True,
+        ), [])
+
+
 if __name__ == "__main__":
     unittest.main()
