@@ -512,6 +512,18 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # does not establish credential exposure. Never read YAML or emit paths.
     if len(components) >= 2 and components[-2:] == ["glab-cli", "config.yml"]:
         return ("medium", "possible-glab-cli-auth-config filename")
+    # NuGet's documented user-wide config can contain package-source auth.
+    # Require exact user-home location suffixes: .NET/Mono on Unix or the
+    # Windows roaming AppData location. Ordinary solution-level NuGet.Config
+    # is intentionally excluded because it is commonly committed on purpose.
+    # This is filename-only possible exposure, not proof of any credentials.
+    # Never read XML, Git blobs, worktree contents or emit original paths.
+    if ((len(components) >= 3 and components[-3:] in (
+            [".nuget", "nuget", "nuget.config"],
+            [".config", "nuget", "nuget.config"]))
+            or (len(components) >= 4 and components[-4:] ==
+                ["appdata", "roaming", "nuget", "nuget.config"])):
+        return ("medium", "possible-nuget-user-config filename")
     # Azure CLI token-cache files may contain locally cached authentication
     # material. Require the immediate .azure directory and exact known names;
     # generic Azure profiles, logs and JSON files are not credential cues.
