@@ -10,6 +10,7 @@ This checkpoint adds **tests only** to the existing cross-family synthetic matri
 
 - Two synthetic credential-candidate filenames containing embedded newline/tab and Unicode are staged beside a benign newline-containing filename. The scanner reports exactly two `KLY-GIT-001` findings, each with a SHA-256 digest of the original UTF-8 filename bytes and `possible` confidence.
 - Staged and tracked scans remain deterministic; both `scan` and `staged` JSON CLI modes omit raw paths, escaped path spellings and synthetic file content.
+- A separate synthetic control-path fixture covers ANSI ESC, carriage return, and bidirectional U+202E in credential-candidate filenames, plus a benign ESC filename. Both `scan` and `staged` are checked in **text and JSON** modes; no raw path, escaped spelling, or synthetic content marker may appear, and all three candidate SHA-256 digests must match the original Git path bytes.
 - On POSIX only, a synthetic non-UTF-8 Git filename `b".env.\\xff"` is staged. Both index modes produce the SHA-256 digest of the **raw** Git bytes (not replacement-decoded text); JSON output does not expose the surrogateescaped path or content.
 - Git is required for the tests. The non-UTF-8 case is skipped on non-POSIX platforms. The tests use an isolated temporary repository with synthetic marker contents, no credentials, network calls or external repositories.
 
@@ -26,7 +27,7 @@ Run CI on Python 3.11 and 3.13 and record the final-head results before marking 
 
 ## Limitations and release gates
 
-These tests verify two unusual filename classes, not exhaustive Git pathname handling, production performance or real-world false-positive rates. SHA-256 path digests are pseudonymous, not anonymous; predictable filenames may be guessable. The broader Issue #5 gates—authorized sample evaluation, meaningful false-positive/negative measurement, content-scanner review, upstream merge/reconciliation and release decisions—remain open.
+These tests verify selected unusual filename classes, not exhaustive Git pathname handling, production performance or real-world false-positive rates. SHA-256 path digests are pseudonymous, not anonymous; predictable filenames may be guessable. The broader Issue #5 gates—authorized sample evaluation, meaningful false-positive/negative measurement, content-scanner review, upstream merge/reconciliation and release decisions—remain open.
 
 ## Dependency
 
