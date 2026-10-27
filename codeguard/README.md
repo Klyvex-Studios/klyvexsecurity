@@ -2,11 +2,19 @@
 
 CodeGuard is the local-first, pre-runtime developer security component of Klyvex Shield.
 
-## Current status: Issue #4 CLI skeleton
+## Current status: CLI plus experimental Issue #5 scanners
 
-This branch implements a **working command-line orchestration framework** in Python
-3.11+. It does **not** implement vulnerability detection. With no scanners registered,
-zero findings means **coverage is currently zero**, not that a project is secure.
+The pending PR stack contains a **working local-first CLI** in Python 3.11+
+and experimental Git-tracked/staged sensitive-path, bounded Git-index and
+credential-candidate checks. These checks report review cues with explicit
+confidence limits; a filename match does not prove exposed credentials or a
+vulnerability. **Zero findings does not establish that a project is secure.**
+
+The scanners have synthetic regression coverage, but representative authorized-
+repository false-positive measurements and human/critical review are still
+required before public default-on release. See the individual acceptance
+documents in `docs/CODEGUARD_*_ACCEPTANCE.md`, including
+[IPython history](../docs/CODEGUARD_IPYTHON_HISTORY_ACCEPTANCE.md).
 
 Start with [CodeGuard CLI MVP](../docs/CODEGUARD_CLI_MVP.md) for installation,
 commands, example output, configuration, exit codes, and testing.
@@ -26,7 +34,7 @@ Finding specification, and it never uploads source code.
 ## Planned responsibilities
 
 - project discovery and Git-aware staged-file inspection (CLI skeleton implemented)
-- Git secret and sensitive-file scanners (Issue #5)
+- Git secret and sensitive-file scanners (Issue #5; experimental checks in pending PRs)
 - deployment-artifact and configuration checks
 - dependency inventory/advisory checks
 - selected supported PHP and Node language-aware rules
