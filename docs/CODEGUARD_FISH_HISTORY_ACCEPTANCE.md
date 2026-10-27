@@ -9,7 +9,7 @@ The conventional fish shell history file may store interactive commands, which s
 ## Acceptance and limitations
 
 - Exact and nested case-variant paths classify as `medium / possible-fish-shell-history filename`.
-- Negative cases include generic `fish_history`, wrong parents, nested wrong parents, suffix variants, and sample/template filenames.
+- Negative fish-history cases include generic `fish_history`, wrong parents, nested wrong parents, `.txt` and near-miss suffixes, and sample/template filenames. A `.bak` suffix still triggers the **pre-existing generic backup rule**; it does not trigger the new fish-history cue.
 - Synthetic Git index tests cover staged entries after worktree deletion, tracked/staged separation after commit, deterministic redaction, and CI policy exit codes.
 - Existing `.bash_history` classification is unchanged.
 - No claim of actual credential leakage, history contents, real-world precision/recall, or comprehensive shell history coverage. False positives include empty, sanitized, or intentionally versioned histories; false negatives include custom history locations and renamed files. No real repositories or secrets are used for validation.
