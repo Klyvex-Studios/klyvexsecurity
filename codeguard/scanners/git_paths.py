@@ -301,6 +301,12 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     if (len(components) >= 2 and components[-2] == ".cargo"
             and name in {"credentials", "credentials.toml"}):
         return ("high", "possible-cargo-registry-credentials filename")
+    # RubyGems may persist API credentials in ~/.gem/credentials. Require the
+    # exact .gem parent and basename; generic credentials files are not enough.
+    # A tracked/staged filename is a possible-exposure review cue only: do not
+    # inspect YAML, infer token validity, or expose the original Git path.
+    if len(components) >= 2 and components[-2:] == [".gem", "credentials"]:
+        return ("high", "possible-rubygems-credentials filename")
     # Ruby Bundler may persist private gem-server authentication in its
     # conventional .bundle/config file. The filename is only a possible
     # exposure review cue; do not read YAML, infer tokens, or flag generic
