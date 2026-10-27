@@ -303,6 +303,11 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # shell history is read and no credential exposure is inferred.
     if len(components) >= 2 and components[-2:] == ["fish", "fish_history"]:
         return ("medium", "possible-fish-shell-history filename")
+    # Node.js REPL may persist interactive JavaScript commands in the exact
+    # .node_repl_history file. A filename is only a possible review cue;
+    # do not read commands, infer credentials, or inspect the worktree.
+    if name == ".node_repl_history":
+        return ("medium", "possible-node-repl-history filename")
     # PowerShell PSReadLine persists interactive command history in the
     # conventional ConsoleHost_history.txt file under its PSReadLine folder.
     # Require the immediate parent and exact basename: a generic text file
