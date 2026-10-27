@@ -293,6 +293,12 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # do not read TOML, assume secrets exist, or flag unrelated auth.toml files.
     if len(components) >= 2 and components[-2:] == ["pypoetry", "auth.toml"]:
         return ("medium", "possible-poetry-auth-config filename")
+    # Ruby Bundler may persist private gem-server authentication in its
+    # conventional .bundle/config file. The filename is only a possible
+    # exposure review cue; do not read YAML, infer tokens, or flag generic
+    # bundle/config or unrelated config files.
+    if len(components) >= 2 and components[-2:] == [".bundle", "config"]:
+        return ("medium", "possible-bundler-config filename")
     # rclone stores remote settings and sometimes OAuth tokens or access keys
     # in the conventional rclone/rclone.conf path. Require the immediate parent
     # to avoid treating arbitrary rclone.conf files as credential evidence.
