@@ -287,6 +287,12 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     if (len(components) >= 2 and components[-2] in {"pip", ".pip"}
             and name in {"pip.conf", "pip.ini"}):
         return ("medium", "possible-pip-package-index-config filename")
+    # Poetry can store package-index HTTP basic credentials and tokens in
+    # auth.toml under its conventional pypoetry configuration directory.
+    # Only the exact immediate parent/basename is a possible-exposure cue;
+    # do not read TOML, assume secrets exist, or flag unrelated auth.toml files.
+    if len(components) >= 2 and components[-2:] == ["pypoetry", "auth.toml"]:
+        return ("medium", "possible-poetry-auth-config filename")
     # rclone stores remote settings and sometimes OAuth tokens or access keys
     # in the conventional rclone/rclone.conf path. Require the immediate parent
     # to avoid treating arbitrary rclone.conf files as credential evidence.
