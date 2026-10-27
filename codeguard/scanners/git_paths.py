@@ -279,6 +279,12 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # read config contents, infer usable keys, or flag arbitrary *.s3cfg files.
     if name == ".s3cfg":
         return ("medium", "possible-s3cmd-config filename")
+    # rclone stores remote settings and sometimes OAuth tokens or access keys
+    # in the conventional rclone/rclone.conf path. Require the immediate parent
+    # to avoid treating arbitrary rclone.conf files as credential evidence.
+    # This is a filename-only, possible-confidence review cue: do not read it.
+    if len(components) >= 2 and components[-2:] == ["rclone", "rclone.conf"]:
+        return ("medium", "possible-rclone-config filename")
     # Interactive shell/database REPL history files can persist commands that
     # include credentials or sensitive queries. An exact basename is only a
     # possible-exposure review cue: never inspect history or infer contents.
