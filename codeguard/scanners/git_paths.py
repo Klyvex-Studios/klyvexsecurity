@@ -474,6 +474,13 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # medium/possible filename review cue: never read or infer credentials.
     if len(components) >= 2 and components[-2:] == ["containers", "auth.json"]:
         return ("medium", "possible-containers-registry-auth filename")
+    # Helm OCI registry login data is conventionally stored at
+    # $XDG_CONFIG_HOME/helm/registry/config.json. Require all three trailing
+    # components to avoid flagging generic registry/config.json or unrelated
+    # Helm configuration files. This is a possible filename cue only; do not
+    # read JSON, infer usable tokens, or emit raw paths or file contents.
+    if len(components) >= 3 and components[-3:] == ["helm", "registry", "config.json"]:
+        return ("medium", "possible-helm-registry-auth filename")
     # Google Cloud SDK application-default credentials may include OAuth refresh
     # material. Require the exact gcloud parent and basename (including the
     # conventional .config/gcloud location); never inspect credential contents.
