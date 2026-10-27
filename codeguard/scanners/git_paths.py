@@ -481,6 +481,14 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # read JSON, infer usable tokens, or emit raw paths or file contents.
     if len(components) >= 3 and components[-3:] == ["helm", "registry", "config.json"]:
         return ("medium", "possible-helm-registry-auth filename")
+    # Dart pub stores publishing credentials in dart/pub-credentials.json on
+    # modern installations, and used .pub-cache/credentials.json through Dart
+    # 2.14. Require the exact parent and basename to avoid treating unrelated
+    # credentials.json or ordinary pub cache files as authentication evidence.
+    # This is filename-only, possible-confidence evidence; never read tokens.
+    if ((len(components) >= 2 and components[-2:] == ["dart", "pub-credentials.json"])
+            or (len(components) >= 2 and components[-2:] == [".pub-cache", "credentials.json"])):
+        return ("high", "possible-dart-pub-credentials filename")
     # Google Cloud SDK application-default credentials may include OAuth refresh
     # material. Require the exact gcloud parent and basename (including the
     # conventional .config/gcloud location); never inspect credential contents.
