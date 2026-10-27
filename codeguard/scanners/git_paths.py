@@ -314,6 +314,14 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     if (len(components) >= 2 and components[-2] == ".m2"
             and name in {"settings.xml", "settings-security.xml"}):
         return ("medium", "possible-maven-user-settings filename")
+    # Gradle's user-home .gradle/gradle.properties can contain repository
+    # credentials and signing properties. The project-root gradle.properties
+    # is often intentionally versioned; do not treat that generic basename
+    # as equivalent to user-home configuration. Require the exact immediate
+    # .gradle parent. This is only a filename review cue, not proof of secrets.
+    # No properties content or Git-index blob is read or exposed.
+    if len(components) >= 2 and components[-2:] == [".gradle", "gradle.properties"]:
+        return ("medium", "possible-gradle-user-properties filename")
     # Ruby Bundler may persist private gem-server authentication in its
     # conventional .bundle/config file. The filename is only a possible
     # exposure review cue; do not read YAML, infer tokens, or flag generic
