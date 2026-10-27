@@ -92,7 +92,10 @@ class CrossFamilyClassificationTests(unittest.TestCase):
                 actual = _classify(path.encode("utf-8"))
                 self.assertIsNotNone(actual)
                 self.assertEqual(actual[0], expected_severity)
-                # Legacy pattern labels are not uniformly prefixed with\n                # "possible-"; confidence is asserted on emitted findings.\n                self.assertIsInstance(actual[1], str)\n                self.assertTrue(actual[1])
+                # Legacy pattern labels are not uniformly prefixed with
+                # "possible-"; confidence is asserted on emitted findings.
+                self.assertIsInstance(actual[1], str)
+                self.assertTrue(actual[1])
 
     def test_negative_boundary_matrix(self):
         self.assertEqual(len(NONCANDIDATES), len(set(NONCANDIDATES)))
