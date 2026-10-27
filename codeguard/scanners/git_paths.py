@@ -506,6 +506,12 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # Metadata alone cannot establish whether credentials are present.
     if len(components) >= 2 and components[-2:] == ["gh", "hosts.yml"]:
         return ("high", "possible-gh-cli-hosts filename")
+    # GitLab glab CLI can persist access tokens in its conventional global
+    # glab-cli/config.yml when keyring storage is unavailable or disabled.
+    # Require the exact immediate parent and basename; a generic config.yml
+    # does not establish credential exposure. Never read YAML or emit paths.
+    if len(components) >= 2 and components[-2:] == ["glab-cli", "config.yml"]:
+        return ("medium", "possible-glab-cli-auth-config filename")
     # Azure CLI token-cache files may contain locally cached authentication
     # material. Require the immediate .azure directory and exact known names;
     # generic Azure profiles, logs and JSON files are not credential cues.
