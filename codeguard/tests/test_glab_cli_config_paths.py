@@ -127,9 +127,9 @@ class GlabCLIConfigGitTests(unittest.TestCase):
     def test_ci_threshold_and_tracked_staged_separation(self):
         self.stage()
         config = self.root / ".klyvex.toml"
-        config.write_text('[codeguard]\\nfail_on = "medium"\\n', encoding="utf-8")
+        config.write_text('[codeguard]\nfail_on = "medium"\n', encoding="utf-8")
         self.assertEqual(self.invoke("ci")[0], EXIT_POLICY)
-        config.write_text('[codeguard]\\nfail_on = "high"\\n', encoding="utf-8")
+        config.write_text('[codeguard]\nfail_on = "high"\n', encoding="utf-8")
         self.assertEqual(self.invoke("ci")[0], EXIT_OK)
         self.git(
             "-c", "user.name=Fixture", "-c",
