@@ -467,6 +467,13 @@ def _classify(path: bytes) -> tuple[str, str] | None:
     # immediate .docker parent to avoid flagging generic JSON config files.
     if len(components) >= 2 and components[-2:] == [".docker", "config.json"]:
         return ("high", "possible-docker-registry-config filename")
+    # Podman/Buildah/Skopeo may store registry login material in the
+    # containers-image auth.json under a containers directory (including
+    # XDG_RUNTIME_DIR or XDG_CONFIG_HOME). Require the immediate parent and
+    # exact basename; generic auth.json is not sufficient. This is only a
+    # medium/possible filename review cue: never read or infer credentials.
+    if len(components) >= 2 and components[-2:] == ["containers", "auth.json"]:
+        return ("medium", "possible-containers-registry-auth filename")
     # Google Cloud SDK application-default credentials may include OAuth refresh
     # material. Require the exact gcloud parent and basename (including the
     # conventional .config/gcloud location); never inspect credential contents.
