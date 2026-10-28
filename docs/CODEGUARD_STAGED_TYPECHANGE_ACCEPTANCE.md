@@ -32,3 +32,12 @@ CI must run on Python 3.11 and 3.13. The new symlink fixture is POSIX-only; Wind
 ## Dependencies and release gates
 
 This checkpoint is stacked on PR #116 head `56837f75fe7281614fd805f2a0c83f055528cc01`, which itself depends on PRs #17–#115. It is not independently merge-ready. Issue #5 still requires false-positive/negative measurement on authorized samples, critical review, integration/reconciliation and owner decisions. No auto-merge, approval or issue closure.
+
+
+## Additional audit: unresolved merge conflicts (U)
+
+An isolated synthetic Git reproduction also found that `git diff --cached --name-only --diff-filter=ACMRT -z` omits *unmerged* index entries (status `U`). An unresolved conflict on `.env.production` therefore yielded an empty staged-path inventory even though the sensitive name remained in the Git index. This is a second metadata-only false negative, not proof of a leaked credential.
+
+The staged inventory now includes `U` alongside `A/C/M/R/T` via `--diff-filter=ACMRTU`. A synthetic two-branch merge test creates conflicts for both `.env.production` and `README.md`, verifies that both filenames enter the staged inventory, that only the sensitive filename produces a `possible` finding, that the path SHA-256 is stable, and that neither filename nor synthetic contents appear in JSON reports. After resolving and committing the conflict, staged mode must return no findings.
+
+Unresolved conflicts cannot be committed as-is, but the staged scanner must not claim a clean result solely because the index is conflicted. This change reads only Git path metadata, not merge-stage blobs or worktree conflict contents. The new test requires a local Git executable and remains synthetic/authorized only.
