@@ -347,5 +347,69 @@ class CrossFamilyGitIntegrationTests(unittest.TestCase):
         ), [])
 
 
+    def test_unmerged_git_conflicts_remain_visible_in_staged_inventory(self):
+        # Git reports unresolved merge entries as U, not M. Excluding U
+        # silently produces a clean staged scan for a sensitive conflict.
+        sensitive, benign = ".env.production", "README.md"
+        marker = "SYNTHETIC_UNMERGED_CONFLICT_CONTENT"
+        for name in (sensitive, benign):
+            (self.root / name).write_text(marker + " baseline\n", encoding="utf-8")
+        self.git("add", "--", sensitive, benign)
+        identity = ("-c", "user.name=Fixture", "-c",
+                    "user.email=fixture@example.invalid")
+        self.git(*identity, "commit", "-qm", "synthetic baseline")
+        self.git("checkout", "-qb", "synthetic-left")
+        for name in (sensitive, benign):
+            (self.root / name).write_text(marker + " left\n", encoding="utf-8")
+        self.git("add", "--", sensitive, benign)
+        self.git(*identity, "commit", "-qm", "synthetic left")
+        self.git("checkout", "-qb", "synthetic-right", "HEAD~1")
+        for name in (sensitive, benign):
+            (self.root / name).write_text(marker + " right\n", encoding="utf-8")
+        self.git("add", "--", sensitive, benign)
+        self.git(*identity, "commit", "-qm", "synthetic right")
+
+        merge = subprocess.run(
+            ["git", "-C", str(self.root), "merge", "--no-edit", "synthetic-left"],
+            check=False, capture_output=True,
+        )
+        self.assertNotEqual(merge.returncode, 0)
+        old_filter = subprocess.run(
+            ["git", "-C", str(self.root), "diff", "--cached", "--name-only",
+             "--diff-filter=ACMRT", "-z"],
+            check=True, capture_output=True,
+        )
+        self.assertEqual(old_filter.stdout, b"")
+        context = create_context(self.root, staged=True)
+        self.assertEqual(set(context.staged_paths), {sensitive, benign})
+        findings = run_git_path_checks(context, staged_only=True)
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]["rule_id"], "KLY-GIT-001")
+        self.assertEqual(findings[0]["confidence"], "possible")
+        self.assertEqual(
+            findings[0]["metadata"]["path_sha256"],
+            hashlib.sha256(sensitive.encode()).hexdigest(),
+        )
+        for command in ("staged", "scan"):
+            status, output, errors = self.invoke(command)
+            self.assertEqual(status, EXIT_OK, errors)
+            matched = [finding for finding in json.loads(output)["findings"]
+                       if finding["rule_id"] == "KLY-GIT-001"]
+            self.assertEqual(len(matched), 1)
+            for private in (sensitive, benign, marker):
+                self.assertNotIn(private, output + errors)
+
+        # Once the conflict is resolved and committed, staged mode is empty.
+        for name in (sensitive, benign):
+            (self.root / name).write_text(marker + " resolved\n", encoding="utf-8")
+        self.git("add", "--", sensitive, benign)
+        self.git(*identity, "commit", "-qm", "synthetic resolution")
+        self.assertEqual(create_context(self.root, staged=True).staged_paths, ())
+        self.assertEqual(
+            run_git_path_checks(create_context(self.root, staged=True),
+                                staged_only=True), [],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
