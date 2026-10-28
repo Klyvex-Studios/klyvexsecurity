@@ -438,6 +438,36 @@ class CrossFamilyGitIntegrationTests(unittest.TestCase):
         for private in (source, sensitive, marker):
             self.assertNotIn(private, output + errors)
 
+    def test_staged_rename_away_from_sensitive_name_avoids_stale_false_positive(self):
+        # Git rename status R has two paths, but --name-only emits the current
+        # destination. A former sensitive basename must not remain a finding.
+        sensitive, benign = ".env.production", "README.md"
+        marker = "SYNTHETIC_RENAME_AWAY_CONTENT_NOT_A_SECRET"
+        (self.root / sensitive).write_text(marker, encoding="utf-8")
+        self.git("add", "--", sensitive)
+        self.git("-c", "user.name=Fixture", "-c",
+                 "user.email=fixture@example.invalid", "commit", "-qm", "baseline")
+        self.git("mv", "--", sensitive, benign)
+
+        changed = subprocess.run(
+            ["git", "-C", str(self.root), "diff", "--cached", "--name-status", "-z"],
+            check=True, capture_output=True,
+        ).stdout
+        self.assertTrue(changed.startswith(b"R"), changed)
+        self.assertEqual(create_context(self.root, staged=True).staged_paths,
+                         (benign,))
+        self.assertEqual(run_git_path_checks(
+            create_context(self.root, staged=True), staged_only=True,
+        ), [])
+        self.assertEqual(run_git_path_checks(create_context(self.root)), [])
+        for command in ("staged", "scan"):
+            status, output, errors = self.invoke(command)
+            self.assertEqual(status, EXIT_OK, errors)
+            self.assertFalse(any(f["rule_id"] == "KLY-GIT-001"
+                                 for f in json.loads(output)["findings"]))
+            for private in (sensitive, benign, marker):
+                self.assertNotIn(private, output + errors)
+
     def test_staged_deletion_does_not_re_report_removed_sensitive_name(self):
         # D is intentionally excluded: a deleted file is absent from the
         # current index. Historical Git exposure requires separate analysis.
