@@ -138,12 +138,13 @@ MAX_STAGED_PATH_RECORDS = 100_000
 
 def _bounded_staged_output(root: Path) -> bytes:
     """Read only staged filenames, with fixed memory/time and sanitized errors."""
-    # Include Git type changes (T), e.g. a staged regular-file -> symlink
-    # conversion. Excluding T silently missed sensitive filenames in staged mode.
+    # Include Git type changes (T) and unresolved merge conflicts (U).
+    # Without either status, sensitive staged filenames can silently disappear
+    # from the inventory. Only names are read; no conflict blobs are inspected.
     try:
         process = subprocess.Popen(
             ["git", "-C", str(root), "diff", "--cached", "--name-only",
-             "--diff-filter=ACMRT", "-z"],
+             "--diff-filter=ACMRTU", "-z"],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
