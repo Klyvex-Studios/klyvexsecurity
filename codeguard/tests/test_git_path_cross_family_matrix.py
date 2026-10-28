@@ -455,7 +455,7 @@ class CrossFamilyGitIntegrationTests(unittest.TestCase):
              "--diff-filter=D", "-z"],
             check=True, capture_output=True,
         )
-        self.assertEqual(deleted.stdout, sensitive.encode() + b"\\0")
+        self.assertEqual(deleted.stdout, sensitive.encode() + b"\0")
         self.assertEqual(create_context(self.root, staged=True).staged_paths, ())
         self.assertEqual(run_git_path_checks(
             create_context(self.root, staged=True), staged_only=True,
