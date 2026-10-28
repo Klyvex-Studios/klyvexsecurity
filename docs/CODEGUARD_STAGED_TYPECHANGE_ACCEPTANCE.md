@@ -50,3 +50,9 @@ The staged filename inventory is intentionally scoped to paths **present or chan
 - A staged deletion of a previously tracked `.env.production` is visible under Git status `D`, but it must **not** be re-reported as a currently staged sensitive file: the path is absent from the current index. Full-snapshot scanning also must not report that removed path. A historical credential exposure is **not cleared** by deleting or renaming a file; history scanning and remediation remain outside this metadata-only checkpoint.
 
 These are synthetic regression boundaries, not real-world precision/recall measurements. They do not enable content scanning, follow symlinks, inspect Git history, or change the default CI threshold. Critical review, authorized false-positive measurement, and stacked-PR integration remain required before Issue #5 acceptance.
+
+## Rename-away false-positive boundary (2026-10-28)
+
+A synthetic Git regression now covers the inverse of renaming a benign file into a sensitive filename. When an already tracked `.env.production` is renamed to benign `README.md`, Git reports an `R` status with both source and destination, but `git diff --cached --name-only --diff-filter=ACMRTU -z` reports only the destination. The current index no longer contains the sensitive name. Staged and full-snapshot filename scanning must therefore produce **no** `KLY-GIT-001` finding, and CLI JSON must not reveal either filename or the synthetic marker. The test checks Git's rename status explicitly, the staged inventory, both scanner modes, CLI output and privacy. This is a false-positive boundary test, **not** evidence that earlier Git history was scrubbed; past commits may still contain the original file and require separate remediation.
+
+This change is test/documentation-only and does not modify production scanner logic or promote default-off content heuristics. It must pass both Python CI versions on the final PR head before acceptance.
