@@ -41,3 +41,12 @@ An isolated synthetic Git reproduction also found that `git diff --cached --name
 The staged inventory now includes `U` alongside `A/C/M/R/T` via `--diff-filter=ACMRTU`. A synthetic two-branch merge test creates conflicts for both `.env.production` and `README.md`, verifies that both filenames enter the staged inventory, that only the sensitive filename produces a `possible` finding, that the path SHA-256 is stable, and that neither filename nor synthetic contents appear in JSON reports. After resolving and committing the conflict, staged mode must return no findings.
 
 Unresolved conflicts cannot be committed as-is, but the staged scanner must not claim a clean result solely because the index is conflicted. This change reads only Git path metadata, not merge-stage blobs or worktree conflict contents. The new test requires a local Git executable and remains synthetic/authorized only.
+
+## Rename and deletion boundary regression (2026-10-28)
+
+The staged filename inventory is intentionally scoped to paths **present or changed in the current Git index**, not all filenames ever recorded in repository history. Two additional synthetic tests pin this boundary:
+
+- A Git-tracked benign file renamed into `.env.production` must appear in staged metadata as the **destination** and produce one possible-confidence `KLY-GIT-001` finding. Neither source/destination filename nor synthetic contents may appear in JSON output.
+- A staged deletion of a previously tracked `.env.production` is visible under Git status `D`, but it must **not** be re-reported as a currently staged sensitive file: the path is absent from the current index. Full-snapshot scanning also must not report that removed path. A historical credential exposure is **not cleared** by deleting or renaming a file; history scanning and remediation remain outside this metadata-only checkpoint.
+
+These are synthetic regression boundaries, not real-world precision/recall measurements. They do not enable content scanning, follow symlinks, inspect Git history, or change the default CI threshold. Critical review, authorized false-positive measurement, and stacked-PR integration remain required before Issue #5 acceptance.
