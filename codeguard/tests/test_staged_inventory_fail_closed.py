@@ -16,6 +16,11 @@ class StagedInventoryFailClosedTests(unittest.TestCase):
             with self.assertRaisesRegex(CodeGuardError, "Malformed local staged-path inventory"):
                 staged_paths_for(Path("."))
 
+    def test_leading_empty_record_is_rejected(self):
+        with patch("codeguard.core._bounded_staged_output", return_value=b"\0.env.production\0"):
+            with self.assertRaisesRegex(CodeGuardError, "Malformed local staged-path inventory"):
+                staged_paths_for(Path("."))
+
 
 if __name__ == "__main__":
     unittest.main()
