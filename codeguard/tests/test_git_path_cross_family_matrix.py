@@ -411,5 +411,64 @@ class CrossFamilyGitIntegrationTests(unittest.TestCase):
         )
 
 
+    def test_staged_rename_into_sensitive_name_is_detected(self):
+        # A Git rename must be classified by its destination filename, not
+        # silently skipped or attributed to the old benign name.
+        source, sensitive = "safe-notes.txt", ".env.production"
+        marker = "SYNTHETIC_RENAME_CONTENT_NOT_A_SECRET"
+        (self.root / source).write_text(marker, encoding="utf-8")
+        self.git("add", "--", source)
+        self.git("-c", "user.name=Fixture", "-c",
+                 "user.email=fixture@example.invalid", "commit", "-qm", "baseline")
+        self.git("mv", "--", source, sensitive)
+
+        context = create_context(self.root, staged=True)
+        self.assertEqual(context.staged_paths, (sensitive,))
+        findings = run_git_path_checks(context, staged_only=True)
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]["rule_id"], "KLY-GIT-001")
+        self.assertEqual(findings[0]["confidence"], "possible")
+        self.assertEqual(findings[0]["metadata"]["path_sha256"],
+                         hashlib.sha256(sensitive.encode()).hexdigest())
+        status, output, errors = self.invoke("staged")
+        self.assertEqual(status, EXIT_OK, errors)
+        matched = [f for f in json.loads(output)["findings"]
+                   if f["rule_id"] == "KLY-GIT-001"]
+        self.assertEqual(len(matched), 1)
+        for private in (source, sensitive, marker):
+            self.assertNotIn(private, output + errors)
+
+    def test_staged_deletion_does_not_re_report_removed_sensitive_name(self):
+        # D is intentionally excluded: a deleted file is absent from the
+        # current index. Historical Git exposure requires separate analysis.
+        sensitive, benign = ".env.production", "README.md"
+        marker = "SYNTHETIC_DELETION_CONTENT_NOT_A_SECRET"
+        for name in (sensitive, benign):
+            (self.root / name).write_text(marker, encoding="utf-8")
+        self.git("add", "--", sensitive, benign)
+        self.git("-c", "user.name=Fixture", "-c",
+                 "user.email=fixture@example.invalid", "commit", "-qm", "baseline")
+        self.git("rm", "-q", "--", sensitive)
+
+        deleted = subprocess.run(
+            ["git", "-C", str(self.root), "diff", "--cached", "--name-only",
+             "--diff-filter=D", "-z"],
+            check=True, capture_output=True,
+        )
+        self.assertEqual(deleted.stdout, sensitive.encode() + b"\\0")
+        self.assertEqual(create_context(self.root, staged=True).staged_paths, ())
+        self.assertEqual(run_git_path_checks(
+            create_context(self.root, staged=True), staged_only=True,
+        ), [])
+        self.assertEqual(run_git_path_checks(create_context(self.root)), [])
+        for command in ("staged", "scan"):
+            status, output, errors = self.invoke(command)
+            self.assertEqual(status, EXIT_OK, errors)
+            self.assertFalse(any(f["rule_id"] == "KLY-GIT-001"
+                                 for f in json.loads(output)["findings"]))
+            self.assertNotIn(sensitive, output + errors)
+            self.assertNotIn(marker, output + errors)
+
+
 if __name__ == "__main__":
     unittest.main()
