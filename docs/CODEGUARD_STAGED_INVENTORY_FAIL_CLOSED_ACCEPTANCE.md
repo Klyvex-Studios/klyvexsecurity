@@ -4,12 +4,13 @@
 
 The staged filename reader treats Git's NUL-delimited output as untrusted local metadata. A malformed stream must not be silently normalized into a partial list, because that could produce a false clean scan.
 
-This checkpoint adds synthetic unit coverage for two malformed cases:
+This checkpoint adds synthetic unit coverage for three malformed cases:
 
 - a non-empty stream without its terminating NUL;
-- an empty record between filenames.
+- an empty record between filenames;
+- a leading empty record before the first filename.
 
-Both cases must raise the fixed, sanitized `Malformed local staged-path inventory.` error.
+All cases must raise the fixed, sanitized `Malformed local staged-path inventory.` error.
 
 ## Security boundary
 
