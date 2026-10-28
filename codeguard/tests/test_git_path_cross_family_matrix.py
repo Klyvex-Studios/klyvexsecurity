@@ -370,7 +370,7 @@ class CrossFamilyGitIntegrationTests(unittest.TestCase):
         self.git(*identity, "commit", "-qm", "synthetic right")
 
         merge = subprocess.run(
-            ["git", "-C", str(self.root), "merge", "--no-edit", "synthetic-left"],
+            ["git", "-C", str(self.root), *identity, "merge", "--no-edit", "synthetic-left"],
             check=False, capture_output=True,
         )
         self.assertNotEqual(merge.returncode, 0)
