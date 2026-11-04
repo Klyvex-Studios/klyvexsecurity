@@ -83,7 +83,7 @@ jobs:
               const copilot = reviews.filter(r => /^copilot-pull-request-reviewer(?:\[bot\])?$/i.test(r.user?.login || ''))
                 .sort((a, b) => Date.parse(a.submitted_at || 0) - Date.parse(b.submitted_at || 0))
                 .at(-1);
-              const copilotUnavailable = copilot && /quota|unable to review|could not review|not available/i.test(copilot.body || '');
+              const copilotUnavailable = copilot && /quota|insufficient remaining|unable to review|could not review|review unavailable|not available/i.test(copilot.body || '');
               const copilotCurrent = Boolean(copilot && !copilotUnavailable && copilot.commit_id === pr.head.sha);
               const ciState = cliBad ? 'FAILED' : cliPass ? 'PASS' : 'unverified / not applicable';
               const gateState = gate?.state || 'not reported';
