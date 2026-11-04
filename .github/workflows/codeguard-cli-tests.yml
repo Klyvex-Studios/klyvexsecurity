@@ -31,8 +31,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Install CLI and validator
-        run: python -m pip install -e . "jsonschema>=4.23,<5"
+      - name: Install CLI, schema validator, and pinned static analyzer
+        run: python -m pip install -e . "jsonschema>=4.23,<5" "ruff==0.17.3"
+      - name: Verify installed dependencies
+        run: python -m pip check
+      - name: Compile Python source without executing it
+        run: python -m compileall -q codeguard scripts
+      - name: Check syntax and critical Python errors independently of Copilot
+        run: ruff check --select E9,F63,F7,F82 codeguard scripts
       - name: Validate shared JSON schemas
         run: python scripts/validate_schemas.py
       - name: Test CodeGuard CLI
