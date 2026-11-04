@@ -1,0 +1,110 @@
+name: Klyvex independent PR quality audit
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review]
+  schedule:
+    - cron: '41 */12 * * *'
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Audit this PR number, or 0 for every open PR
+        type: number
+        default: 0
+
+# No untrusted PR source is ever checked out or executed by this workflow.
+permissions:
+  contents: read
+  pull-requests: read
+  checks: read
+  statuses: read
+
+jobs:
+  audit-prs:
+    if: >-
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Compare PR heads against recorded CI and stacked dependencies
+        uses: actions/github-script@v8
+        env:
+          AUDIT_PR: ${{ github.event_name == 'workflow_dispatch' && inputs.pr_number || 0 }}
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const requested = Number(process.env.AUDIT_PR || 0);
+            if (!Number.isSafeInteger(requested) || requested < 0) {
+              core.setFailed('Invalid PR number');
+              return;
+            }
+            const all = await github.paginate(github.rest.pulls.list, {
+              owner, repo, state: 'open', per_page: 100,
+            });
+            const byBranch = new Map(all.map(pr => [pr.head.ref, pr]));
+            let selected = all;
+            if (context.eventName === 'pull_request_target') {
+              selected = all.filter(pr => pr.number === context.payload.pull_request?.number);
+            } else if (requested !== 0) {
+              selected = all.filter(pr => pr.number === requested);
+            }
+            const rows = [];
+            let failed = 0;
+            let gaps = 0;
+            for (const pr of selected.sort((a, b) => a.number - b.number)) {
+              let checks;
+              let reviews;
+              let statuses;
+              try {
+                const [checkResponse, reviewResponse, statusResponse] = await Promise.all([
+                  github.rest.checks.listForRef({ owner, repo, ref: pr.head.sha, per_page: 100 }),
+                  github.paginate(github.rest.pulls.listReviews, {
+                    owner, repo, pull_number: pr.number, per_page: 100,
+                  }),
+                  github.rest.repos.getCombinedStatusForRef({ owner, repo, ref: pr.head.sha }),
+                ]);
+                checks = checkResponse.data.check_runs || [];
+                reviews = reviewResponse;
+                statuses = statusResponse.data.statuses || [];
+              } catch (error) {
+                rows.push([String(pr.number), pr.head.sha.slice(0, 10), 'ERROR', 'Cannot verify: ' +
+                  String(error.message || 'GitHub API error').replace(/[\r\n]/g, ' ').slice(0, 90)]);
+                gaps += 1;
+                continue;
+              }
+
+              const predecessor = byBranch.get(pr.base.ref);
+              const stackDrift = Boolean(predecessor && predecessor.head.sha !== pr.base.sha);
+              const cli = checks.filter(c => /cli \(|CodeGuard CLI tests/i.test(c.name || ''));
+              const cliBad = cli.some(c => c.conclusion === 'failure' || c.conclusion === 'timed_out');
+              const cliPass = cli.length >= 2 && cli.every(c => c.conclusion === 'success');
+              const gate = statuses.find(s => s.context === 'klyvex/critical-review');
+              const copilot = reviews.filter(r => /^copilot-pull-request-reviewer(?:\[bot\])?$/i.test(r.user?.login || ''))
+                .sort((a, b) => Date.parse(a.submitted_at || 0) - Date.parse(b.submitted_at || 0))
+                .at(-1);
+              const copilotUnavailable = copilot && /quota|unable to review|could not review|not available/i.test(copilot.body || '');
+              const copilotCurrent = Boolean(copilot && !copilotUnavailable && copilot.commit_id === pr.head.sha);
+              const ciState = cliBad ? 'FAILED' : cliPass ? 'PASS' : 'unverified / not applicable';
+              const gateState = gate?.state || 'not reported';
+              const reviewState = copilotUnavailable ? 'quota/unavailable'
+                : copilotCurrent ? 'review received' : 'awaiting/current-head review';
+              if (cliBad || stackDrift) failed += 1;
+              if (!cli.length || !gate || !copilotCurrent) gaps += 1;
+              rows.push([
+                String(pr.number), pr.head.sha.slice(0, 10),
+                ciState,
+                (stackDrift ? 'stack BASE MISMATCH; ' : '') + 'gate=' + gateState +
+                '; Copilot=' + reviewState + '; human/integration pending',
+              ]);
+            }
+            await core.summary.addHeading('Independent Klyvex PR audit')
+              .addRaw('Audited: ' + selected.length + ' open PRs. CI/stack failures: ' + failed +
+                '. Missing checks or unresolved review gaps: ' + gaps + '.\n')
+              .addRaw('Read-only metadata/CI audit; does not run PR code or replace CodeGuard CLI tests, human review, full-model testing, or release gates.\n')
+              .addTable([
+                [{data:'PR',header:true},{data:'Head',header:true},
+                 {data:'CLI',header:true},{data:'Other gates',header:true}],
+                ...rows,
+              ]).write();
+            if (failed) core.setFailed('At least one PR has a failing CLI check or a stacked-base inconsistency.');
+            if (selected.length === 0) core.warning('No matching open PR found.');
