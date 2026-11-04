@@ -8,6 +8,7 @@ on:
       - 'specification/**'
       - 'scripts/validate_schemas.py'
       - '.github/workflows/codeguard-cli-tests.yml'
+      - 'docs/CODEGUARD_STAGED_INVENTORY_FAIL_CLOSED_ACCEPTANCE.md'
   pull_request:
     paths:
       - 'codeguard/**'
@@ -15,6 +16,7 @@ on:
       - 'specification/**'
       - 'scripts/validate_schemas.py'
       - '.github/workflows/codeguard-cli-tests.yml'
+      - 'docs/CODEGUARD_STAGED_INVENTORY_FAIL_CLOSED_ACCEPTANCE.md'
 
 permissions:
   contents: read
