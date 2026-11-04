@@ -330,7 +330,9 @@ jobs:
                   rows.push([String(number), 'skip', 'PR not found']);
                   continue;
                 }
-                throw error;
+                rows.push([String(number), 'failed', 'PR lookup failed: ' + String(error.message || 'Unknown API error').slice(0, 150)]);
+                failed = true;
+                break;
               }
               if (pr.state !== 'open') {
                 rows.push([String(number), 'skip', 'Not open']);
