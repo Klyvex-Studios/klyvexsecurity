@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Compare PR heads against recorded CI and stacked dependencies
-        uses: actions/github-script@v8
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8 pinned
         env:
           AUDIT_PR: ${{ github.event_name == 'workflow_dispatch' && inputs.pr_number || 0 }}
         with:
