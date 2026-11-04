@@ -196,7 +196,8 @@ jobs:
       statuses: write
     if: >-
       github.event_name == 'pull_request_review' &&
-      github.event.review.user.login == 'copilot-pull-request-reviewer[bot]'
+      (github.event.review.user.login == 'copilot-pull-request-reviewer' ||
+       github.event.review.user.login == 'copilot-pull-request-reviewer[bot]')
     runs-on: ubuntu-latest
     steps:
       - name: Record Copilot review result and update gate comment
@@ -227,7 +228,8 @@ jobs:
             );
 
             const copilotComments = comments.filter(comment =>
-              comment.user?.login === 'copilot-pull-request-reviewer[bot]' &&
+              (comment.user?.login === 'copilot-pull-request-reviewer' ||
+               comment.user?.login === 'copilot-pull-request-reviewer[bot]') &&
               (!comment.commit_id || comment.commit_id === sha)
             );
 
