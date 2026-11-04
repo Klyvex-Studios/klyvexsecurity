@@ -52,6 +52,9 @@ function fixture({reviews = [], comments = [], mode = 'all_open', dryRun = 'true
 test('allows 20 requests but rejects unbounded batches', () => {
   assert.equal(helpers.parseInputs({BATCH_MAX_REQUESTS: '20'}).maxRequests, 20);
   assert.throws(() => helpers.parseInputs({BATCH_MAX_REQUESTS: '21'}));
+  assert.equal(helpers.parseInputs({BATCH_MODE: 'range', BATCH_START_PR: '17', BATCH_END_PR: '36'}).mode, 'range');
+  assert.throws(() => helpers.parseInputs({BATCH_MODE: 'range', BATCH_START_PR: '17', BATCH_END_PR: '37'}));
+  assert.equal(helpers.parseInputs({BATCH_MODE: 'all_open', BATCH_START_PR: '17', BATCH_END_PR: '1000'}).mode, 'all_open');
 });
 test('detects Lite Copilot reviewer login and quota failures', () => {
   assert.equal(helpers.isCopilot('copilot-pull-request-reviewer[bot]'), true);
