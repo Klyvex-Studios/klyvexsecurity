@@ -5,6 +5,10 @@ on:
     types: [opened, reopened, synchronize, ready_for_review, labeled]
   pull_request_review:
     types: [submitted]
+  pull_request:
+    paths:
+      - '.github/scripts/copilot-review-sweep.*'
+      - '.github/workflows/request-critical-copilot-review.yml'
   schedule:
     # Run a small, idempotent sweep every three hours after integration on main.
     - cron: '17 */3 * * *'
@@ -316,3 +320,17 @@ jobs:
           github-token: ${{ github.token }}
           script: |
             await require('./.github/scripts/copilot-review-sweep.cjs')({ github, context, core });
+
+  validate-review-sweep:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check review scheduler syntax
+        run: node --check .github/scripts/copilot-review-sweep.cjs
+      - name: Run review scheduler regression tests
+        run: node --test .github/scripts/copilot-review-sweep.test.cjs
