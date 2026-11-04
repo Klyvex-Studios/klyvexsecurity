@@ -1,0 +1,64 @@
+name: Klyvex independent quality gate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: independent-quality-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python-quality:
+    name: Independent Python checks (${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.11', '3.13']
+    steps:
+      - name: Check out the exact proposed commit
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e . "jsonschema>=4.23,<5"
+      - name: Compile Python sources
+        run: python -m compileall -q codeguard scripts
+      - name: Validate shared JSON schemas
+        run: python scripts/validate_schemas.py
+      - name: Run CodeGuard regression tests
+        run: python -m unittest discover -s codeguard/tests -v
+      - name: Verify CLI JSON outputs
+        run: |
+          klyvex scan --project . --format json
+          klyvex ci --project . --format json
+
+  workflow-security:
+    name: Workflow security lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out exact proposed commit
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run zizmor GitHub Actions security audit
+        uses: zizmorcore/zizmor-action@v0.3.0
+        with:
+          advanced-security: false
+          persona: pedantic
+          min-severity: high
+          min-confidence: high
