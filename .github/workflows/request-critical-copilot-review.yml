@@ -42,17 +42,19 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
-  issues: write
-  statuses: write
 
 jobs:
   request-review:
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      statuses: write
     if: github.event_name == 'pull_request_target'
     runs-on: ubuntu-latest
     steps:
       - name: Detect critical changes and request automated review
-        uses: actions/github-script@v8
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8 pinned
         with:
           script: |
             const marker = '<!-- klyvex-critical-review-gate -->';
@@ -187,13 +189,18 @@ jobs:
               .write();
 
   record-review-result:
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      statuses: write
     if: >-
       github.event_name == 'pull_request_review' &&
       github.event.review.user.login == 'copilot-pull-request-reviewer[bot]'
     runs-on: ubuntu-latest
     steps:
       - name: Record Copilot review result and update gate comment
-        uses: actions/github-script@v8
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8 pinned
         with:
           script: |
             const marker = '<!-- klyvex-critical-review-gate -->';
@@ -301,14 +308,14 @@ jobs:
       cancel-in-progress: false
     steps:
       - name: Checkout trusted default-branch sweep code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 pinned
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
       - name: Run sweep self-tests before using a write-scoped token
         run: node --test .github/scripts/copilot-review-sweep.test.cjs
       - name: Preview or request bounded Copilot re-reviews
-        uses: actions/github-script@v8
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8 pinned
         env:
           BATCH_MODE: ${{ github.event_name == 'schedule' && 'all_open' || inputs.mode }}
           BATCH_START_PR: ${{ inputs.start_pr }}
@@ -327,7 +334,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 pinned
         with:
           persist-credentials: false
       - name: Check review scheduler syntax
