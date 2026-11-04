@@ -35,8 +35,10 @@ function parseInputs(env) {
   const maxRequests = Number(env.BATCH_MAX_REQUESTS || '10');
   if (!['all_open', 'range'].includes(mode)
       || ![start, end, maxRequests].every(Number.isSafeInteger)
-      || start < 1 || end < start || maxRequests < 1 || maxRequests > MAX_PER_RUN) {
-    throw new Error('Invalid review-sweep inputs: mode must be all_open/range, PR range positive and max_requests 1-20');
+      || start < 1 || end < start
+      || (mode === 'range' && end - start + 1 > MAX_PER_RUN)
+      || maxRequests < 1 || maxRequests > MAX_PER_RUN) {
+    throw new Error('Invalid review-sweep inputs: mode must be all_open/range, PR range must cover at most 20 numbers; max_requests must be 1-20');
   }
   return {
     mode, start, end, maxRequests,
