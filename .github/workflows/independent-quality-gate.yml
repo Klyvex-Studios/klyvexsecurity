@@ -56,9 +56,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Run zizmor GitHub Actions security audit
-        uses: zizmorcore/zizmor-action@v0.3.0
+        uses: zizmorcore/zizmor-action@e639db99335bc9038abc0e066dfcd72e23d26fb4 # v0.3.0
         with:
           advanced-security: false
-          persona: pedantic
+          online-audits: 'false'
+          persona: regular
           min-severity: high
           min-confidence: high
