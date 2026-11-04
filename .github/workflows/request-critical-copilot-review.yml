@@ -5,31 +5,34 @@ on:
     types: [opened, reopened, synchronize, ready_for_review, labeled]
   pull_request_review:
     types: [submitted]
+  schedule:
+    # Run a small, idempotent sweep every three hours after integration on main.
+    - cron: '17 */3 * * *'
   workflow_dispatch:
     inputs:
+      mode:
+        description: Discover all open PRs or review a selected PR number range
+        type: choice
+        options: [all_open, range]
+        default: all_open
       start_pr:
-        description: First PR number in the batch
-        required: true
+        description: Starting PR number for range mode
         type: number
-        default: 117
+        default: 17
       end_pr:
-        description: Last PR number in the batch (at most 10 PRs per run)
-        required: true
+        description: Ending PR number for range mode
         type: number
         default: 118
       max_requests:
-        description: Maximum Copilot requests (1-10; defaults to a single pilot)
-        required: true
+        description: At most 20 review requests in one run (scheduled runs use 10)
         type: number
-        default: 1
+        default: 10
       only_quota_failed:
-        description: Only retry PRs where the latest Copilot review reported quota or unavailability
-        required: true
+        description: Only target previously quota-blocked PRs
         type: boolean
-        default: true
+        default: false
       dry_run:
-        description: Preview eligible PRs without requesting any reviews
-        required: true
+        description: Preview selected PRs without sending review requests
         type: boolean
         default: true
 
@@ -281,120 +284,35 @@ jobs:
             }
 
   manual-copilot-review-batch:
-    if: github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    if: >-
+      (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: write
+      issues: write
     concurrency:
       group: klyvex-copilot-review-batch
       cancel-in-progress: false
     steps:
+      - name: Checkout trusted default-branch sweep code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Run sweep self-tests before using a write-scoped token
+        run: node --test .github/scripts/copilot-review-sweep.test.cjs
       - name: Preview or request bounded Copilot re-reviews
         uses: actions/github-script@v8
         env:
+          BATCH_MODE: ${{ github.event_name == 'schedule' && 'all_open' || inputs.mode }}
           BATCH_START_PR: ${{ inputs.start_pr }}
           BATCH_END_PR: ${{ inputs.end_pr }}
-          BATCH_MAX_REQUESTS: ${{ inputs.max_requests }}
-          BATCH_ONLY_QUOTA_FAILED: ${{ inputs.only_quota_failed }}
-          BATCH_DRY_RUN: ${{ inputs.dry_run }}
+          BATCH_MAX_REQUESTS: ${{ github.event_name == 'schedule' && '10' || inputs.max_requests }}
+          BATCH_ONLY_QUOTA_FAILED: ${{ github.event_name == 'schedule' && 'false' || inputs.only_quota_failed }}
+          BATCH_DRY_RUN: ${{ github.event_name == 'schedule' && 'false' || inputs.dry_run }}
         with:
           github-token: ${{ github.token }}
           script: |
-            const owner = context.repo.owner;
-            const repo = context.repo.repo;
-            const start = Number(process.env.BATCH_START_PR);
-            const end = Number(process.env.BATCH_END_PR);
-            const maxRequests = Number(process.env.BATCH_MAX_REQUESTS);
-            const dryRun = process.env.BATCH_DRY_RUN === 'true';
-            const onlyQuotaFailed = process.env.BATCH_ONLY_QUOTA_FAILED === 'true';
-            if (![start, end, maxRequests].every(Number.isSafeInteger) ||
-                start < 1 || end < start || end - start + 1 > 10 ||
-                maxRequests < 1 || maxRequests > 10) {
-              core.setFailed('Invalid inputs: PR range must contain 1-10 positive numbers and max_requests must be 1-10.');
-              return;
-            }
-            
-            function isCopilot(login) {
-              return /^copilot-pull-request-reviewer(?:\[bot\])?$/i.test(login || '');
-            }
-            const rows = [];
-            let requests = 0;
-            let failed = false;
-            for (let number = start; number <= end; number++) {
-              let pr;
-              try {
-                ({ data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: number }));
-              } catch (error) {
-                if (error.status === 404) {
-                  rows.push([String(number), 'skip', 'PR not found']);
-                  continue;
-                }
-                rows.push([String(number), 'failed', 'PR lookup failed: ' + String(error.message || 'Unknown API error').slice(0, 150)]);
-                failed = true;
-                break;
-              }
-              if (pr.state !== 'open') {
-                rows.push([String(number), 'skip', 'Not open']);
-                continue;
-              }
-              if ((pr.requested_reviewers || []).some(r => isCopilot(r.login))) {
-                rows.push([String(number), 'skip', 'Copilot review already requested']);
-                continue;
-              }
-            
-              let reviews;
-              try {
-                reviews = await github.paginate(github.rest.pulls.listReviews, {
-                  owner, repo, pull_number: number, per_page: 100,
-                });
-              } catch (error) {
-                rows.push([String(number), 'failed', 'Review lookup failed: ' + String(error.message || 'Unknown API error').slice(0, 150)]);
-                failed = true;
-                break;
-              }
-              const copilotReviews = reviews.filter(r => isCopilot(r.user?.login));
-              const latest = copilotReviews[copilotReviews.length - 1];
-              const quotaFailure = latest && /quota|insufficient|unable to review|could not review|review unavailable|not available/i.test(latest.body || '');
-              if (onlyQuotaFailed && !quotaFailure) {
-                rows.push([String(number), 'skip', 'No latest Copilot quota/unavailability result']);
-                continue;
-              }
-              if (requests >= maxRequests) {
-                rows.push([String(number), 'skip', 'Batch request limit reached']);
-                continue;
-              }
-              requests += 1;
-              if (dryRun) {
-                rows.push([String(number), 'preview', 'Eligible; no API mutation']);
-                continue;
-              }
-            
-              try {
-                if (!pr.node_id) throw new Error('PR GraphQL node ID unavailable');
-                await github.graphql(
-                  'mutation($id: ID!) { requestReviewsByLogin(input: { pullRequestId: $id, botLogins: ["copilot-pull-request-reviewer"] }) { pullRequest { number } } }',
-                  { id: pr.node_id },
-                );
-                rows.push([String(number), 'requested', 'GitHub accepted the GraphQL request; review completion unverified']);
-              } catch (error) {
-                rows.push([String(number), 'failed', String(error.message || 'Unknown API error').slice(0, 180)]);
-                failed = true;
-                break; // Stop instead of spending additional quota on an unknown failure.
-              }
-            }
-            
-            await core.summary
-              .addHeading('Copilot review batch')
-              .addRaw('Dry run: ' + dryRun + '; only previously quota-blocked: ' + onlyQuotaFailed + '\n')
-              .addRaw('Review effort is determined by Copilot settings; this API does not enforce Lite.\n')
-              .addTable([
-                [{ data: 'PR', header: true }, { data: 'Result', header: true }, { data: 'Details', header: true }],
-                ...rows,
-              ])
-              .addRaw('\nAPI acceptance is not proof that Copilot performed a review. Check PR reviews before the next batch.\n')
-              .write();
-            
-            if (failed) {
-              core.setFailed('A Copilot re-review request failed. See the batch summary; no further PRs were attempted.');
-            }
+            await require('./.github/scripts/copilot-review-sweep.cjs')({ github, context, core });
