@@ -281,7 +281,7 @@ jobs:
             }
 
   manual-copilot-review-batch:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -299,7 +299,7 @@ jobs:
           BATCH_ONLY_QUOTA_FAILED: ${{ inputs.only_quota_failed }}
           BATCH_DRY_RUN: ${{ inputs.dry_run }}
         with:
-          github-token: ${{ secrets.KLYVEX_COPILOT_REVIEW_TOKEN || github.token }}
+          github-token: ${{ github.token }}
           script: |
             const owner = context.repo.owner;
             const repo = context.repo.repo;
@@ -341,12 +341,19 @@ jobs:
                 continue;
               }
             
-              const reviews = await github.paginate(github.rest.pulls.listReviews, {
-                owner, repo, pull_number: number, per_page: 100,
-              });
+              let reviews;
+              try {
+                reviews = await github.paginate(github.rest.pulls.listReviews, {
+                  owner, repo, pull_number: number, per_page: 100,
+                });
+              } catch (error) {
+                rows.push([String(number), 'failed', 'Review lookup failed: ' + String(error.message || 'Unknown API error').slice(0, 150)]);
+                failed = true;
+                break;
+              }
               const copilotReviews = reviews.filter(r => isCopilot(r.user?.login));
               const latest = copilotReviews[copilotReviews.length - 1];
-              const quotaFailure = latest && /quota|insufficient|unable to review|could not review|review unavailable/i.test(latest.body || '');
+              const quotaFailure = latest && /quota|insufficient|unable to review|could not review|review unavailable|not available/i.test(latest.body || '');
               if (onlyQuotaFailed && !quotaFailure) {
                 rows.push([String(number), 'skip', 'No latest Copilot quota/unavailability result']);
                 continue;
