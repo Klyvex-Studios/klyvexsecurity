@@ -41,8 +41,8 @@ class GitPathScannerTests(unittest.TestCase):
         code, output, errors = self.invoke("scan")
         self.assertEqual(code, EXIT_OK)
         data = json.loads(output)
-        self.assertEqual(data["finding_count"], 1)
-        finding = data["findings"][0]
+        self.assertEqual(data["finding_count"], 2)
+        finding = next(item for item in data["findings"] if item["rule_id"] == "KLY-GIT-001")
         self.assertEqual(finding["rule_id"], "KLY-GIT-001")
         self.assertEqual(finding["confidence"], "possible")
         self.assertEqual(finding["severity"], "high")
@@ -87,7 +87,7 @@ class GitPathScannerTests(unittest.TestCase):
         self.assertEqual(run_git_path_checks(create_context(self.root)), [])
         code, output, _ = self.invoke("scan")
         self.assertEqual(code, EXIT_OK)
-        self.assertEqual(json.loads(output)["finding_count"], 0)
+        self.assertEqual([item["rule_id"] for item in json.loads(output)["findings"]], ["KLY-GIT-002"])
 
     def test_backup_and_log_patterns_have_lower_confidence(self):
         for name in ("fixture.sql", "fixture.log"):
@@ -163,8 +163,10 @@ class GitPathScannerTests(unittest.TestCase):
         code, output, errors = self.invoke("scan")
         self.assertEqual(code, EXIT_OK)
         findings = json.loads(output)["findings"]
-        self.assertEqual(len(findings), 1)
-        self.assertEqual(findings[0]["severity"], "high")
+        self.assertEqual(len(findings), 2)
+        filename_findings = [item for item in findings if item["rule_id"] == "KLY-GIT-001"]
+        self.assertEqual(len(filename_findings), 1)
+        self.assertEqual(filename_findings[0]["severity"], "high")
         for name in samples + (".env.examplex",):
             self.assertNotIn(name, output + errors)
         self.assertEqual(output, self.invoke("scan")[1])
