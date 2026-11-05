@@ -20,7 +20,8 @@ SKIP_DIRS = {".git", "node_modules", "vendor", ".venv", "dist", "build", "__pyca
 RESULTS: list[dict[str, object]] = []
 
 
-def files(suffixes: tuple[str, ...], folder: Path = ROOT) -> list[Path]:
+def files(suffixes: tuple[str, ...], folder: Path | None = None) -> list[Path]:
+    folder = ROOT if folder is None else folder
     return sorted(
         p for p in folder.rglob("*")
         if p.is_file() and p.suffix in suffixes
