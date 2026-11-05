@@ -193,5 +193,20 @@ class GitPathScannerTests(unittest.TestCase):
         self.assertEqual(output, self.invoke("scan")[1])
 
 
+    def test_sensitive_artifact_staged_only_redacts_path(self):
+        nested = self.root / "nested"
+        nested.mkdir()
+        path = nested / "client.p12"
+        path.write_text("SYNTHETIC_STAGED_CONTENT", encoding="utf-8")
+        self.git("add", "nested/client.p12")
+        code, output, errors = self.invoke("staged")
+        self.assertEqual(code, EXIT_OK)
+        findings = [f for f in json.loads(output)["findings"] if f["rule_id"] == "KLY-GIT-001"]
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]["severity"], "high")
+        self.assertNotIn("nested/client.p12", output + errors)
+        self.assertNotIn("SYNTHETIC_STAGED_CONTENT", output + errors)
+
+
 if __name__ == "__main__":
     unittest.main()
