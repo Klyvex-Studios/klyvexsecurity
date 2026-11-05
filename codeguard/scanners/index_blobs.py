@@ -29,11 +29,16 @@ def regular_index_blobs(context: ScanContext, *, staged_only: bool = False) -> t
     # The shared Git runner still buffers output; this bounds subsequent parsing.
     if len(result.stdout) > MAX_INDEX_OUTPUT_BYTES:
         raise CodeGuardError("Git-index inventory exceeds the supported output limit.")
+    # Git's -z format must terminate each record with NUL. Silently accepting
+    # truncation or empty interior entries could falsely omit sensitive files.
+    if result.stdout and not result.stdout.endswith(b"\0"):
+        raise CodeGuardError("Malformed local Git-index object stream.")
+    records = result.stdout.split(b"\0")[:-1] if result.stdout else []
+    if any(not record for record in records):
+        raise CodeGuardError("Malformed local Git-index object stream.")
     entries = []
     record_count = 0
-    for record in result.stdout.split(b"\0"):
-        if not record:
-            continue
+    for record in records:
         record_count += 1
         if record_count > MAX_INDEX_RECORDS:
             raise CodeGuardError("Git-index inventory exceeds the supported record limit.")
