@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
   actions: read
-  pull-requests: read
+  pull-requests: write
   issues: write
 
 jobs:
@@ -89,14 +89,28 @@ jobs:
                 comment.user?.login === 'github-actions[bot]' &&
                 typeof comment.body === 'string' && comment.body.includes(marker));
               if (existing?.body === body) continue;
-              if (existing) {
-                await github.rest.issues.updateComment({
-                  owner, repo, comment_id: existing.id, body,
-                });
-              } else {
-                await github.rest.issues.createComment({
-                  owner, repo, issue_number: pr.number, body,
-                });
+              try {
+                if (existing) {
+                  await github.rest.issues.updateComment({
+                    owner, repo, comment_id: existing.id, body,
+                  });
+                } else {
+                  await github.rest.issues.createComment({
+                    owner, repo, issue_number: pr.number, body,
+                  });
+                }
+                core.info('Reported CI result to PR #' + pr.number);
+              } catch (error) {
+                if (error.status !== 401 && error.status !== 403) throw error;
+                const message = 'Cannot post quality report to PR #' + pr.number +
+                  ': GitHub Actions token lacks comment permission (HTTP ' +
+                  error.status + '). Inspect workflow ' + run.html_url +
+                  ' and have a repository maintainer or the connected build queue' +
+                  ' post the sanitized failure summary.';
+                core.warning(message);
+                await core.summary.addHeading('Klyvex quality report delivery blocked')
+                  .addRaw(message).write();
+                core.setFailed('GitHub denied PR comment write; report delivery incomplete.');
+                break;
               }
-              core.info('Reported CI result to PR #' + pr.number);
             }
