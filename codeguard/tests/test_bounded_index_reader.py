@@ -28,6 +28,35 @@ class BoundedIndexReaderTests(unittest.TestCase):
         self.assertEqual(reader.requested, 9)
         proc.kill.assert_called()
 
+    def test_exact_limit_is_accepted_without_truncation(self):
+        proc = Mock()
+        reader = SizedReader(b"12345678")
+        proc.stdout = reader
+        proc.poll.return_value = 0
+        proc.returncode = 0
+        with patch("codeguard.scanners.index_blobs.subprocess.Popen", return_value=proc):
+            with patch("codeguard.scanners.index_blobs.MAX_INDEX_OUTPUT_BYTES", 8):
+                self.assertEqual(_read_index_output("."), b"12345678")
+        self.assertEqual(reader.requested, 9)
+        proc.kill.assert_not_called()
+
+    def test_nonzero_git_exit_fails_closed_without_exposing_output(self):
+        proc = Mock()
+        proc.stdout = io.BytesIO(b"private-path\\0")
+        proc.poll.return_value = 1
+        proc.returncode = 1
+        with patch("codeguard.scanners.index_blobs.subprocess.Popen", return_value=proc):
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(".")
+        self.assertNotIn("private-path", str(caught.exception))
+        proc.kill.assert_not_called()
+
+    def test_spawn_failure_is_sanitized(self):
+        with patch("codeguard.scanners.index_blobs.subprocess.Popen", side_effect=OSError("private-path")):
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(".")
+        self.assertNotIn("private-path", str(caught.exception))
+
     def test_timeout_is_a_sanitized_failure(self):
         proc = Mock()
         proc.stdout = io.BytesIO(b"")
