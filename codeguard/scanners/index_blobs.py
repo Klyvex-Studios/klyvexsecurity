@@ -75,11 +75,16 @@ def regular_index_blobs(context: ScanContext, *, staged_only: bool = False) -> t
     selected = ({p.encode("utf-8", "surrogateescape") for p in context.staged_paths}
                 if staged_only else None)
     output = _read_index_output(context.git_root)
+    # Preserve main's fail-closed framing check while bounding subprocess memory.
+    # A truncated or doubled NUL record must never silently omit a sensitive path.
+    if output and not output.endswith(b"\0"):
+        raise CodeGuardError("Malformed local Git-index object stream.")
+    records = output.split(b"\0")[:-1] if output else []
+    if any(not record for record in records):
+        raise CodeGuardError("Malformed local Git-index object stream.")
     entries = []
     record_count = 0
-    for record in output.split(b"\0"):
-        if not record:
-            continue
+    for record in records:
         record_count += 1
         if record_count > MAX_INDEX_RECORDS:
             raise CodeGuardError("Git-index inventory exceeds the supported record limit.")
