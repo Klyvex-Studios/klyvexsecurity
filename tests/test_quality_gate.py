@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: MPL-2.0
 """Contract tests for the independent multi-language quality gate."""
 import importlib.util
+import io
+from contextlib import redirect_stdout
 import json
 import subprocess
 import tempfile
@@ -37,14 +39,14 @@ class QualityGateContractTests(unittest.TestCase):
 
     def test_failed_subprocess_records_fail(self):
         with patch.object(quality.subprocess, "run", return_value=subprocess.CompletedProcess(
-                ["false"], 3, stdout="test failed")):
+                ["false"], 3, stdout="test failed")), redirect_stdout(io.StringIO()):
             self.assertFalse(quality.command("synthetic fail", ["false"]))
         self.assertEqual(quality.RESULTS[0]["status"], "fail")
 
     def test_secret_name_detection_never_prints_credential_content(self):
         filenames = b"README.md\0.env.production\0"
         result = subprocess.CompletedProcess(["git", "ls-files"], 0, stdout=filenames)
-        with patch.object(quality.subprocess, "run", return_value=result):
+        with patch.object(quality.subprocess, "run", return_value=result), redirect_stdout(io.StringIO()):
             quality.security_basics()
         self.assertEqual(quality.RESULTS[-1]["status"], "fail")
         self.assertNotIn(".env.production", json.dumps(quality.RESULTS))
