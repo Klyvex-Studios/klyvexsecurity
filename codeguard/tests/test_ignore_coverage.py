@@ -50,6 +50,17 @@ class IgnoreCoverageTests(unittest.TestCase):
             finding = run_ignore_coverage(create_context(root))[0]
             self.assertEqual(finding["metadata"]["uncovered_probe_count"], 2)
 
+    def test_repository_info_exclude_is_effective_locally(self):
+        # Git's repository-local info/exclude participates in effective ignore
+        # checks, even though it is not committed or portable to other clones.
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            (root / ".git" / "info" / "exclude").write_text(
+                ".env*\\n".replace("\\n", "\n"), encoding="utf-8"
+            )
+            self.assertEqual(run_ignore_coverage(create_context(root)), [])
+
     def test_cli_mode_boundaries(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
