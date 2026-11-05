@@ -42,7 +42,10 @@ jobs:
             const all = await github.paginate(github.rest.pulls.list, {
               owner, repo, state: 'open', per_page: 100,
             });
-            const byBranch = new Map(all.map(pr => [pr.head.ref, pr]));
+            // Include repository identity: fork branches can share a ref name.
+            const byBranch = new Map(all.map(pr => [
+              `${pr.head.repo?.full_name || ''}:${pr.head.ref}`, pr,
+            ]));
             let selected = all;
             if (context.eventName === 'pull_request_target') {
               selected = all.filter(pr => pr.number === context.payload.pull_request?.number);
@@ -74,10 +77,15 @@ jobs:
                 continue;
               }
 
-              const predecessor = byBranch.get(pr.base.ref);
+              const predecessor = byBranch.get(`${pr.base.repo?.full_name || ''}:${pr.base.ref}`);
               const stackDrift = Boolean(predecessor && predecessor.head.sha !== pr.base.sha);
               const cli = checks.filter(c => /cli \(|CodeGuard CLI tests/i.test(c.name || ''));
-              const cliBad = cli.some(c => c.conclusion === 'failure' || c.conclusion === 'timed_out');
+              const cliBad = cli.some(c => ['failure', 'timed_out', 'cancelled'].includes(c.conclusion));
+              const independent = checks.filter(c =>
+                /^Backend and security checks \(Python 3\.(11|13)\)$/.test(c.name || '') ||
+                c.name === 'GitHub Actions security lint');
+              const independentBad = independent.some(c => c.status !== 'completed' || c.conclusion !== 'success');
+              const independentPass = independent.length >= 3 && !independentBad;
               const cliPass = cli.length >= 2 && cli.every(c => c.conclusion === 'success');
               const gate = statuses.find(s => s.context === 'klyvex/critical-review');
               const copilot = reviews.filter(r => /^copilot-pull-request-reviewer(?:\[bot\])?$/i.test(r.user?.login || ''))
@@ -85,12 +93,14 @@ jobs:
                 .at(-1);
               const copilotUnavailable = copilot && /quota|insufficient remaining|unable to review|could not review|review unavailable|not available/i.test(copilot.body || '');
               const copilotCurrent = Boolean(copilot && !copilotUnavailable && copilot.commit_id === pr.head.sha);
-              const ciState = cliBad ? 'FAILED' : cliPass ? 'PASS' : 'unverified / not applicable';
+              const ciState = (cliBad || independentBad) ? 'FAILED'
+                : (cliPass || independentPass) ? 'PASS'
+                : 'unverified / not applicable';
               const gateState = gate?.state || 'not reported';
               const reviewState = copilotUnavailable ? 'quota/unavailable'
                 : copilotCurrent ? 'review received' : 'awaiting/current-head review';
-              if (cliBad || stackDrift) failed += 1;
-              if (!cli.length || !gate || !copilotCurrent) gaps += 1;
+              if (cliBad || independentBad || stackDrift) failed += 1;
+              if ((!cliPass && !independentPass) || !gate || !copilotCurrent) gaps += 1;
               rows.push([
                 String(pr.number), pr.head.sha.slice(0, 10),
                 ciState,
@@ -107,5 +117,5 @@ jobs:
                  {data:'CLI',header:true},{data:'Other gates',header:true}],
                 ...rows,
               ]).write();
-            if (failed) core.setFailed('At least one PR has a failing CLI check or a stacked-base inconsistency.');
+            if (failed || gaps) core.setFailed('One or more PRs have failing or unverified CI, dependency, or review gates. See exact-head audit table.');
             if (selected.length === 0) core.warning('No matching open PR found.');
