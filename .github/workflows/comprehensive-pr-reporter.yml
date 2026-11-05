@@ -54,7 +54,7 @@ jobs:
                 '',
                 '**Outcome:** ' + (successful ? '✅ All applicable CI jobs passed' :
                   '❌ Failed, cancelled, or incomplete checks — action required'),
-                '**PR head:** ' + '\\x60' + run.head_sha + '\\x60',
+                '**PR head:** ' + String.fromCharCode(96) + run.head_sha + String.fromCharCode(96),
                 '**Run-ID:** ' + String(run.id),
                 '**Logs:** ' + run.html_url,
                 '',
