@@ -98,6 +98,25 @@ class GitPathScannerTests(unittest.TestCase):
         self.assertTrue(all(item["confidence"] == "possible" for item in data))
 
 
+    def test_nested_mixed_case_sensitive_paths_never_leave_json(self):
+        # Git paths can contain nested components and mixed-case extensions.
+        # The scanner must still classify by basename and emit only digests.
+        nested = self.root / "nested"
+        nested.mkdir()
+        candidates = (".ENV.Production", "id_ed25519")
+        for name in candidates:
+            (nested / name).write_text("SYNTHETIC_ONLY_NO_REAL_KEYS", encoding="utf-8")
+        self.git("add", *(f"nested/{name}" for name in candidates))
+        code, output, errors = self.invoke("scan")
+        self.assertEqual(code, EXIT_OK)
+        findings = json.loads(output)["findings"]
+        self.assertEqual(len(findings), 2)
+        self.assertEqual({f["severity"] for f in findings}, {"high"})
+        self.assertEqual(len({f["metadata"]["path_sha256"] for f in findings}), 2)
+        for name in candidates:
+            self.assertNotIn(name, output + errors)
+        self.assertNotIn("SYNTHETIC_ONLY_NO_REAL_KEYS", output + errors)
+
     def test_filename_boundary_false_positive_matrix(self):
         # A bounded synthetic matrix: these are classification expectations,
         # not an estimate of the false-positive rate on real repositories.
