@@ -57,7 +57,7 @@ class IgnoreCoverageTests(unittest.TestCase):
             root = Path(folder)
             subprocess.run(["git", "init", "-q", str(root)], check=True)
             (root / ".git" / "info" / "exclude").write_text(
-                ".env*\\n".replace("\\n", "\n"), encoding="utf-8"
+                ".env*\n", encoding="utf-8"
             )
             self.assertEqual(run_ignore_coverage(create_context(root)), [])
 
