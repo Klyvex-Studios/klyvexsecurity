@@ -109,7 +109,12 @@ class GitPathScannerTests(unittest.TestCase):
         self.git("add", *(f"nested/{name}" for name in candidates))
         code, output, errors = self.invoke("scan")
         self.assertEqual(code, EXIT_OK)
-        findings = json.loads(output)["findings"]
+        # Future advisory rules may add independent low-severity findings.
+        # This regression only asserts Git-path privacy and classification.
+        findings = [
+            f for f in json.loads(output)["findings"]
+            if f["rule_id"] == "KLY-GIT-001"
+        ]
         self.assertEqual(len(findings), 2)
         self.assertEqual({f["severity"] for f in findings}, {"high"})
         self.assertEqual(len({f["metadata"]["path_sha256"] for f in findings}), 2)
