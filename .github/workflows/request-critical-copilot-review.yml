@@ -235,6 +235,10 @@ jobs:
               core.notice('Independent human review already verified on this exact head');
               return;
             }
+            if ((priorCritical?.description || '').startsWith('Independent reviewer requested changes')) {
+              core.notice('Outstanding independent changes request; Copilot result cannot clear the critical gate');
+              return;
+            }
 
             const unavailableSignals = [
               'quota',
