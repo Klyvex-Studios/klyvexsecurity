@@ -80,7 +80,9 @@ def _read_index_output(root) -> bytes:
     finally:
         # Always terminate the isolated process group, including pipe-holding
         # descendants, without an unbounded wait or a blocking close().
-        if process.poll() is None or not finished.is_set():
+        # Even a successful direct child may leave a descendant alive after
+        # closing its inherited stdout. Always clean up the isolated group.
+        if os.name == "posix" or process.poll() is None or not finished.is_set():
             terminate()
         if process.poll() is None:
             try:
