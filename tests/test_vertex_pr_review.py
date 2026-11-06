@@ -65,6 +65,51 @@ class ReviewTests(unittest.TestCase):
         self.assertIn('NOT a GitHub approval', text)
         self.assertIn(module.marker('a'*40), text)
 
+    def test_structured_review_schema_and_budget(self):
+        schema = module.REVIEW_SCHEMA
+        self.assertEqual(schema['type'], 'OBJECT')
+        self.assertEqual(set(schema['required']), {'risk', 'summary', 'findings'})
+        self.assertEqual(schema['properties']['findings']['maxItems'], 6)
+        self.assertLess(
+            module.estimated_max_cost(50000, module.FLASH, 8192) +
+            module.estimated_max_cost(50000, module.PRO, 8192),
+            0.25,
+        )
+
+    def test_vertex_response_valid_stop_json(self):
+        answer = {'risk': 'low', 'summary': 'Inspected', 'findings': []}
+        data = {
+            'candidates': [{'finishReason': 'STOP', 'content': {'parts': [
+                {'text': 'internal thoughts must be ignored', 'thought': True},
+                {'text': json.dumps(answer)},
+            ]}}],
+            'usageMetadata': {'thoughtsTokenCount': 1000},
+        }
+        self.assertEqual(module.decode_vertex_response(data, ('codeguard/core.py',)), answer)
+
+    def test_vertex_max_tokens_never_authorizes_approval(self):
+        for text in ('{"risk":"low",', '{"risk":"low","summary":"fine","findings":[]}'):
+            data = {'candidates': [{'finishReason': 'MAX_TOKENS',
+                    'content': {'parts': [{'text': text}]}}],
+                    'usageMetadata': {'thoughtsTokenCount': 2400, 'candidatesTokenCount': 20}}
+            with self.assertRaisesRegex(RuntimeError, 'finish_reason=MAX_TOKENS') as cm:
+                module.decode_vertex_response(data, ('codeguard/core.py',))
+            self.assertNotIn(text, str(cm.exception))
+            self.assertIn('thoughts_tokens=2400', str(cm.exception))
+
+    def test_vertex_json_failures_do_not_log_model_content(self):
+        secret = 'do-not-log-private-candidate-payload'
+        for data in (
+            {'candidates': [{'finishReason': 'STOP', 'content': {
+                'parts': [{'text': secret}]}}]},
+            {'candidates': [{'finishReason': 'STOP', 'content': {
+                'parts': [{'text': secret, 'thought': True}]}}]},
+            {'candidates': []},
+        ):
+            with self.assertRaises(RuntimeError) as cm:
+                module.decode_vertex_response(data, ('codeguard/core.py',))
+            self.assertNotIn(secret, str(cm.exception))
+
     def test_budget_estimate_pro_more_expensive(self):
         f = module.estimated_max_cost(50000, module.FLASH, 2400)
         p = module.estimated_max_cost(50000, module.PRO, 3000)
