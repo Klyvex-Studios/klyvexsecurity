@@ -65,10 +65,12 @@ async function run({github, context, core}) {
   const owner = context.repo.owner;
   const repo = context.repo.repo;
   const payload = context.payload;
-  const action = context.eventName === 'pull_request_review' ? payload.action : '';
-  if (!['submitted', 'dismissed'].includes(action)) return;
+  const action = context.eventName === 'pull_request_review' ? payload.action :
+    context.eventName === 'workflow_dispatch' ? 'recheck' : '';
+  if (!['submitted', 'dismissed', 'recheck'].includes(action)) return;
   if (action === 'submitted' && payload.review?.state?.toLowerCase() !== 'approved') return;
-  const number = payload.pull_request?.number;
+  const number = action === 'recheck' ? Number(payload.inputs?.pr_number) :
+    payload.pull_request?.number;
   if (!Number.isSafeInteger(number)) throw new Error('Missing pull-request number');
 
   const pr = (await github.rest.pulls.get({owner, repo, pull_number: number})).data;
