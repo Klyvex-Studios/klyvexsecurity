@@ -40,6 +40,24 @@ class BoundedIndexReaderTests(unittest.TestCase):
         self.assertEqual(reader.requested, 9)
         proc.kill.assert_not_called()
 
+    def test_successful_parent_still_cleans_up_posix_process_group(self):
+        import os
+        import signal
+        if os.name != "posix":
+            self.skipTest("POSIX process-group cleanup")
+        proc = Mock()
+        proc.pid = 12345
+        proc.stdout = io.BytesIO(b"valid\\0")
+        proc.poll.return_value = 0
+        proc.returncode = 0
+        # Simulate a direct child that exited successfully while a descendant
+        # remains alive after closing its inherited stdout pipe.
+        with patch("codeguard.scanners.index_blobs.subprocess.Popen", return_value=proc):
+            with patch("codeguard.scanners.index_blobs.os.killpg") as kill_group:
+                self.assertEqual(_read_index_output("."), b"valid\\0")
+        kill_group.assert_called_once_with(12345, signal.SIGKILL)
+        proc.kill.assert_not_called()
+
     def test_nonzero_git_exit_fails_closed_without_exposing_output(self):
         proc = Mock()
         proc.stdout = io.BytesIO(b"private-path\\0")
