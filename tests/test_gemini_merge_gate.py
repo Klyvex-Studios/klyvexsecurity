@@ -29,7 +29,7 @@ class GeminiGateTests(unittest.TestCase):
         patch_obj = SimpleNamespace(truncated=False, omitted=())
         self.assertEqual(gate.gemini_verdict(
             patch_obj, [("gemini-3-flash-preview", {"risk": "low", "findings": []})],
-            False), (True, "Gemini assessment low-risk with no findings and full bounded diff coverage"))
+            False), (True, "Gemini low-risk assessments and verified CI; low-severity advisories retained"))
 
     def test_partial_diff_cannot_pass(self):
         for truncated, omitted, count in [(True, (), True), (False, ("secret",), True),
