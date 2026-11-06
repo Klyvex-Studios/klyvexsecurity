@@ -29,7 +29,7 @@ class GeminiGateTests(unittest.TestCase):
         patch_obj = SimpleNamespace(truncated=False, omitted=())
         self.assertEqual(gate.gemini_verdict(
             patch_obj, [("gemini-3-flash-preview", {"risk": "low", "findings": []})],
-            False), (True, "Gemini assessment low-risk with no findings and full bounded diff coverage"))
+            False), (True, "Gemini low-risk assessments and verified CI; low-severity advisories retained"))
 
     def test_partial_diff_cannot_pass(self):
         for truncated, omitted, count in [(True, (), True), (False, ("secret",), True),
@@ -49,9 +49,29 @@ class GeminiGateTests(unittest.TestCase):
 
     def test_model_findings_block(self):
         p = SimpleNamespace(truncated=False, omitted=())
-        for review in ({"risk": "medium", "findings": []},
-                       {"risk": "low", "findings": [{"severity": "low"}]}):
+        for review in (
+            {"risk": "medium", "findings": []},
+            {"risk": "low", "findings": [{"severity": "medium"}]},
+            {"risk": "low", "findings": [{"severity": "high"}]},
+            {"risk": "low", "findings": [{"severity": "critical"}]},
+            {"risk": "low", "findings": [{}]},
+            {"risk": "low"},
+        ):
             self.assertFalse(gate.gemini_verdict(p, [("flash", review)], False)[0])
+
+    def test_low_severity_observation_remains_advisory(self):
+        p = SimpleNamespace(truncated=False, omitted=())
+        observation = {"risk": "low", "findings": [
+            {"severity": "low", "file": "codeguard/scanners/index_blobs.py",
+             "evidence": "Keep parser limits synchronized",
+             "recommendation": "Check limit consistency in tests"}
+        ]}
+        allowed, reason = gate.gemini_verdict(
+            p, [("gemini-3-flash-preview", observation),
+                ("gemini-3.1-pro-preview", {"risk": "low", "findings": []})],
+            True,
+        )
+        self.assertTrue(allowed, reason)
 
     def test_legacy_quota_audit_is_not_treated_as_code_failure(self):
         result = checks()
