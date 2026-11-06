@@ -36,7 +36,7 @@ function fixture({
   permission = 'write', approvalState = 'APPROVED', approvalHead = HEAD,
   unresolved = 0, checkOverrides = {}, changedFiles = [{filename:'docs/changelog.md'}],
   reviewItems = null, gateState = 'pending', gateDescription = '',
-  permissionSequence = null,
+  permissionSequence = null, permissionByUser = null,
 } = {}) {
   const calls = {statuses: [], comments: [], failures: [], notices: []};
   let permissionCalls = 0;
@@ -64,7 +64,8 @@ function fixture({
         getCombinedStatusForRef: async () => ({
           data:{statuses:[{context:'klyvex/critical-review',state:gateState,description:gateDescription}]},
         }),
-        getCollaboratorPermissionLevel: async () => ({data:{permission:
+        getCollaboratorPermissionLevel: async ({username}) => ({data:{permission:
+          permissionByUser && Object.hasOwn(permissionByUser, username) ? permissionByUser[username] :
           permissionSequence ? permissionSequence[Math.min(permissionCalls++, permissionSequence.length - 1)] : permission}}),
         createCommitStatus: async (v) => {calls.statuses.push(v);},
       },
@@ -207,14 +208,28 @@ test('a commenter cannot manufacture an approval or an outstanding changes reque
   assert.equal(f.calls.statuses.length,0);
 });
 test('unprivileged changes-requested review does not block authorized exact-head approval',async()=>{
-  const f=fixture({permission:'none',reviewItems:[
+  const f=fixture({permissionByUser:{outsider:'none',reviewer:'write'},reviewItems:[
     {id:1,state:'CHANGES_REQUESTED',commit_id:HEAD,
       submitted_at:'2026-11-06T09:01:00Z',user:{login:'outsider',type:'User'}},
     {id:2,state:'APPROVED',commit_id:HEAD,
       submitted_at:'2026-11-06T09:02:00Z',user:{login:'reviewer',type:'User'}},
   ]});
   await reviewer(f);
-  assert.equal(f.calls.statuses.length,0); // no one has write in this fixture
+  assert.equal(f.calls.failures.length,0);
+  assert.equal(f.calls.statuses.length,1);
+  assert.equal(f.calls.statuses[0].state,'success');
+});
+
+test('authorized changes request blocks another authorized approver', async () => {
+  const f=fixture({permissionByUser:{security:'write',reviewer:'write'},reviewItems:[
+    {id:1,state:'CHANGES_REQUESTED',commit_id:HEAD,
+      submitted_at:'2026-11-06T09:01:00Z',user:{login:'security',type:'User'}},
+    {id:2,state:'APPROVED',commit_id:HEAD,
+      submitted_at:'2026-11-06T09:02:00Z',user:{login:'reviewer',type:'User'}},
+  ]});
+  await reviewer(f);
+  assert.equal(f.calls.statuses.length,1);
+  assert.equal(f.calls.statuses[0].state,'failure');
 });
 
 test('revoked reviewer permission during CI verification cannot produce a green gate', async () => {
