@@ -1,0 +1,45 @@
+name: Klyvex independent human critical-review fallback
+
+on:
+  pull_request_review:
+    types: [submitted, dismissed]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Recheck an already approved PR after its exact-head tests finish
+        type: number
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify-independent-approval:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request_review' &&
+       github.event.review.user.login != 'copilot-pull-request-reviewer' &&
+       github.event.review.user.login != 'copilot-pull-request-reviewer[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      checks: read
+      pull-requests: read
+      issues: write
+      statuses: write
+    steps:
+      - name: Check out trusted default-branch verifier, not PR code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 pinned
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Test independent-review verification policy
+        run: node --test .github/scripts/independent-critical-review.test.cjs
+      - name: Verify actual independent collaborator approval and current-head gates
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8 pinned
+        with:
+          script: |
+            await require('./.github/scripts/independent-critical-review.cjs')({
+              github, context, core,
+            });
