@@ -1,3 +1,5 @@
+# Gemini migration: legacy Copilot writers are disabled when the trusted Vertex
+# reviewer is enabled. The Gemini + CI gate owns klyvex/critical-review then.
 name: Klyvex critical PR review gate
 
 on:
@@ -50,7 +52,7 @@ jobs:
       pull-requests: write
       issues: write
       statuses: write
-    if: github.event_name == 'pull_request_target'
+    if: github.event_name == 'pull_request_target' && vars.KLYVEX_VERTEX_REVIEW_ENABLED != 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Detect critical changes and request automated review
@@ -206,6 +208,7 @@ jobs:
       statuses: write
     if: >-
       github.event_name == 'pull_request_review' &&
+      vars.KLYVEX_VERTEX_REVIEW_ENABLED != 'true' &&
       (github.event.review.user.login == 'copilot-pull-request-reviewer' ||
        github.event.review.user.login == 'copilot-pull-request-reviewer[bot]')
     runs-on: ubuntu-latest
@@ -323,7 +326,8 @@ jobs:
     if: >-
       github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
       (github.event_name == 'workflow_dispatch' ||
-       (github.event_name == 'schedule' && vars.KLYVEX_COPILOT_SWEEP_ENABLED == 'true'))
+       (github.event_name == 'schedule' && vars.KLYVEX_COPILOT_SWEEP_ENABLED == 'true')) &&
+      vars.KLYVEX_VERTEX_REVIEW_ENABLED != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
