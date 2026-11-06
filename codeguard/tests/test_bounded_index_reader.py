@@ -58,28 +58,56 @@ class BoundedIndexReaderTests(unittest.TestCase):
         self.assertNotIn("private-path", str(caught.exception))
 
     def test_timeout_is_a_sanitized_failure(self):
-        proc = Mock()
-        proc.stdout = io.BytesIO(b"")
-        proc.poll.return_value = None
-        proc.returncode = -9
+        import subprocess
+        import sys
+        import time
+        real_popen = subprocess.Popen
+        child = None
 
-        class ImmediateTimer:
-            daemon = True
+        def spawn(*args, **kwargs):
+            nonlocal child
+            child = real_popen(
+                [sys.executable, "-c", "import time; time.sleep(30)"],
+                stdin=kwargs["stdin"], stdout=kwargs["stdout"],
+                stderr=kwargs["stderr"],
+                start_new_session=kwargs["start_new_session"],
+            )
+            return child
 
-            def __init__(self, delay, callback):
-                self.callback = callback
-
-            def start(self):
-                self.callback()
-
-            def cancel(self):
-                pass
-
-        with patch("codeguard.scanners.index_blobs.subprocess.Popen", return_value=proc):
-            with patch("codeguard.scanners.index_blobs.threading.Timer", ImmediateTimer):
+        started = time.monotonic()
+        with patch("codeguard.scanners.index_blobs.subprocess.Popen", side_effect=spawn):
+            with patch("codeguard.scanners.index_blobs.GIT_TIMEOUT_SECONDS", 0.15):
                 with self.assertRaisesRegex(CodeGuardError, "Unable to enumerate"):
                     _read_index_output(".")
-        proc.kill.assert_called()
+        self.assertLess(time.monotonic() - started, 3)
+        self.assertIsNotNone(child)
+        self.assertIsNotNone(child.poll())
+
+    def test_descendant_held_stdout_does_not_hang(self):
+        import os
+        import subprocess
+        import sys
+        import time
+        if os.name != "posix":
+            self.skipTest("POSIX process-group cleanup")
+        real_popen = subprocess.Popen
+        # Parent exits; its descendant inherits the pipe and keeps it open.
+        script = ("import subprocess,sys; "
+                  "subprocess.Popen([sys.executable, '-c', "
+                  "'import time; time.sleep(30)'], stdout=sys.stdout);")
+
+        def spawn(*args, **kwargs):
+            return real_popen([sys.executable, "-c", script],
+                              stdin=kwargs["stdin"], stdout=kwargs["stdout"],
+                              stderr=kwargs["stderr"],
+                              start_new_session=kwargs["start_new_session"])
+
+        started = time.monotonic()
+        with patch("codeguard.scanners.index_blobs.subprocess.Popen", side_effect=spawn):
+            with patch("codeguard.scanners.index_blobs.GIT_TIMEOUT_SECONDS", 0.2):
+                with self.assertRaisesRegex(CodeGuardError, "Unable to enumerate"):
+                    _read_index_output(".")
+        self.assertLess(time.monotonic() - started, 3)
 
 
 if __name__ == "__main__":
