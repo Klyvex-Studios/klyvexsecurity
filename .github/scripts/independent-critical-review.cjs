@@ -40,6 +40,24 @@ function validApproval(review, head, author) {
     review.user.login.toLowerCase() !== (author || '').toLowerCase();
 }
 
+function latestEffectiveDecisions(reviews, author) {
+  // Only explicit review decisions change the reviewer gate. Ordinary COMMENTED
+  // reviews must not silently undo or reinstate approvals.
+  const ordered = reviews.filter(review =>
+    review.user?.type !== 'Bot' &&
+    typeof review.user?.login === 'string' &&
+    review.user.login.toLowerCase() !== (author || '').toLowerCase() &&
+    ['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes((review.state || '').toUpperCase())
+  ).sort((a, b) => {
+    const atA = Date.parse(a.submitted_at || '') || 0;
+    const atB = Date.parse(b.submitted_at || '') || 0;
+    return atA - atB || Number(a.id || 0) - Number(b.id || 0);
+  });
+  const latest = new Map();
+  for (const review of ordered) latest.set(review.user.login.toLowerCase(), review);
+  return [...latest.values()];
+}
+
 async function unresolvedReviewThreads(github, owner, repo, number) {
   let cursor = null;
   let count = 0;
@@ -68,7 +86,8 @@ async function run({github, context, core}) {
   const action = context.eventName === 'pull_request_review' ? payload.action :
     context.eventName === 'workflow_dispatch' ? 'recheck' : '';
   if (!['submitted', 'dismissed', 'recheck'].includes(action)) return;
-  if (action === 'submitted' && payload.review?.state?.toLowerCase() !== 'approved') return;
+  if (action === 'submitted' &&
+      !['approved', 'changes_requested', 'dismissed'].includes(payload.review?.state?.toLowerCase())) return;
   const number = action === 'recheck' ? Number(payload.inputs?.pr_number) :
     payload.pull_request?.number;
   if (!Number.isSafeInteger(number)) throw new Error('Missing pull-request number');
@@ -89,32 +108,49 @@ async function run({github, context, core}) {
   const reviews = await github.paginate(github.rest.pulls.listReviews, {
     owner, repo, pull_number: number, per_page: 100,
   });
-  const approved = reviews.filter(review => validApproval(review, head, pr.user?.login));
+  const decisions = latestEffectiveDecisions(reviews, pr.user?.login);
   const authorized = [];
-  for (const review of approved) {
+  const outstandingChanges = [];
+  for (const review of decisions) {
     const login = review.user.login;
+    let level;
     try {
-      const level = (await github.rest.repos.getCollaboratorPermissionLevel({
+      level = (await github.rest.repos.getCollaboratorPermissionLevel({
         owner, repo, username: login,
       })).data.permission;
-      if (CAN_REVIEW.has(level)) authorized.push({login, review});
     } catch (error) {
-      if (error.status !== 404) throw error;
+      if (error.status === 404) continue;
+      throw error;
+    }
+    if (!CAN_REVIEW.has(level)) continue;
+    if (review.state.toUpperCase() === 'CHANGES_REQUESTED') {
+      outstandingChanges.push(login);
+    } else if (validApproval(review, head, pr.user?.login)) {
+      authorized.push({login, review});
     }
   }
 
-  // A dismissed approval must rescind a previously successful human-only gate.
-  if (action === 'dismissed' && authorized.length === 0) {
-    if ((gate.description || '').startsWith('Independent human critical approval')) {
-      await github.rest.repos.createCommitStatus({
-        owner, repo, sha: head, context: 'klyvex/critical-review', state: 'pending',
-        description: 'Independent human approval dismissed; review required',
-      });
-    }
+  // A later CHANGES_REQUESTED review from any authorized independent person
+  // defeats older approvals. This is separate from test/Copilot availability.
+  if (outstandingChanges.length) {
+    await github.rest.repos.createCommitStatus({
+      owner, repo, sha: head, context: 'klyvex/critical-review', state: 'failure',
+      description: 'Independent reviewer requested changes; review required',
+    });
+    core.notice('Qualified reviewer(s) requested changes; critical gate rejected');
     return;
   }
   if (authorized.length === 0) {
-    core.notice('No independent exact-head APPROVED review from an authorized collaborator');
+    // Genuine approval dismissal or loss of permission must revoke an earlier
+    // green human-only gate. Never revoke an unrelated Copilot-origin status.
+    if (gate.state === 'success' &&
+        (gate.description || '').startsWith('Independent human critical approval')) {
+      await github.rest.repos.createCommitStatus({
+        owner, repo, sha: head, context: 'klyvex/critical-review', state: 'pending',
+        description: 'No current independent human approval; review required',
+      });
+    }
+    core.notice('No qualified current-head independent human approval');
     return;
   }
 
@@ -134,6 +170,26 @@ async function run({github, context, core}) {
     core.setFailed('Human review exists but current-head CI or review-thread gates are incomplete: ' +
       checks.missing.concat(checks.notPassed).join(', ').slice(0, 240) +
       '; unresolved threads=' + openThreads);
+    return;
+  }
+
+  // The PR may change while CI or review threads are being inspected.
+  const freshPr = (await github.rest.pulls.get({owner, repo, pull_number: number})).data;
+  if (freshPr.head?.sha !== head || freshPr.draft || freshPr.state !== 'open' ||
+      freshPr.base?.ref !== freshPr.base?.repo?.default_branch) {
+    core.setFailed('PR head/base/state changed during verification');
+    return;
+  }
+  // Re-read decisions to prevent a late security objection from being ignored.
+  const latestReviews = await github.paginate(github.rest.pulls.listReviews, {
+    owner, repo, pull_number: number, per_page: 100,
+  });
+  const latest = latestEffectiveDecisions(latestReviews, pr.user?.login);
+  const freshlyBlocked = latest.some(r => r.state.toUpperCase() === 'CHANGES_REQUESTED');
+  const matched = latest.find(r => r.user?.login?.toLowerCase() ===
+    authorized[0].login.toLowerCase() && validApproval(r, head, pr.user?.login));
+  if (freshlyBlocked || !matched) {
+    core.setFailed('Reviewer decision changed while verifying; repeat independent review');
     return;
   }
 
@@ -176,4 +232,4 @@ async function run({github, context, core}) {
       'no unresolved review threads; independent approval recorded.\n').write();
 }
 module.exports = run;
-module.exports._test = {checkEvidence, validApproval, CAN_REVIEW, REQUIRED, CLI};
+module.exports._test = {checkEvidence, validApproval, latestEffectiveDecisions, CAN_REVIEW, REQUIRED, CLI};
