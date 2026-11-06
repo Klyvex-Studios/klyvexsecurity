@@ -6,6 +6,7 @@ import re
 import signal
 import subprocess
 import threading
+import time
 from dataclasses import dataclass
 
 from codeguard.core import CodeGuardError, GIT_TIMEOUT_SECONDS, ScanContext
@@ -35,6 +36,8 @@ def _read_index_output(root) -> bytes:
     except OSError as exc:
         raise CodeGuardError("Unable to enumerate local Git-index objects.") from exc
 
+    # One monotonic deadline covers both stdout reading and child exit.
+    deadline = time.monotonic() + GIT_TIMEOUT_SECONDS
     # A descendant can inherit stdout after Git exits: never block indefinitely.
     finished = threading.Event()
     output_or_error = []
@@ -63,7 +66,7 @@ def _read_index_output(root) -> bytes:
 
     threading.Thread(target=read_output, daemon=True).start()
     try:
-        if not finished.wait(GIT_TIMEOUT_SECONDS):
+        if not finished.wait(max(0.0, deadline - time.monotonic())):
             raise CodeGuardError("Unable to enumerate local Git-index objects.")
         if not output_or_error or isinstance(output_or_error[0], Exception):
             raise CodeGuardError("Unable to enumerate local Git-index objects.")
@@ -71,7 +74,10 @@ def _read_index_output(root) -> bytes:
         if len(output) > MAX_INDEX_OUTPUT_BYTES:
             raise CodeGuardError("Git-index inventory exceeds the supported output limit.")
         try:
-            process.wait(timeout=GIT_TIMEOUT_SECONDS)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise CodeGuardError("Unable to enumerate local Git-index objects.")
+            process.wait(timeout=remaining)
         except subprocess.TimeoutExpired:
             raise CodeGuardError("Unable to enumerate local Git-index objects.") from None
         if process.returncode != 0:
