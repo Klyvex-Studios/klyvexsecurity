@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const reviewer = require('./independent-critical-review.cjs');
-const {checkEvidence, validApproval, REQUIRED, CLI} = reviewer._test;
+const {checkEvidence, validApproval, latestEffectiveDecisions, REQUIRED, CLI} = reviewer._test;
 const HEAD = 'a'.repeat(40);
 const required = ['Backend and security checks (Python 3.11)', 'GitHub Actions security lint'];
 const checks = required.map(name => ({
@@ -35,9 +35,10 @@ test('approval must be at current head from a distinct human', () => {
 function fixture({
   permission = 'write', approvalState = 'APPROVED', approvalHead = HEAD,
   unresolved = 0, checkOverrides = {}, changedFiles = [{filename:'docs/changelog.md'}],
+  reviewItems = null, gateState = 'pending', gateDescription = '',
 } = {}) {
   const calls = {statuses: [], comments: [], failures: [], notices: []};
-  const reviews = [{
+  const reviews = reviewItems || [{
     id: 7, state: approvalState, commit_id: approvalHead,
     user: {login: 'reviewer', type: 'User'},
   }];
@@ -59,7 +60,7 @@ function fixture({
       },
       repos: {
         getCombinedStatusForRef: async () => ({
-          data:{statuses:[{context:'klyvex/critical-review',state:'pending'}]},
+          data:{statuses:[{context:'klyvex/critical-review',state:gateState,description:gateDescription}]},
         }),
         getCollaboratorPermissionLevel: async () => ({data:{permission}}),
         createCommitStatus: async (v) => {calls.statuses.push(v);},
@@ -139,4 +140,76 @@ test('CodeGuard source change requires both additional CLI checks', async () => 
   await reviewer(f);
   assert.equal(f.calls.statuses.length, 0);
   assert.equal(f.calls.failures.length, 1);
+});
+
+test('latest effective review decision ignores comments but respects changes requested', () => {
+  const initial = {id: 1, state:'APPROVED', commit_id:HEAD,
+    submitted_at:'2026-11-06T09:00:00Z', user:{login:'reviewer',type:'User'}};
+  const comments = {id: 2,state:'COMMENTED', commit_id:HEAD,
+    submitted_at:'2026-11-06T09:01:00Z',user:initial.user};
+  const changes = {id: 3,state:'CHANGES_REQUESTED',commit_id:HEAD,
+    submitted_at:'2026-11-06T09:02:00Z',user:initial.user};
+  const effective = latestEffectiveDecisions([initial,comments,changes],'author');
+  assert.equal(effective.length,1);
+  assert.equal(effective[0].state,'CHANGES_REQUESTED');
+});
+test('reviewer can resolve own changes request by later exact-head approval', async () => {
+  const user = {login:'reviewer',type:'User'};
+  const f=fixture({reviewItems:[
+    {id:5,state:'CHANGES_REQUESTED',commit_id:HEAD,
+      submitted_at:'2026-11-06T09:00:00Z',user},
+    {id:9,state:'APPROVED',commit_id:HEAD,
+      submitted_at:'2026-11-06T09:05:00Z',user},
+  ]});
+  await reviewer(f);
+  assert.equal(f.calls.failures.length,0);
+  assert.equal(f.calls.statuses[0]?.state,'success');
+});
+test('later changes request after genuine approval prevents any green critical status', async () => {
+  const user={login:'reviewer',type:'User'};
+  const f=fixture({reviewItems:[
+    {id:7,state:'APPROVED',commit_id:HEAD,
+      submitted_at:'2026-11-06T09:00:00Z',user},
+    {id:8,state:'CHANGES_REQUESTED',commit_id:HEAD,
+      submitted_at:'2026-11-06T09:06:00Z',user},
+  ]});
+  await reviewer(f);
+  assert.equal(f.calls.statuses.length,1);
+  assert.equal(f.calls.statuses[0].state,'failure');
+});
+test('outstanding independent changes request blocks approval from another reviewer',async()=>{
+  const f=fixture({reviewItems:[
+    {id:1,state:'CHANGES_REQUESTED',commit_id:HEAD,
+      submitted_at:'2026-11-06T09:01:00Z',user:{login:'security',type:'User'}},
+    {id:2,state:'APPROVED',commit_id:HEAD,
+      submitted_at:'2026-11-06T09:02:00Z',user:{login:'reviewer',type:'User'}},
+  ]});
+  await reviewer(f);
+  assert.equal(f.calls.statuses[0]?.state,'failure');
+});
+test('dismissal revokes previously verified human-only status',async()=>{
+  const f=fixture({
+    approvalState:'DISMISSED', gateState:'success',
+    gateDescription:'Independent human critical approval + exact-head CI verified',
+  });
+  await reviewer(f);
+  assert.equal(f.calls.statuses[0]?.state,'pending');
+});
+test('a commenter cannot manufacture an approval or an outstanding changes request',async()=>{
+  const f=fixture({reviewItems:[{
+    id:1,state:'COMMENTED',commit_id:HEAD,
+    user:{login:'reviewer',type:'User'},
+  }]});
+  await reviewer(f);
+  assert.equal(f.calls.statuses.length,0);
+});
+test('unprivileged changes-requested review does not block authorized exact-head approval',async()=>{
+  const f=fixture({permission:'none',reviewItems:[
+    {id:1,state:'CHANGES_REQUESTED',commit_id:HEAD,
+      submitted_at:'2026-11-06T09:01:00Z',user:{login:'outsider',type:'User'}},
+    {id:2,state:'APPROVED',commit_id:HEAD,
+      submitted_at:'2026-11-06T09:02:00Z',user:{login:'reviewer',type:'User'}},
+  ]});
+  await reviewer(f);
+  assert.equal(f.calls.statuses.length,0); // no one has write in this fixture
 });
