@@ -6,6 +6,8 @@ on:
       - '.github/workflows/vertex-pr-review.yml'
       - 'scripts/vertex_pr_review.py'
       - 'tests/test_vertex_pr_review.py'
+      - 'scripts/gemini_merge_gate.py'
+      - 'tests/test_gemini_merge_gate.py'
   workflow_dispatch:
     inputs:
       pr_number:
@@ -38,9 +40,11 @@ jobs:
         with:
           persist-credentials: false
       - name: Unit tests without external credentials
-        run: python3 -m unittest discover -s tests -p 'test_vertex_pr_review.py' -v
+        run: |
+          python3 -m unittest discover -s tests -p 'test_vertex_pr_review.py' -v
+          python3 -m unittest discover -s tests -p 'test_gemini_merge_gate.py' -v
       - name: Check syntax
-        run: python3 -m py_compile scripts/vertex_pr_review.py
+        run: python3 -m py_compile scripts/vertex_pr_review.py scripts/gemini_merge_gate.py
 
   review:
     if: >-
@@ -49,9 +53,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     permissions:
-      contents: read
-      pull-requests: read
+      contents: write
+      checks: read
+      pull-requests: write
       issues: write
+      statuses: write
       id-token: write
     env:
       GITHUB_TOKEN: ${{ github.token }}
@@ -60,6 +66,7 @@ jobs:
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
       KLYVEX_GCP_PROJECT_ID: ${{ vars.KLYVEX_GCP_PROJECT_ID }}
       MAX_ESTIMATED_USD: ${{ vars.KLYVEX_VERTEX_MAX_USD_PER_RUN || '0.25' }}
+      KLYVEX_VERTEX_AUTOMERGE_ENABLED: ${{ vars.KLYVEX_VERTEX_AUTOMERGE_ENABLED || 'false' }}
     steps:
       - name: Checkout trusted main, never execute PR code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 pinned
@@ -67,7 +74,9 @@ jobs:
           ref: main
           persist-credentials: false
       - name: Run local guard tests
-        run: python3 -m unittest discover -s tests -p 'test_vertex_pr_review.py'
+        run: |
+          python3 -m unittest discover -s tests -p 'test_vertex_pr_review.py'
+          python3 -m unittest discover -s tests -p 'test_gemini_merge_gate.py'
       - name: Authenticate to GCP without storing keys
         if: github.event_name == 'schedule' || inputs.dry_run != true
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0 pinned
