@@ -76,6 +76,16 @@ class ReviewTests(unittest.TestCase):
             0.25,
         )
 
+    def test_pro_thinking_output_budget_and_admission_limit(self):
+        # This representative PR review fits within the default $0.25
+        # estimated admission even with a 14,336-token Pro response budget.
+        # Real usage may differ; it is not a hard billing cap.
+        flash_tokens, pro_tokens = 8192, 14336
+        self.assertGreater(pro_tokens, 7861 + 317)
+        expected = module.estimated_max_cost(15000, module.FLASH, flash_tokens) + (
+            module.estimated_max_cost(15000, module.PRO, pro_tokens))
+        self.assertLess(expected, 0.25)
+
     def test_vertex_response_valid_stop_json(self):
         answer = {'risk': 'low', 'summary': 'Inspected', 'findings': []}
         data = {
