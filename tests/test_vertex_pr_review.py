@@ -76,6 +76,16 @@ class ReviewTests(unittest.TestCase):
             0.25,
         )
 
+    def test_pro_thinking_output_budget_and_admission_limit(self):
+        # This representative PR review fits within the default $0.25
+        # estimated admission even with a 14,336-token Pro response budget.
+        # Real usage may differ; it is not a hard billing cap.
+        flash_tokens, pro_tokens = 8192, 14336
+        self.assertGreater(pro_tokens, 7861 + 317)
+        expected = module.estimated_max_cost(15000, module.FLASH, flash_tokens) + (
+            module.estimated_max_cost(15000, module.PRO, pro_tokens))
+        self.assertLess(expected, 0.25)
+
     def test_vertex_response_valid_stop_json(self):
         answer = {'risk': 'low', 'summary': 'Inspected', 'findings': []}
         data = {
@@ -124,6 +134,115 @@ class ReviewTests(unittest.TestCase):
             out, comments = module.choose_pr('Org/Repo', 22, scheduled=False)
         self.assertEqual(out['number'], 22)
         self.assertIn(module.marker('a'*40), comments[0]['body'])
+
+    def test_cost_claim_is_fail_closed_across_base_changes(self):
+        # A claim on the same PR/head still blocks when the base changed.
+        sha = 'a' * 40
+        history = [{'context': module.COST_GUARD_CONTEXT,
+                    'description': 'PR #22 base ' + 'b' * 40 + '; cost-guard ONLY'}]
+        with patch.object(module, 'api', return_value=history) as gh:
+            self.assertTrue(module.inference_attempted('Org/Repo', 22, sha))
+        self.assertIn('/statuses?', gh.call_args.args[1])
+
+    def test_status_history_incomplete_fails_closed(self):
+        with patch.object(module, 'api', return_value=[{'context': 'other'}] * 100):
+            with self.assertRaisesRegex(RuntimeError, 'history too large'):
+                module.inference_attempted('Org/Repo', 22, 'a' * 40)
+
+    def test_existing_comment_does_not_trigger_repeat_paid_review_even_if_automerge_on(self):
+        pr = {'number':22, 'state':'open',
+              'head':{'sha':'a'*40,'repo':{'full_name':'Org/Repo'}},
+              'base':{'ref':'main','sha':'b'*40}}
+        with patch.dict(os.environ, {'GITHUB_REPOSITORY':'Org/Repo', 'PR_NUMBER':'22',
+                                     'REVIEW_MODE':'manual','DRY_RUN':'false',
+                                     'KLYVEX_VERTEX_AUTOMERGE_ENABLED':'true',
+                                     'FORCE_REREVIEW':'false'}):
+            with patch.object(module, 'choose_pr', return_value=(
+                pr, [{'body': module.marker('a'*40)}])):
+                with patch.object(module, 'api') as gh, patch.object(module, 'vertex_request') as vertex:
+                    module.run()
+        vertex.assert_not_called()
+        gh.assert_not_called()
+
+    def test_existing_cost_claim_never_authorizes_merge_or_reinference(self):
+        pr = {'number':22, 'state':'open',
+              'head':{'sha':'a'*40,'repo':{'full_name':'Org/Repo'}},
+              'base':{'ref':'main','sha':'c'*40}}
+        with patch.dict(os.environ, {'GITHUB_REPOSITORY':'Org/Repo', 'PR_NUMBER':'22',
+                                     'REVIEW_MODE':'manual','DRY_RUN':'false',
+                                     'KLYVEX_VERTEX_AUTOMERGE_ENABLED':'true',
+                                     'FORCE_REREVIEW':'false'}):
+            with patch.object(module, 'choose_pr', return_value=(pr, [])):
+                with patch.object(module, 'inference_attempted', return_value=True):
+                    with patch.object(module, 'api') as gh, patch.object(module, 'vertex_request') as vertex:
+                        module.run()
+        vertex.assert_not_called()
+        gh.assert_not_called()
+
+    def test_scheduled_selection_skips_cost_claim_without_paying(self):
+        pr = {'number': 22, 'state':'open',
+              'head':{'sha':'a'*40,'repo':{'full_name':'Org/Repo'}}}
+        def gh(method, path, payload=None):
+            if path.endswith('pulls?state=open&per_page=100&page=1'):
+                return [pr]
+            if '/comments?' in path:
+                return []
+            raise AssertionError(path)
+        with patch.object(module, 'api', side_effect=gh):
+            with patch.object(module, 'inference_attempted', return_value=True):
+                self.assertEqual(module.choose_pr('Org/Repo', 0, scheduled=True), (None, []))
+
+    def test_force_rereview_rejected_from_schedule(self):
+        pr = {'number':22,'state':'open',
+              'head':{'sha':'a'*40,'repo':{'full_name':'Org/Repo'}},
+              'base':{'ref':'main','sha':'b'*40}}
+        with patch.dict(os.environ, {'GITHUB_REPOSITORY':'Org/Repo', 'PR_NUMBER':'22',
+                                     'REVIEW_MODE':'scheduled','FORCE_REREVIEW':'true'}):
+            with patch.object(module, 'choose_pr', return_value=(pr, [])):
+                with patch.object(module, 'vertex_request') as vertex:
+                    with self.assertRaisesRegex(RuntimeError, 'trusted-main manual'):
+                        module.run()
+        vertex.assert_not_called()
+
+    def test_cost_claim_written_before_any_paid_request(self):
+        from types import SimpleNamespace
+        pr = {'number':22, 'state':'open', 'draft':False, 'mergeable':True,
+              'head':{'sha':'a'*40, 'repo':{'full_name':'Org/Repo'}},
+              'base':{'ref':'main','sha':'b'*40}, 'changed_files':1}
+        events = []
+        file = {'filename':'codeguard/core.py', 'patch':'+return True'}
+        def gh(method, path, payload=None):
+            events.append((method, path))
+            if '/statuses?' in path:
+                return []
+            if '/files?' in path:
+                return [file]
+            if path.endswith('/pulls/22'):
+                return pr
+            if method == 'POST' and ('/statuses/' in path or '/comments' in path):
+                return {}
+            raise AssertionError((method, path))
+        gate = SimpleNamespace(check_pr=lambda *a: pr,
+                               check_ci=lambda *a: ('ci-verified',),
+                               finalize=lambda *a: 'approved-not-merged')
+        def fake_vertex(*args):
+            events.append(('PAID', 'vertex_request'))
+            return ({'risk':'low', 'summary':'fine', 'findings':[]}, 0.01)
+        with patch.dict(os.environ, {'GITHUB_REPOSITORY':'Org/Repo', 'PR_NUMBER':'22',
+                                     'REVIEW_MODE':'manual','GITHUB_REF':'refs/heads/main',
+                                     'GITHUB_EVENT_NAME':'workflow_dispatch',
+                                     'DRY_RUN':'false','FORCE_REREVIEW':'true',
+                                     'KLYVEX_VERTEX_AUTOMERGE_ENABLED':'true'}):
+            with patch.dict(sys.modules, {'gemini_merge_gate': gate}):
+                with patch.object(module, 'choose_pr', return_value=(pr, [])):
+                    with patch.object(module, 'api', side_effect=gh):
+                        with patch.object(module, 'vertex_request', side_effect=fake_vertex):
+                            module.run()
+        claim_index = next(i for i, (method, path) in enumerate(events)
+                           if method == 'POST' and '/statuses/' in path)
+        vertex_index = next(i for i, (method, path) in enumerate(events)
+                            if method == 'PAID')
+        self.assertLess(claim_index, vertex_index)
 
     def test_dry_run_never_contacts_vertex_or_posts_comment(self):
         pr = {'number': 22, 'state':'open', 'head':{'sha':'a'*40,'repo':{'full_name':'Org/Repo'}},

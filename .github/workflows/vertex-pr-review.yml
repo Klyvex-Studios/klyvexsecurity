@@ -18,6 +18,10 @@ on:
         description: Safe preview only; no model request or comment
         type: boolean
         default: true
+      force_rereview:
+        description: Explicitly authorize another paid Gemini run for a previously attempted PR/head
+        type: boolean
+        default: false
   schedule:
     - cron: '37 * * * *'
 
@@ -64,6 +68,7 @@ jobs:
       REVIEW_MODE: ${{ github.event_name == 'schedule' && 'scheduled' || 'manual' }}
       PR_NUMBER: ${{ inputs.pr_number }}
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
+      FORCE_REREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.force_rereview && 'true' || 'false' }}
       KLYVEX_GCP_PROJECT_ID: ${{ vars.KLYVEX_GCP_PROJECT_ID }}
       MAX_ESTIMATED_USD: ${{ vars.KLYVEX_VERTEX_MAX_USD_PER_RUN || '0.25' }}
       KLYVEX_VERTEX_AUTOMERGE_ENABLED: ${{ vars.KLYVEX_VERTEX_AUTOMERGE_ENABLED || 'false' }}
