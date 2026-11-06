@@ -1,122 +1,47 @@
-# Klyvex Vertex AI PR reviewer — safe deployment checklist
+# Klyvex solo-maintainer Gemini review and CI merge gate
 
-This is a **read-only AI inspection** of GitHub pull-request diffs. It optionally
-posts a summary as a GitHub **issue comment**; it never creates an approving
-GitHub review, custom required-status success or merge. A private-code diff is
-sent to Vertex AI after bounded input extraction/redaction. Verify Google's
-regional processing, data governance, billing and availability policies before
-switching from dry-run to paid requests.
+The owner is Klyvex's sole maintainer. No third-party human approval is necessary under the requested project policy. A trusted GitHub Action validates CodeGuard, backend and security CI, then gets a genuine Vertex AI Gemini code assessment, and optionally merges. The AI verdict is not a human GitHub approval and the workflow must never forge one.
 
-## Models and budget
+## Release sequence
 
-- First pass: `gemini-3-flash-preview` (currently $0.50/M input, $3/M output).
-- Escalation: `gemini-3.1-pro-preview` ($2/M input, $12/M output up to
-  200K input tokens). Used for CodeGuard/security/CI paths or high-risk Flash
-  findings. Both preview model IDs may change; verify availability in Vertex.
-- Up to 65K characters of sanitized patch, 10K per file, 100 files inspected,
-  with omitted/truncated coverage explicitly reported. This is **not** a full
-  codebase review or a guarantee of secret removal.
-- At most **one PR per scheduled run** and at most one Flash + one Pro model
-  request. The admission estimate defaults to $0.25 per run; this is NOT a
-  billing guarantee, account quota or daily cap. Google Cloud Budgets send
-  alerts; they are not automatically hard spending caps.
-- The schedule is hourly but **OFF until** the repository variable
-  `KLYVEX_VERTEX_REVIEW_ENABLED=true` is configured. The manual workflow
-  defaults to dry-run, which does not call Vertex or post comments.
+1. CodeGuard CLI (when applicable), backend/security Python 3.11/3.13, independent Python checks, workflow security lint and other relevant CI run on the PR.
+2. The trusted main-branch action independently re-fetches PR metadata and exact-head GitHub check runs. Missing or failed mandatory tests and unknown failing jobs block merging. The legacy audit-prs Copilot-quota job is explicitly excluded because its human-review gate is being retired; it is not a code test.
+3. Gemini 3 Flash reviews the bounded sanitized diff and trusted CI evidence. Gemini 3.1 Pro must also inspect security-sensitive changes or elevated Flash findings.
+4. Automatic merging requires complete diff coverage (no omitted, redacted or truncated files), zero model findings, low-risk results from all required models, green exact-head CI, zero unresolved review threads, an open conflict-free same-repository PR against main, and current head/base SHA checks.
+5. A trusted workflow writes an accurately named Gemini AI + verified CI status in the existing critical-review context, then (when separately enabled) performs one normal guarded GitHub merge using the expected head SHA. It never impersonates or requests another human reviewer.
+6. Parent-first stack only: merge #22, then retarget and revalidate #23, and repeat. Avoid repeatedly modifying valid commits merely because Copilot lacks review quota.
 
-## One-time Google Cloud setup (Cloud Shell)
+The old Copilot status writers are disabled when the new reviewer is enabled. Gemini's assessment does not waive tests or model correctness requirements.
 
-The commands below use a single-purpose service account and GitHub OIDC. Replace
-`YOUR_PROJECT_ID` with your actual GCP project ID; do not post credentials in
-GitHub comments. Run after deciding that third-party AI processing of source
-code is acceptable under your project's privacy and intellectual-property
-requirements.
+## Safety, billing and scope
 
-```bash
-export PROJECT_ID='YOUR_PROJECT_ID'
-export REPO='Klyvex-Studios/klyvexsecurity'
-gcloud config set project "$PROJECT_ID"
-gcloud services enable aiplatform.googleapis.com iam.googleapis.com \
-  iamcredentials.googleapis.com sts.googleapis.com
+The user will perform alpha testing once the model is complete; green source-level checks are not proof of physical performance or production readiness. Convert later alpha bug reports into regression tests. The privileged job checks out trusted main only and treats PR contents as untrusted data.
 
-# Optional: link billing and verify preview model access in Vertex Model Garden.
-gcloud iam service-accounts create klyvex-vertex-review \
-  --display-name='Klyvex PR AI review (advisory only)' \
-  --project="$PROJECT_ID"
-export SA="klyvex-vertex-review@${PROJECT_ID}.iam.gserviceaccount.com"
-gcloud projects add-iam-policy-binding "$PROJECT_ID" \
-  --member="serviceAccount:$SA" --role='roles/aiplatform.user'
+A model review can miss a bug. Incomplete coverage blocks automerge. Do not auto-dismiss findings, fabricate passing statuses, change branch protections, or force merge. The per-run price estimate is not a hard Google Cloud spending cap. GitHub merges made with GITHUB_TOKEN generally do not trigger follow-on workflows; the queue must ensure the next stacked PR gets fresh CI.
 
-gcloud iam workload-identity-pools create klyvex-gh \
-  --project="$PROJECT_ID" --location=global \
-  --display-name='Klyvex GitHub trust'
-export PROJECT_NUMBER="$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')"
-gcloud iam workload-identity-pools providers create-oidc klyvex-main \
-  --project="$PROJECT_ID" --location=global \
-  --workload-identity-pool=klyvex-gh \
-  --display-name='Only Klyvex main workflow' \
-  --issuer-uri='https://token.actions.githubusercontent.com' \
-  --attribute-mapping='google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref' \
-  --attribute-condition="assertion.repository == '${REPO}' && assertion.ref == 'refs/heads/main'"
-gcloud iam service-accounts add-iam-policy-binding "$SA" \
-  --project="$PROJECT_ID" --role='roles/iam.workloadIdentityUser' \
-  --member="principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/klyvex-gh/attribute.repository/${REPO}"
-export WIF_PROVIDER="projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/klyvex-gh/providers/klyvex-main"
-echo "Project: $PROJECT_ID"
-echo "Workload provider: $WIF_PROVIDER"
-echo "Service account: $SA"
-```
+## GitHub variables
 
-For existing pools/accounts, use `gcloud ... describe` or re-use them rather than
-recreating. IAM propagation can take several minutes. No JSON service-account
-key needs to be created or saved to GitHub.
-
-## GitHub setup
-
-In **Klyvex-Studios/klyvexsecurity → Settings → Secrets and variables → Actions →
-Variables**, set:
+Set the following in Klyvex-Studios/klyvexsecurity -> Settings -> Secrets and variables -> Actions -> Variables:
 
 | Variable | Value |
 |---|---|
-| `KLYVEX_GCP_PROJECT_ID` | Your GCP project ID |
-| `KLYVEX_GCP_WIF_PROVIDER` | The full `projects/NUMBER/.../providers/klyvex-main` name above |
-| `KLYVEX_GCP_REVIEW_SERVICE_ACCOUNT` | The service-account email above |
-| `KLYVEX_VERTEX_MAX_USD_PER_RUN` | `0.25` (default) |
-| `KLYVEX_VERTEX_REVIEW_ENABLED` | Leave unset/false for pilot |
+| KLYVEX_GCP_PROJECT_ID | joint-inspection-510310 |
+| KLYVEX_GCP_WIF_PROVIDER | projects/567370443508/locations/global/workloadIdentityPools/klyvex-gh/providers/klyvex-main |
+| KLYVEX_GCP_REVIEW_SERVICE_ACCOUNT | klyvex-vertex-review@joint-inspection-510310.iam.gserviceaccount.com |
+| KLYVEX_VERTEX_MAX_USD_PER_RUN | 0.25 |
+| KLYVEX_VERTEX_REVIEW_ENABLED | false until scheduling approved |
+| KLYVEX_VERTEX_AUTOMERGE_ENABLED | false until paid pilot approved |
 
-The workflow uses **repository variables**, not stored keys or passwords.
-Enable actions to read/write PR issue comments using the job-scoped GitHub
-token; the workflow itself requests `issues:write`. If organization policy
-restricts tokens, an administrator must update permissions appropriately.
+The Google Cloud project and its service account/provider were configured by the user. The trusted GitHub provider is restricted to this repository and the reviewer workflow on main. No JSON service-account key is required.
 
-## Pilot and rollout
+## First deployment
 
-1. Merge the new reviewer PR only after its own independent security checks.
-2. In **Actions → Klyvex Vertex AI advisory PR reviews → Run workflow**,
-   choose **PR #22**, leave `dry_run=true`; inspect selection and admission
-   budget from the run log. This needs no GCP authentication.
-3. Confirm billing and preview model availability in the intended GCP project.
-   Repeat with `dry_run=false` for #22; confirm one advisory PR comment and
-   actual Vertex usage. A failed model call posts **no passing review**.
-4. Independently validate any findings, then set
-   `KLYVEX_VERTEX_REVIEW_ENABLED=true` to run one not-yet-reviewed PR SHA per
-   hour. A new commit SHA is reviewed again; a previously reviewed SHA is
-   skipped. Draft stacked PRs can receive an early **advisory** review, but
-   final merge checks must use their eventual current parent/main base.
-5. Disable the `KLYVEX_VERTEX_REVIEW_ENABLED` variable immediately if unexpected
-   bills, leaked code, quota failures or bad reports occur.
+1. Merge the bootstrap reviewer PR only after its current commit passes all genuine CI tests and the security architecture has been assessed. Manual dispatch cannot run until the workflow is on main.
+2. Run the workflow manually for PR #22 with dry_run=true; this does not request Gemini or merge.
+3. Run a single manual paid pilot with dry_run=false, leaving AUTOMERGE_ENABLED=false. Inspect the independent CI result, model output, GCP authentication and actual spend.
+4. Address any real security findings. Only after pilot success, set both VERTEX_REVIEW_ENABLED and VERTEX_AUTOMERGE_ENABLED to true to allow a serial hourly merge queue.
+5. Each later merge rechecks the exact current PR. A failed test, critical finding or API error is a blocker, not a reason to spoof approvals.
 
-### Known limitations and checks
+## Troubleshooting
 
-- A bounded diff can miss bugs in surrounding code. Privacy filters are
-  best-effort; do **not** commit actual secrets in the first place.
-- The report comment is not an independent GitHub human approval. It does not
-  change `klyvex/critical-review`, `audit-prs`, Copilot review status or the
-  scheduled GitHub merge workflow.
-- Preview model availability, regions, prices and Google Cloud promotional
-  credit eligibility should be confirmed in the **actual** GCP billing account.
-- `gemini-3.1-pro-preview` can have restricted capacity or unavailable quota;
-  in that event the job fails closed and does not claim that both reviews ran.
-- A GitHub comment for a reviewed exact SHA prevents duplicate charges in
-  ordinary reruns, but a model call may have already been billed before a
-  network error or cancelled run. Use Vertex quotas and monitoring too.
+If Gemini is unavailable, a model request fails, required Pro escalation is skipped, or CI evidence is missing, the merge must not happen. On 403 from GitHub, check job-scoped token permissions rather than using long-lived broad credentials. On 403 from Google, verify the OIDC provider and service-account permissions. Copilot quota failures from the retired audit-prs job are not security findings.
