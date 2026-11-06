@@ -49,9 +49,29 @@ class GeminiGateTests(unittest.TestCase):
 
     def test_model_findings_block(self):
         p = SimpleNamespace(truncated=False, omitted=())
-        for review in ({"risk": "medium", "findings": []},
-                       {"risk": "low", "findings": [{"severity": "low"}]}):
+        for review in (
+            {"risk": "medium", "findings": []},
+            {"risk": "low", "findings": [{"severity": "medium"}]},
+            {"risk": "low", "findings": [{"severity": "high"}]},
+            {"risk": "low", "findings": [{"severity": "critical"}]},
+            {"risk": "low", "findings": [{}]},
+            {"risk": "low"},
+        ):
             self.assertFalse(gate.gemini_verdict(p, [("flash", review)], False)[0])
+
+    def test_low_severity_observation_remains_advisory(self):
+        p = SimpleNamespace(truncated=False, omitted=())
+        observation = {"risk": "low", "findings": [
+            {"severity": "low", "file": "codeguard/scanners/index_blobs.py",
+             "evidence": "Keep parser limits synchronized",
+             "recommendation": "Check limit consistency in tests"}
+        ]}
+        allowed, reason = gate.gemini_verdict(
+            p, [("gemini-3-flash-preview", observation),
+                ("gemini-3.1-pro-preview", {"risk": "low", "findings": []})],
+            True,
+        )
+        self.assertTrue(allowed, reason)
 
     def test_legacy_quota_audit_is_not_treated_as_code_failure(self):
         result = checks()
