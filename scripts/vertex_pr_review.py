@@ -102,6 +102,9 @@ def package_diff(files: list[dict]) -> Patch:
             omitted.append(name + ' (sensitive filename)')
             truncated = True
             continue
+        if '[omitted potentially sensitive diff line]' in patch:
+            omitted.append(name + ' (sensitive diff lines redacted)')
+            truncated = True
         if len(patch) > MAX_FILE_CHARS:
             patch = patch[:MAX_FILE_CHARS] + '\n[patch truncated]'
             truncated = True
@@ -308,6 +311,8 @@ def run() -> None:
     gate.check_pr(api, repo, number, sha, pr['base']['sha'])
     verified_checks = gate.check_ci(api, repo, sha, patch.paths)
     context += '\n\nVerified GitHub CI checks for this exact head: ' + ', '.join(verified_checks)
+    flash_cost = estimated_max_cost(len(context) + len(SYSTEM_PROMPT), FLASH, flash_max)
+    planned_pro = estimated_max_cost(len(context) + len(SYSTEM_PROMPT), PRO, pro_max)
     if flash_cost > limit:
         raise RuntimeError('Estimated Flash request exceeds per-run limit')
     flash, used = vertex_request(FLASH, context, flash_max, patch.paths)
@@ -338,7 +343,7 @@ def run() -> None:
                             len(files) == pr.get('changed_files', -1))
     print(f'Gemini release outcome: {outcome}.')
     print(f'Posted advisory review for PR #{number} at {sha[:12]}; models={len(assessments)}; '
-          f'usage-derived estimate ${sum(costs):.4f}. No security gate was modified.')
+          f'usage-derived estimate ${sum(costs):.4f}. GitHub gate result recorded above.')
 
 
 if __name__ == '__main__':
