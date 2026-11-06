@@ -125,9 +125,19 @@ def gemini_verdict(patch, assessments: list[tuple[str, dict]], pro_required: boo
     if pro_required and not any("pro" in model.lower() for model, _ in assessments):
         return False, "Required Gemini Pro security escalation did not run"
     for model, result in assessments:
-        if result.get("risk") != "low" or result.get("findings"):
-            return False, "Gemini raised findings or non-low risk in " + model
-    return True, "Gemini assessment low-risk with no findings and full bounded diff coverage"
+        findings = result.get("findings")
+        if not isinstance(findings, list):
+            return False, "Gemini assessment missing validated finding list"
+        # Low-severity observations are retained in the review comment but do
+        # not block a merge when both models classify the overall risk as low.
+        # A medium/high/critical finding (even if risk was mislabeled low)
+        # remains a hard blocker. Invalid/missing severities fail closed.
+        if result.get("risk") != "low" or any(
+            not isinstance(item, dict) or item.get("severity") != "low"
+            for item in findings
+        ):
+            return False, "Gemini found actionable security risk in " + model
+    return True, "Gemini low-risk assessments and verified CI; low-severity advisories retained"
 
 
 def finalize(api, repo: str, number: int, sha: str, base_sha: str,
