@@ -55,6 +55,8 @@ jobs:
     steps:
       - name: Detect critical changes and request automated review
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8 pinned
+        env:
+          KLYVEX_AUTOMATED_COPILOT_REQUESTS: ${{ vars.KLYVEX_AUTOMATED_COPILOT_REQUESTS }}
         with:
           script: |
             const marker = '<!-- klyvex-critical-review-gate -->';
@@ -146,28 +148,36 @@ jobs:
             let requestState = 'requested';
             let requestMessage = 'GitHub Copilot review requested.';
 
-            try {
-              await github.request(
-                'POST /repos/{owner}/{repo}/pulls/{pull_number}/requested_reviewers',
-                {
+            // The quota-limited automatic reviewer is opt-in until explicitly
+            // re-enabled. An unavailable bot cannot substitute for human approval.
+            // Keep the critical status PENDING while real review is outstanding.
+            if (process.env.KLYVEX_AUTOMATED_COPILOT_REQUESTS !== 'true') {
+              requestState = 'fallback';
+              requestMessage = 'Copilot requests paused by repository policy; independent authorized human review required.';
+            } else {
+              try {
+                await github.request(
+                  'POST /repos/{owner}/{repo}/pulls/{pull_number}/requested_reviewers',
+                  {
+                    owner,
+                    repo,
+                    pull_number: pr.number,
+                    reviewers: ['copilot-pull-request-reviewer[bot]'],
+                  }
+                );
+              } catch (error) {
+                requestState = 'fallback';
+                requestMessage = 'Automated reviewer could not be requested; independent authorized human review required.';
+                core.warning(requestMessage);
+                await github.rest.repos.createCommitStatus({
                   owner,
                   repo,
-                  pull_number: pr.number,
-                  reviewers: ['copilot-pull-request-reviewer[bot]'],
-                }
-              );
-            } catch (error) {
-              requestState = 'fallback';
-              requestMessage = `Automated reviewer could not be requested: ${error.message}`;
-              core.warning(requestMessage);
-              await github.rest.repos.createCommitStatus({
-                owner,
-                repo,
-                sha,
-                state: 'failure',
-                context: 'klyvex/critical-review',
-                description: 'Automated review unavailable; human fallback required',
-              });
+                  sha,
+                  state: 'failure',
+                  context: 'klyvex/critical-review',
+                  description: 'Automated review unavailable; human fallback required',
+                });
+              }
             }
 
             const fileLines = criticalFiles.length
