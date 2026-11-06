@@ -213,6 +213,19 @@ jobs:
             const body = review.body || '';
             const lower = body.toLowerCase();
 
+            // Do not let a late quota/unavailable Copilot event overwrite a
+            // genuine independent human approval already verified for this SHA.
+            const priorStatuses = (await github.rest.repos.getCombinedStatusForRef({
+              owner, repo, ref: sha,
+            })).data.statuses || [];
+            const priorCritical = priorStatuses.find(status =>
+              status.context === 'klyvex/critical-review');
+            if (priorCritical?.state === 'success' &&
+                (priorCritical.description || '').startsWith('Independent human critical approval')) {
+              core.notice('Independent human review already verified on this exact head');
+              return;
+            }
+
             const unavailableSignals = [
               'quota',
               'unable to review',
