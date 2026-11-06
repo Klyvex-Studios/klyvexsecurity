@@ -185,7 +185,20 @@ async function run({github, context, core}) {
     owner, repo, pull_number: number, per_page: 100,
   });
   const latest = latestEffectiveDecisions(latestReviews, pr.user?.login);
-  const freshlyBlocked = latest.some(r => r.state.toUpperCase() === 'CHANGES_REQUESTED');
+  let freshlyBlocked = false;
+  for (const review of latest) {
+    if (review.state.toUpperCase() !== 'CHANGES_REQUESTED') continue;
+    let permission;
+    try {
+      permission = (await github.rest.repos.getCollaboratorPermissionLevel({
+        owner, repo, username: review.user.login,
+      })).data.permission;
+    } catch (error) {
+      if (error.status === 404) continue;
+      throw error;
+    }
+    if (CAN_REVIEW.has(permission)) freshlyBlocked = true;
+  }
   const matched = latest.find(r => r.user?.login?.toLowerCase() ===
     authorized[0].login.toLowerCase() && validApproval(r, head, pr.user?.login));
   if (freshlyBlocked || !matched) {
