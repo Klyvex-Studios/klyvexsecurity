@@ -36,10 +36,11 @@ function fixture({
   permission = 'write', approvalState = 'APPROVED', approvalHead = HEAD,
   unresolved = 0, checkOverrides = {}, changedFiles = [{filename:'docs/changelog.md'}],
   reviewItems = null, gateState = 'pending', gateDescription = '',
-  permissionSequence = null, permissionByUser = null,
+  permissionSequence = null, permissionByUser = null, reviewBatches = null,
 } = {}) {
   const calls = {statuses: [], comments: [], failures: [], notices: []};
   let permissionCalls = 0;
+  let reviewReads = 0;
   const reviews = reviewItems || [{
     id: 7, state: approvalState, commit_id: approvalHead,
     user: {login: 'reviewer', type: 'User'},
@@ -79,7 +80,8 @@ function fixture({
       },
     },
     paginate: async (method) => {
-      if (method === 'reviews') return reviews;
+      if (method === 'reviews') return reviewBatches ?
+        reviewBatches[Math.min(reviewReads++, reviewBatches.length - 1)] : reviews;
       if (method === 'files') return changedFiles;
       if (method === 'comments') return [];
       throw Error('Unexpected pagination endpoint');
@@ -238,4 +240,28 @@ test('revoked reviewer permission during CI verification cannot produce a green 
   assert.equal(f.calls.statuses.length, 0);
   assert.equal(f.calls.failures.length, 1);
   assert.match(f.calls.failures[0], /lost repository write permission/);
+});
+
+test('late authorized changes request during CI verification cannot publish success', async () => {
+  const approver = {id: 1, state: 'APPROVED', commit_id: HEAD,
+    submitted_at: '2026-11-06T09:00:00Z', user: {login:'reviewer', type:'User'}};
+  const objection = {id: 2, state: 'CHANGES_REQUESTED', commit_id: HEAD,
+    submitted_at: '2026-11-06T09:01:00Z', user: {login:'security', type:'User'}};
+  const f = fixture({permissionByUser:{reviewer:'write', security:'write'},
+    reviewBatches:[[approver], [approver, objection]]});
+  await reviewer(f);
+  assert.equal(f.calls.statuses.length, 0);
+  assert.equal(f.calls.failures.length, 1);
+  assert.match(f.calls.failures[0], /Reviewer decision changed/);
+});
+
+test('late dismissal during CI verification cannot reuse an earlier approval', async () => {
+  const approver = {id: 1, state: 'APPROVED', commit_id: HEAD,
+    submitted_at: '2026-11-06T09:00:00Z', user: {login:'reviewer', type:'User'}};
+  const dismissed = {...approver, state:'DISMISSED'};
+  const f = fixture({reviewBatches:[[approver], [dismissed]]});
+  await reviewer(f);
+  assert.equal(f.calls.statuses.length, 0);
+  assert.equal(f.calls.failures.length, 1);
+  assert.match(f.calls.failures[0], /Reviewer decision changed/);
 });
