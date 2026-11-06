@@ -202,6 +202,19 @@ async function run({github, context, core}) {
   const matched = latest.find(r => r.user?.login?.toLowerCase() ===
     authorized[0].login.toLowerCase() && validApproval(r, head, pr.user?.login));
   if (freshlyBlocked || !matched) {
+    // A failed workflow alone does not revoke an already-green commit status.
+    // Only replace statuses that this human-review fallback previously issued;
+    // never overwrite a success from an unrelated Copilot review.
+    if (gate.state === 'success' &&
+        (gate.description || '').startsWith('Independent human critical approval')) {
+      await github.rest.repos.createCommitStatus({
+        owner, repo, sha: head, context: 'klyvex/critical-review',
+        state: freshlyBlocked ? 'failure' : 'pending',
+        description: freshlyBlocked ?
+          'Independent reviewer requested changes; review required' :
+          'No current independent human approval; review required',
+      });
+    }
     core.setFailed('Reviewer decision changed while verifying; repeat independent review');
     return;
   }
