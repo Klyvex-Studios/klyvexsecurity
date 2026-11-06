@@ -176,4 +176,4 @@ async function run({github, context, core}) {
       'no unresolved review threads; independent approval recorded.\n').write();
 }
 module.exports = run;
-module.exports._test = {checkEvidence, validApproval, CAN_REVIEW};
+module.exports._test = {checkEvidence, validApproval, CAN_REVIEW, REQUIRED, CLI};
