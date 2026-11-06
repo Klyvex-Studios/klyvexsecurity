@@ -58,6 +58,40 @@ class BoundedIndexReaderTests(unittest.TestCase):
         kill_group.assert_called_once_with(12345, signal.SIGKILL)
         proc.kill.assert_not_called()
 
+    def test_successful_posix_leader_stays_waitable_until_group_cleanup(self):
+        import os
+        import shutil
+        import signal
+        import subprocess
+        import tempfile
+
+        if os.name != "posix" or not all(hasattr(os, attr) for attr in
+                ("waitid", "P_PID", "WEXITED", "WNOHANG", "WNOWAIT")):
+            self.skipTest("POSIX waitid WNOWAIT is required")
+        if not shutil.which("git"):
+            self.skipTest("Git is required")
+        with tempfile.TemporaryDirectory() as root:
+            subprocess.run(["git", "init", "-q", root], check=True)
+            actual_killpg = os.killpg
+            observed = []
+
+            def inspect_then_kill(pid, sig):
+                # The direct child has exited normally but must NOT yet have
+                # been reaped; otherwise its PGID could already be recycled.
+                info = os.waitid(
+                    os.P_PID, pid, os.WEXITED | os.WNOHANG | os.WNOWAIT
+                )
+                self.assertIsNotNone(info)
+                self.assertEqual(info.si_status, 0)
+                self.assertEqual(sig, signal.SIGKILL)
+                observed.append(pid)
+                return actual_killpg(pid, sig)
+
+            with patch("codeguard.scanners.index_blobs.os.killpg",
+                       side_effect=inspect_then_kill):
+                self.assertEqual(_read_index_output(root), b"")
+            self.assertEqual(len(observed), 1)
+
     def test_nonzero_git_exit_fails_closed_without_exposing_output(self):
         proc = Mock()
         proc.stdout = io.BytesIO(b"private-path\\0")
