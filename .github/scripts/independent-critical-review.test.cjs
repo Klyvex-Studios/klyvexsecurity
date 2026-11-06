@@ -265,3 +265,43 @@ test('late dismissal during CI verification cannot reuse an earlier approval', a
   assert.equal(f.calls.failures.length, 1);
   assert.match(f.calls.failures[0], /Reviewer decision changed/);
 });
+
+test('late objection revokes a previously successful human-only critical status', async () => {
+  const approver = {id: 1, state:'APPROVED', commit_id:HEAD,
+    submitted_at:'2026-11-06T09:00:00Z', user:{login:'reviewer',type:'User'}};
+  const objection = {id: 2, state:'CHANGES_REQUESTED', commit_id:HEAD,
+    submitted_at:'2026-11-06T09:01:00Z', user:{login:'security',type:'User'}};
+  const f = fixture({permissionByUser:{reviewer:'write',security:'write'},
+    gateState:'success',
+    gateDescription:'Independent human critical approval + exact-head CI verified',
+    reviewBatches:[[approver],[approver,objection]]});
+  await reviewer(f);
+  assert.equal(f.calls.statuses.length,1);
+  assert.equal(f.calls.statuses[0].state,'failure');
+  assert.equal(f.calls.failures.length,1);
+});
+
+test('late dismissal revokes a previously successful human-only critical status', async () => {
+  const approval = {id:1,state:'APPROVED',commit_id:HEAD,
+    submitted_at:'2026-11-06T09:00:00Z',user:{login:'reviewer',type:'User'}};
+  const f = fixture({gateState:'success',
+    gateDescription:'Independent human critical approval + exact-head CI verified',
+    reviewBatches:[[approval],[{...approval,state:'DISMISSED'}]]});
+  await reviewer(f);
+  assert.equal(f.calls.statuses.length,1);
+  assert.equal(f.calls.statuses[0].state,'pending');
+  assert.equal(f.calls.failures.length,1);
+});
+
+test('late objection does not overwrite unrelated Copilot-origin success', async () => {
+  const approval = {id:1,state:'APPROVED',commit_id:HEAD,
+    submitted_at:'2026-11-06T09:00:00Z',user:{login:'reviewer',type:'User'}};
+  const objection = {id:2,state:'CHANGES_REQUESTED',commit_id:HEAD,
+    submitted_at:'2026-11-06T09:01:00Z',user:{login:'security',type:'User'}};
+  const f = fixture({permissionByUser:{reviewer:'write',security:'write'},
+    gateState:'success',gateDescription:'Copilot critical security review passed',
+    reviewBatches:[[approval],[approval,objection]]});
+  await reviewer(f);
+  assert.equal(f.calls.statuses.length,0);
+  assert.equal(f.calls.failures.length,1);
+});
