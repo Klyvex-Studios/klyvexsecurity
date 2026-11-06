@@ -1,0 +1,82 @@
+name: Klyvex Vertex AI advisory PR reviews
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/vertex-pr-review.yml'
+      - 'scripts/vertex_pr_review.py'
+      - 'tests/test_vertex_pr_review.py'
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Open in-repository PR number to review (e.g. 22)
+        type: number
+        required: true
+      dry_run:
+        description: Safe preview only; no model request or comment
+        type: boolean
+        default: true
+  schedule:
+    - cron: '37 * * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: klyvex-vertex-advisory-review
+  cancel-in-progress: false
+
+jobs:
+  validate-reviewer:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 pinned
+        with:
+          persist-credentials: false
+      - name: Unit tests without external credentials
+        run: python3 -m unittest discover -s tests -p 'test_vertex_pr_review.py' -v
+      - name: Check syntax
+        run: python3 -m py_compile scripts/vertex_pr_review.py
+
+  review:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'schedule' && vars.KLYVEX_VERTEX_REVIEW_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: write
+      id-token: write
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      REVIEW_MODE: ${{ github.event_name == 'schedule' && 'scheduled' || 'manual' }}
+      PR_NUMBER: ${{ inputs.pr_number }}
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
+      KLYVEX_GCP_PROJECT_ID: ${{ vars.KLYVEX_GCP_PROJECT_ID }}
+      MAX_ESTIMATED_USD: ${{ vars.KLYVEX_VERTEX_MAX_USD_PER_RUN || '0.25' }}
+    steps:
+      - name: Checkout trusted main, never execute PR code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 pinned
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Run local guard tests
+        run: python3 -m unittest discover -s tests -p 'test_vertex_pr_review.py'
+      - name: Authenticate to GCP without storing keys
+        if: github.event_name == 'schedule' || inputs.dry_run != true
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0 pinned
+        with:
+          project_id: ${{ vars.KLYVEX_GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.KLYVEX_GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.KLYVEX_GCP_REVIEW_SERVICE_ACCOUNT }}
+      - name: Install short-lived Google auth client
+        if: github.event_name == 'schedule' || inputs.dry_run != true
+        run: python3 -m pip install --disable-pip-version-check 'google-auth>=2.35,<3'
+      - name: Inspect one PR and publish advisory findings only
+        run: python3 scripts/vertex_pr_review.py
