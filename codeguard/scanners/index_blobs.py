@@ -1,7 +1,9 @@
 """Internal Git-index inventory; excludes symlinks and non-zero conflict stages."""
 from __future__ import annotations
 
+import os
 import re
+import signal
 import subprocess
 import threading
 from dataclasses import dataclass
@@ -28,44 +30,64 @@ def _read_index_output(root) -> bytes:
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
+            start_new_session=(os.name == "posix"),
         )
     except OSError as exc:
         raise CodeGuardError("Unable to enumerate local Git-index objects.") from exc
 
-    expired = threading.Event()
+    # A descendant can inherit stdout after Git exits: never block indefinitely.
+    finished = threading.Event()
+    output_or_error = []
 
-    def on_timeout():
+    def terminate():
+        if os.name == "posix" and isinstance(process.pid, int):
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except OSError:
+                pass
         if process.poll() is None:
-            expired.set()
             try:
                 process.kill()
             except OSError:
                 pass
 
-    timer = threading.Timer(GIT_TIMEOUT_SECONDS, on_timeout)
-    timer.daemon = True
-    timer.start()
+    def read_output():
+        try:
+            if process.stdout is None:
+                raise OSError("Missing subprocess stdout")
+            output_or_error.append(process.stdout.read(MAX_INDEX_OUTPUT_BYTES + 1))
+        except (OSError, ValueError) as exc:
+            output_or_error.append(exc)
+        finally:
+            finished.set()
+
+    threading.Thread(target=read_output, daemon=True).start()
     try:
-        if process.stdout is None:
+        if not finished.wait(GIT_TIMEOUT_SECONDS):
             raise CodeGuardError("Unable to enumerate local Git-index objects.")
-        output = process.stdout.read(MAX_INDEX_OUTPUT_BYTES + 1)
+        if not output_or_error or isinstance(output_or_error[0], Exception):
+            raise CodeGuardError("Unable to enumerate local Git-index objects.")
+        output = output_or_error[0]
         if len(output) > MAX_INDEX_OUTPUT_BYTES:
             raise CodeGuardError("Git-index inventory exceeds the supported output limit.")
-        process.wait()
-        if expired.is_set() or process.returncode != 0:
+        try:
+            process.wait(timeout=GIT_TIMEOUT_SECONDS)
+        except subprocess.TimeoutExpired:
+            raise CodeGuardError("Unable to enumerate local Git-index objects.") from None
+        if process.returncode != 0:
             raise CodeGuardError("Unable to enumerate local Git-index objects.")
         return output
-    except OSError as exc:
-        raise CodeGuardError("Unable to enumerate local Git-index objects.") from exc
     finally:
-        timer.cancel()
+        # Always terminate the isolated process group, including pipe-holding
+        # descendants, without an unbounded wait or a blocking close().
+        if process.poll() is None or not finished.is_set():
+            terminate()
         if process.poll() is None:
             try:
-                process.kill()
-            except OSError:
+                process.wait(timeout=1)
+            except (subprocess.TimeoutExpired, OSError):
                 pass
-            process.wait()
-        if process.stdout is not None:
+        if process.stdout is not None and finished.is_set():
             process.stdout.close()
 
 
