@@ -36,8 +36,10 @@ function fixture({
   permission = 'write', approvalState = 'APPROVED', approvalHead = HEAD,
   unresolved = 0, checkOverrides = {}, changedFiles = [{filename:'docs/changelog.md'}],
   reviewItems = null, gateState = 'pending', gateDescription = '',
+  permissionSequence = null,
 } = {}) {
   const calls = {statuses: [], comments: [], failures: [], notices: []};
+  let permissionCalls = 0;
   const reviews = reviewItems || [{
     id: 7, state: approvalState, commit_id: approvalHead,
     user: {login: 'reviewer', type: 'User'},
@@ -62,7 +64,8 @@ function fixture({
         getCombinedStatusForRef: async () => ({
           data:{statuses:[{context:'klyvex/critical-review',state:gateState,description:gateDescription}]},
         }),
-        getCollaboratorPermissionLevel: async () => ({data:{permission}}),
+        getCollaboratorPermissionLevel: async () => ({data:{permission:
+          permissionSequence ? permissionSequence[Math.min(permissionCalls++, permissionSequence.length - 1)] : permission}}),
         createCommitStatus: async (v) => {calls.statuses.push(v);},
       },
       checks: {
@@ -212,4 +215,12 @@ test('unprivileged changes-requested review does not block authorized exact-head
   ]});
   await reviewer(f);
   assert.equal(f.calls.statuses.length,0); // no one has write in this fixture
+});
+
+test('revoked reviewer permission during CI verification cannot produce a green gate', async () => {
+  const f = fixture({permissionSequence:['write', 'none']});
+  await reviewer(f);
+  assert.equal(f.calls.statuses.length, 0);
+  assert.equal(f.calls.failures.length, 1);
+  assert.match(f.calls.failures[0], /lost repository write permission/);
 });
