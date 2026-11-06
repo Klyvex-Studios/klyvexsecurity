@@ -73,21 +73,47 @@ def _read_index_output(root) -> bytes:
         output = output_or_error[0]
         if len(output) > MAX_INDEX_OUTPUT_BYTES:
             raise CodeGuardError("Git-index inventory exceeds the supported output limit.")
-        try:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                raise CodeGuardError("Unable to enumerate local Git-index objects.")
-            process.wait(timeout=remaining)
-        except subprocess.TimeoutExpired:
-            raise CodeGuardError("Unable to enumerate local Git-index objects.") from None
-        if process.returncode != 0:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
             raise CodeGuardError("Unable to enumerate local Git-index objects.")
+        if os.name == "posix" and process.returncode is None:
+            # Do not reap the session/group leader before the finally block
+            # signals its isolated process group. Otherwise the PGID can be
+            # recycled and killpg() may target an unrelated process group.
+            # WNOWAIT observes exit status while keeping the child waitable.
+            if not all(hasattr(os, attr) for attr in
+                       ("waitid", "P_PID", "WEXITED", "WNOHANG", "WNOWAIT", "CLD_EXITED")):
+                raise CodeGuardError("Unable to enumerate local Git-index objects.")
+            while True:
+                try:
+                    result = os.waitid(
+                        os.P_PID, process.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT
+                    )
+                except (OSError, ChildProcessError):
+                    raise CodeGuardError("Unable to enumerate local Git-index objects.") from None
+                if result is not None:
+                    if result.si_code != os.CLD_EXITED or result.si_status != 0:
+                        raise CodeGuardError("Unable to enumerate local Git-index objects.")
+                    break
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise CodeGuardError("Unable to enumerate local Git-index objects.")
+                time.sleep(min(0.01, remaining))
+        else:
+            # Windows and synthetic test doubles have no POSIX process group.
+            try:
+                process.wait(timeout=remaining)
+            except subprocess.TimeoutExpired:
+                raise CodeGuardError("Unable to enumerate local Git-index objects.") from None
+            if process.returncode != 0:
+                raise CodeGuardError("Unable to enumerate local Git-index objects.")
         return output
     finally:
         # Always terminate the isolated process group, including pipe-holding
         # descendants, without an unbounded wait or a blocking close().
         # Even a successful direct child may leave a descendant alive after
-        # closing its inherited stdout. Always clean up the isolated group.
+        # closing its inherited stdout. On POSIX the leader is deliberately
+        # kept unreaped until after this group signal, pinning its PGID.
         if os.name == "posix" or process.poll() is None or not finished.is_set():
             terminate()
         if process.poll() is None:
