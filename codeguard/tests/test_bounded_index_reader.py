@@ -101,6 +101,34 @@ class BoundedIndexReaderTests(unittest.TestCase):
         self.assertIsNotNone(child)
         self.assertIsNotNone(child.poll())
 
+    def test_stdout_closes_early_but_process_exit_obeys_shared_deadline(self):
+        import subprocess
+        import sys
+        import time
+        real_popen = subprocess.Popen
+        child = None
+
+        def spawn(*args, **kwargs):
+            nonlocal child
+            # EOF arrives immediately; the direct child then stays alive.
+            child = real_popen(
+                [sys.executable, "-c",
+                 "import os,time; os.close(1); time.sleep(30)"],
+                stdin=kwargs["stdin"], stdout=kwargs["stdout"],
+                stderr=kwargs["stderr"],
+                start_new_session=kwargs["start_new_session"],
+            )
+            return child
+
+        started = time.monotonic()
+        with patch("codeguard.scanners.index_blobs.subprocess.Popen", side_effect=spawn):
+            with patch("codeguard.scanners.index_blobs.GIT_TIMEOUT_SECONDS", 0.2):
+                with self.assertRaisesRegex(CodeGuardError, "Unable to enumerate"):
+                    _read_index_output(".")
+        self.assertLess(time.monotonic() - started, 1.5)
+        self.assertIsNotNone(child)
+        self.assertIsNotNone(child.poll())
+
     def test_descendant_held_stdout_does_not_hang(self):
         import os
         import subprocess
