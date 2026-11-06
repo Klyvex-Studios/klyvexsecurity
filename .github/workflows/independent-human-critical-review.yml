@@ -1,6 +1,12 @@
 name: Klyvex independent human critical-review fallback
 
 on:
+  pull_request:
+    paths:
+      - '.github/scripts/independent-critical-review.*'
+      - '.github/workflows/independent-human-critical-review.yml'
+      - '.github/workflows/pr-independent-quality.yml'
+      - '.github/workflows/request-critical-copilot-review.yml'
   pull_request_review:
     types: [submitted, dismissed]
   workflow_dispatch:
@@ -14,6 +20,22 @@ permissions:
   contents: read
 
 jobs:
+  validate-fallback:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out exact PR revision without retained credentials
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 pinned
+        with:
+          persist-credentials: false
+      - name: Validate reviewer policy JavaScript syntax
+        run: node --check .github/scripts/independent-critical-review.cjs
+      - name: Test fail-closed reviewer authorization and CI evidence
+        run: node --test .github/scripts/independent-critical-review.test.cjs
+
   verify-independent-approval:
     if: >-
       github.event_name == 'workflow_dispatch' ||
