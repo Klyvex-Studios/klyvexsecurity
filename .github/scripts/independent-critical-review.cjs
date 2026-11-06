@@ -205,6 +205,20 @@ async function run({github, context, core}) {
     core.setFailed('Reviewer decision changed while verifying; repeat independent review');
     return;
   }
+  // Permission may be revoked while CI and review threads are being checked.
+  // Revalidate the selected approving collaborator immediately before success.
+  let freshPermission;
+  try {
+    freshPermission = (await github.rest.repos.getCollaboratorPermissionLevel({
+      owner, repo, username: authorized[0].login,
+    })).data.permission;
+  } catch (error) {
+    if (error.status !== 404) throw error;
+  }
+  if (!CAN_REVIEW.has(freshPermission)) {
+    core.setFailed('Independent approver lost repository write permission during verification');
+    return;
+  }
 
   // The independent reviewer is not the PR author, has write access,
   // approved this exact SHA, and all current mandatory checks are green.
