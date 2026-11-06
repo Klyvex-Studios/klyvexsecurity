@@ -19,6 +19,12 @@ on:
 permissions:
   contents: read
 
+# Serializing checks for a PR avoids a stale approving workflow finishing after
+# a later CHANGES_REQUESTED or dismissal event on the same pull request.
+concurrency:
+  group: klyvex-human-review-${{ github.event.pull_request.number || inputs.pr_number || github.run_id }}
+  cancel-in-progress: false
+
 jobs:
   validate-fallback:
     if: github.event_name == 'pull_request'
