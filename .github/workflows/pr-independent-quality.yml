@@ -93,14 +93,21 @@ jobs:
                 .at(-1);
               const copilotUnavailable = copilot && /quota|insufficient remaining|unable to review|could not review|review unavailable|not available/i.test(copilot.body || '');
               const copilotCurrent = Boolean(copilot && !copilotUnavailable && copilot.commit_id === pr.head.sha);
+              // A distinct, authorized collaborator's exact-head approval is
+              // verified by the independent human-review status producer.
+              // This is NOT inferred from a bare PR comment or from green CI.
+              const humanCurrent = gate?.state === 'success' &&
+                (gate.description || '').startsWith('Independent human critical approval');
+              const reviewVerified = copilotCurrent || humanCurrent;
               const ciState = (cliBad || independentBad) ? 'FAILED'
                 : (cliPass || independentPass) ? 'PASS'
                 : 'unverified / not applicable';
               const gateState = gate?.state || 'not reported';
-              const reviewState = copilotUnavailable ? 'quota/unavailable'
+              const reviewState = humanCurrent ? 'authorized human approval'
+                : copilotUnavailable ? 'quota/unavailable'
                 : copilotCurrent ? 'review received' : 'awaiting/current-head review';
               if (cliBad || independentBad || stackDrift) failed += 1;
-              if ((!cliPass && !independentPass) || !gate || !copilotCurrent) gaps += 1;
+              if ((!cliPass && !independentPass) || !gate || !reviewVerified) gaps += 1;
               rows.push([
                 String(pr.number), pr.head.sha.slice(0, 10),
                 ciState,
