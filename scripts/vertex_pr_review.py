@@ -310,6 +310,10 @@ def choose_pr(repo: str, number: int, *, scheduled: bool) -> tuple[dict | None, 
         if len(batch) < 100:
             break
     for pr in sorted(pages, key=lambda p: p['number']):
+        # Scheduled inference must never spend on draft or non-root stacked PRs.
+        # Children are eligible only after their parent merges and they target main.
+        if pr.get('draft') or pr.get('base', {}).get('ref') != 'main':
+            continue
         if pr.get('head', {}).get('repo', {}).get('full_name') != repo:
             continue
         sha = pr.get('head', {}).get('sha', '')
