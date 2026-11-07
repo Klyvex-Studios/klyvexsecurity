@@ -101,15 +101,20 @@ jobs:
           python3 -m unittest discover -s tests -p 'test_vertex_pr_review.py'
           python3 -m unittest discover -s tests -p 'test_gemini_merge_gate.py'
           python3 -m unittest discover -s tests -p 'test_vertex_batch_review.py'
+      - name: Check exact-head release eligibility before paid authentication
+        id: preflight
+        if: github.event_name != 'workflow_dispatch'
+        run: python3 scripts/vertex_pr_review.py --preflight
       - name: Authenticate to GCP without storing keys
-        if: github.event_name != 'workflow_dispatch' || inputs.dry_run != true
+        if: (github.event_name == 'workflow_dispatch' && inputs.dry_run != true) || steps.preflight.outputs.review == 'true'
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0 pinned
         with:
           project_id: ${{ vars.KLYVEX_GCP_PROJECT_ID }}
           workload_identity_provider: ${{ vars.KLYVEX_GCP_WIF_PROVIDER }}
           service_account: ${{ vars.KLYVEX_GCP_REVIEW_SERVICE_ACCOUNT }}
       - name: Install short-lived Google auth client
-        if: github.event_name != 'workflow_dispatch' || inputs.dry_run != true
+        if: (github.event_name == 'workflow_dispatch' && inputs.dry_run != true) || steps.preflight.outputs.review == 'true'
         run: python3 -m pip install --disable-pip-version-check 'google-auth>=2.35,<3'
       - name: Inspect one PR and publish advisory findings only
+        if: github.event_name == 'workflow_dispatch' || steps.preflight.outputs.review == 'true'
         run: python3 scripts/vertex_pr_review.py
