@@ -22,6 +22,28 @@ def pr(number=22, *, sha=SHA, base=BASE, draft=True, base_ref="parent"):
 
 
 class BatchTests(unittest.TestCase):
+    def test_legacy_recovery_rejects_bot_identity_without_verified_id(self):
+        status = {"context": batch.review.COST_GUARD_CONTEXT,
+                  "description": "PR #25 base " + BASE,
+                  "creator": {"login": "github-actions[bot]"},
+                  "created_at": "2026-11-07T10:08:31Z"}
+        with patch.object(batch.review, "api", return_value=[status]):
+            self.assertFalse(batch.historical_legacy_status_only(REPO, 25, SHA))
+        status["creator"]["id"] = 41898282
+        with patch.object(batch.review, "api", return_value=[status]):
+            self.assertTrue(batch.historical_legacy_status_only(REPO, 25, SHA))
+        status["creator"]["id"] = 999999
+        with patch.object(batch.review, "api", return_value=[status]):
+            self.assertFalse(batch.historical_legacy_status_only(REPO, 25, SHA))
+
+    def test_review_receipt_requires_verified_bot_identity(self):
+        receipt = {"user": {"login": "github-actions[bot]"}}
+        self.assertFalse(batch.review.trusted_review_comment(receipt))
+        receipt["user"]["id"] = 41898282
+        self.assertTrue(batch.review.trusted_review_comment(receipt))
+        receipt["user"]["id"] = 999999
+        self.assertFalse(batch.review.trusted_review_comment(receipt))
+
     def test_sharding_includes_all_drafts_and_child_branches_without_duplication(self):
         prs = [pr(i, sha=format(i, "040x")) for i in range(22, 131)]
         assignments = [[p["number"] for p in prs if batch.eligible(p, REPO, shard, 6)]
