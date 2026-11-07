@@ -59,11 +59,12 @@ class ReviewTests(unittest.TestCase):
              'recommendation': 'Add a test and explicit check'}]}
         result = module.parse_review(json.dumps(answer), ('codeguard/core.py',))
         self.assertEqual(result['findings'][0]['file'], 'codeguard/core.py')
-        fake_pr = {'base': {'ref': 'main'}}
+        fake_pr = {'base': {'ref': 'main', 'sha': 'b' * 40}}
         text = module.render('a'*40, fake_pr, module.package_diff([{'filename':'codeguard/core.py','patch':'+pass'}]),
                   [('gemini-3-flash-preview', result)], [0.02], False)
         self.assertIn('NOT a GitHub approval', text)
         self.assertIn(module.marker('a'*40), text)
+        self.assertIn('**Base commit:** `' + 'b' * 40 + '`', text)
 
     def test_structured_review_schema_and_budget(self):
         schema = module.REVIEW_SCHEMA
