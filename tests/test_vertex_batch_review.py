@@ -54,6 +54,7 @@ class BatchTests(unittest.TestCase):
                 self.assertTrue(batch.attempted(REPO, item))
                 self.assertFalse(batch.attempted(REPO, item, allow_status_retry=True))
         with patch.object(batch.review, "comments", return_value=[{
+                "user": {"login": "github-actions[bot]"},
                 "body": batch.COST_CLAIM_MARKER.format(pr=22, sha=SHA)}]):
             with patch.object(batch.review, "inference_attempted") as historical:
                 self.assertTrue(batch.attempted(REPO, item, allow_status_retry=True))
@@ -70,7 +71,7 @@ class BatchTests(unittest.TestCase):
 
     def test_prior_audit_comment_also_vetoes_spend(self):
         with patch.object(batch.review, "comments", return_value=[
-            {"body": batch.audit_marker(22, SHA, BASE)}]):
+            {"user": {"login": "github-actions[bot]"}, "body": batch.audit_marker(22, SHA, BASE)}]):
             with patch.object(batch.review, "inference_attempted") as claim:
                 self.assertTrue(batch.attempted(REPO, pr()))
         claim.assert_not_called()
@@ -78,7 +79,7 @@ class BatchTests(unittest.TestCase):
     def test_changed_commit_is_new_cost_guard_identity(self):
         new = pr(22, sha="c" * 40)
         with patch.object(batch.review, "comments", return_value=[
-            {"body": batch.audit_marker(22, SHA, BASE)}]):
+            {"user": {"login": "github-actions[bot]"}, "body": batch.audit_marker(22, SHA, BASE)}]):
             with patch.object(batch.review, "inference_attempted", return_value=False):
                 self.assertFalse(batch.attempted(REPO, new))
 
@@ -178,7 +179,7 @@ class BatchTests(unittest.TestCase):
 
     def test_prepaid_claim_comment_blocks_repeat_even_without_status(self):
         claim = batch.COST_CLAIM_MARKER.format(pr=22, sha=SHA)
-        with patch.object(batch.review, "comments", return_value=[{"body": claim}]):
+        with patch.object(batch.review, "comments", return_value=[{"user": {"login": "github-actions[bot]"}, "body": claim}]):
             with patch.object(batch.review, "inference_attempted") as status:
                 self.assertTrue(batch.attempted(REPO, pr()))
         status.assert_not_called()
@@ -247,17 +248,41 @@ class BatchTests(unittest.TestCase):
     def test_legacy_recovery_only_for_pre_cutoff_batch_statuses(self):
         old = [{'context': batch.review.COST_GUARD_CONTEXT,
                 'description': 'PR #22 base ' + BASE,
+                'creator': {'login': 'github-actions[bot]', 'id': 41898282},
                 'created_at': '2026-11-07T10:08:31Z'}]
         with patch.object(batch.review, 'api', return_value=old):
             self.assertTrue(batch.historical_legacy_status_only(REPO, 22, SHA))
         newer = [{'context': batch.review.COST_GUARD_CONTEXT,
                   'description': 'PR #22 base ' + BASE,
+                  'creator': {'login': 'github-actions[bot]', 'id': 41898282},
                   'created_at': '2026-11-07T11:32:31Z'}]
         with patch.object(batch.review, 'api', return_value=old + newer):
             self.assertFalse(batch.historical_legacy_status_only(REPO, 22, SHA))
         with patch.object(batch.review, 'api', return_value=[{
                 'context': batch.review.COST_GUARD_CONTEXT,
                 'description': 'PR #22 base ' + BASE}]):
+            self.assertFalse(batch.historical_legacy_status_only(REPO, 22, SHA))
+
+    def test_untrusted_marker_cannot_block_audit_or_claim_it_complete(self):
+        for body in (batch.COST_CLAIM_MARKER.format(pr=22, sha=SHA),
+                     batch.review.marker(SHA),
+                     batch.audit_marker(22, SHA, BASE)):
+            forged = {'user': {'login': 'attacker'}, 'body': body}
+            with patch.object(batch.review, 'comments', return_value=[forged]):
+                with patch.object(batch.review, 'inference_attempted', return_value=False):
+                    self.assertFalse(batch.attempted(REPO, pr()))
+        forged['user'] = {'login': 'github-actions[bot]', 'id': 41898282}
+        with patch.object(batch.review, 'comments', return_value=[forged]):
+            with patch.object(batch.review, 'inference_attempted') as guard:
+                self.assertTrue(batch.attempted(REPO, pr()))
+        guard.assert_not_called()
+
+    def test_untrusted_status_cannot_enable_legacy_recovery(self):
+        forged = [{'context': batch.review.COST_GUARD_CONTEXT,
+                   'description': 'PR #22 base ' + BASE,
+                   'creator': {'login': 'attacker'},
+                   'created_at': '2026-11-07T10:08:31Z'}]
+        with patch.object(batch.review, 'api', return_value=forged):
             self.assertFalse(batch.historical_legacy_status_only(REPO, 22, SHA))
 
     def test_auto_legacy_recovery_never_overrides_durable_comment(self):
@@ -268,7 +293,7 @@ class BatchTests(unittest.TestCase):
                         REPO, pr(), auto_recover_legacy=True))
                     self.assertTrue(batch.attempted(REPO, pr()))
         old_claim = batch.COST_CLAIM_MARKER.format(pr=22, sha=SHA)
-        with patch.object(batch.review, 'comments', return_value=[{'body': old_claim}]):
+        with patch.object(batch.review, 'comments', return_value=[{'user': {'login': 'github-actions[bot]'}, 'body': old_claim}]):
             with patch.object(batch.review, 'inference_attempted') as cost:
                 self.assertTrue(batch.attempted(
                     REPO, pr(), auto_recover_legacy=True))
