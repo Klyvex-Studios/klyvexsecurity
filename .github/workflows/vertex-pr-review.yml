@@ -26,7 +26,8 @@ on:
         type: boolean
         default: false
   schedule:
-    - cron: '37 * * * *'
+    # Retry eligible exact-head stack children automatically; preflight avoids idle paid auth.
+    - cron: '7,17,27,37,47,57 * * * *'
 
 permissions:
   contents: read
@@ -57,11 +58,9 @@ jobs:
         run: python3 -m py_compile scripts/vertex_pr_review.py scripts/gemini_merge_gate.py scripts/vertex_batch_review.py
 
   review:
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'schedule' &&
-       vars.KLYVEX_VERTEX_REVIEW_ENABLED == 'true' &&
-       vars.KLYVEX_VERTEX_PHASE == 'merge')
+    # Backlog/audit completeness + first-unmerged-child readiness are checked
+    # in a trusted-main preflight rather than a manually switched Actions variable.
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -74,6 +73,8 @@ jobs:
     env:
       GITHUB_TOKEN: ${{ github.token }}
       REVIEW_MODE: ${{ github.event_name == 'schedule' && 'scheduled' || 'manual' }}
+      KLYVEX_REQUIRE_BACKLOG_AUDIT: 'true'
+      KLYVEX_STACK_PARENT_FIRST: 'true'
       PR_NUMBER: ${{ inputs.pr_number }}
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
       FORCE_REREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.force_rereview && 'true' || 'false' }}
@@ -91,15 +92,20 @@ jobs:
           python3 -m unittest discover -s tests -p 'test_vertex_pr_review.py'
           python3 -m unittest discover -s tests -p 'test_gemini_merge_gate.py'
           python3 -m unittest discover -s tests -p 'test_vertex_batch_review.py'
+      - name: Check for eligible post-audit PR without paid inference
+        id: preflight
+        if: github.event_name == 'schedule'
+        run: python3 scripts/vertex_pr_review.py --preflight
       - name: Authenticate to GCP without storing keys
-        if: github.event_name == 'schedule' || inputs.dry_run != true
+        if: github.event_name == 'workflow_dispatch' && inputs.dry_run != true || steps.preflight.outputs.review == 'true'
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0 pinned
         with:
           project_id: ${{ vars.KLYVEX_GCP_PROJECT_ID }}
           workload_identity_provider: ${{ vars.KLYVEX_GCP_WIF_PROVIDER }}
           service_account: ${{ vars.KLYVEX_GCP_REVIEW_SERVICE_ACCOUNT }}
       - name: Install short-lived Google auth client
-        if: github.event_name == 'schedule' || inputs.dry_run != true
+        if: github.event_name == 'workflow_dispatch' && inputs.dry_run != true || steps.preflight.outputs.review == 'true'
         run: python3 -m pip install --disable-pip-version-check 'google-auth>=2.35,<3'
       - name: Inspect one PR and publish advisory findings only
+        if: github.event_name == 'workflow_dispatch' || steps.preflight.outputs.review == 'true'
         run: python3 scripts/vertex_pr_review.py
