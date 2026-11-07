@@ -286,6 +286,44 @@ class ReviewTests(unittest.TestCase):
         vertex_index = next(i for i, (method, path) in enumerate(events)
                             if method == 'PAID')
         self.assertLess(claim_index, vertex_index)
+        # A comment marker is only emitted after the gate has finalized.
+        # A failing finalizer must not poison the selector's dedup history.
+
+    def test_failed_finalization_never_publishes_advisory_marker(self):
+        from types import SimpleNamespace
+        pr = {'number': 22, 'state': 'open', 'draft': False, 'mergeable': True,
+              'head': {'sha': 'a' * 40, 'repo': {'full_name': 'Org/Repo'}},
+              'base': {'ref': 'main', 'sha': 'b' * 40}, 'changed_files': 1}
+        writes = []
+        def gh(method, path, payload=None):
+            if method == 'POST':
+                writes.append(path)
+                return {}
+            if '/files?' in path:
+                return [{'filename': 'codeguard/core.py', 'patch': '+return True'}]
+            if path.endswith('/pulls/22'):
+                return pr
+            if '/statuses?' in path:
+                return []
+            raise AssertionError(path)
+        gate = SimpleNamespace(check_pr=lambda *a: pr,
+                               check_ci=lambda *a: ('ci-verified',),
+                               finalize=lambda *a: (_ for _ in ()).throw(
+                                   RuntimeError('security gate rejected')))
+        with patch.dict(os.environ, {'GITHUB_REPOSITORY': 'Org/Repo',
+                                     'PR_NUMBER': '22', 'REVIEW_MODE': 'manual',
+                                     'DRY_RUN': 'false', 'FORCE_REREVIEW': 'true',
+                                     'GITHUB_EVENT_NAME': 'workflow_dispatch',
+                                     'GITHUB_REF': 'refs/heads/main'}):
+            with patch.dict(sys.modules, {'gemini_merge_gate': gate}):
+                with patch.object(module, 'choose_pr', return_value=(pr, [])):
+                    with patch.object(module, 'api', side_effect=gh):
+                        with patch.object(module, 'vertex_request', return_value=(
+                                {'risk': 'low', 'summary': 'checked', 'findings': []}, 0.01)):
+                            with self.assertRaisesRegex(RuntimeError, 'security gate rejected'):
+                                module.run()
+        self.assertTrue(any('/statuses/' in path for path in writes))
+        self.assertFalse(any('/comments' in path for path in writes))
 
     def test_dry_run_never_contacts_vertex_or_posts_comment(self):
         pr = {'number': 22, 'state':'open', 'head':{'sha':'a'*40,'repo':{'full_name':'Org/Repo'}},
