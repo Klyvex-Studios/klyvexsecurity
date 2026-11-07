@@ -73,8 +73,6 @@ jobs:
     env:
       GITHUB_TOKEN: ${{ github.token }}
       REVIEW_MODE: ${{ github.event_name == 'schedule' && 'scheduled' || 'manual' }}
-      KLYVEX_REQUIRE_BACKLOG_AUDIT: 'true'
-      KLYVEX_STACK_PARENT_FIRST: 'true'
       PR_NUMBER: ${{ inputs.pr_number }}
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
       FORCE_REREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.force_rereview && 'true' || 'false' }}
@@ -95,6 +93,9 @@ jobs:
       - name: Check for eligible post-audit PR without paid inference
         id: preflight
         if: github.event_name == 'schedule'
+        env:
+          KLYVEX_REQUIRE_BACKLOG_AUDIT: 'true'
+          KLYVEX_STACK_PARENT_FIRST: 'true'
         run: python3 scripts/vertex_pr_review.py --preflight
       - name: Authenticate to GCP without storing keys
         if: github.event_name == 'workflow_dispatch' && inputs.dry_run != true || steps.preflight.outputs.review == 'true'
@@ -108,4 +109,7 @@ jobs:
         run: python3 -m pip install --disable-pip-version-check 'google-auth>=2.35,<3'
       - name: Inspect one PR and publish advisory findings only
         if: github.event_name == 'workflow_dispatch' || steps.preflight.outputs.review == 'true'
+        env:
+          KLYVEX_REQUIRE_BACKLOG_AUDIT: 'true'
+          KLYVEX_STACK_PARENT_FIRST: 'true'
         run: python3 scripts/vertex_pr_review.py
