@@ -316,7 +316,7 @@ def trusted_review_comment(item: dict) -> bool:
         return False
     actor = item.get('user')
     return (isinstance(actor, dict) and actor.get('login') == 'github-actions[bot]'
-            and actor.get('id', 41898282) == 41898282)
+            and actor.get('id') == 41898282)
 
 
 def release_completed(prior: list[dict], sha: str, base: str) -> bool:
