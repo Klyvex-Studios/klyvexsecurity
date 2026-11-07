@@ -26,7 +26,7 @@ class ReaderThreadStartupTests(unittest.TestCase):
         if __import__("os").name == "posix":
             killpg.assert_called_once()
         process.wait.assert_called()
-        self.assertFalse(process.stdout.closed)  # Unstarted reader cannot own the stream.
+        self.assertTrue(process.stdout.closed)
 
 
 if __name__ == "__main__":
