@@ -344,7 +344,9 @@ class BatchTests(unittest.TestCase):
         self.assertIn('Klyvex comprehensive validation', review_yaml)
         job_env = batch_yaml.split('\n    env:\n', 1)[1].split('\n    steps:\n', 1)[0]
         self.assertNotIn('AUTO_RECOVER_LEGACY_BATCH_CLAIMS', job_env)
-        self.assertIn('AUTO_RECOVER_LEGACY_BATCH_CLAIMS: ', batch_yaml)
+        self.assertIn("AUTO_RECOVER_LEGACY_BATCH_CLAIMS: 'false'", batch_yaml)
+        # A scheduled wave must never retry an old billed status-only claim.
+        self.assertNotIn("github.event_name == 'schedule' && 'true'", batch_yaml)
 
     def test_untrusted_branch_cannot_audit(self):
         with patch.dict(os.environ, {
