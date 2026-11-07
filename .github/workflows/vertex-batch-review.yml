@@ -95,9 +95,9 @@ jobs:
         run: python3 -m pip install --disable-pip-version-check 'google-auth>=2.35,<3'
       - name: Audit this shard of open and draft PRs (NEVER merge)
         env:
-          # Recover only status-only claims left by the verified 2026-11-07
-          # failed legacy audit, never ordinary new failed/paid claims.
-          AUTO_RECOVER_LEGACY_BATCH_CLAIMS: ${{ github.event_name == 'schedule' && 'true' || 'false' }}
+          # Fail closed: previously billed/status-only audit attempts must never
+          # be retried automatically. Explicit manual recovery remains gated.
+          AUTO_RECOVER_LEGACY_BATCH_CLAIMS: 'false'
           # Manual paid recovery is only visible to the actual review process.
           # Unit tests and GCP auth never inherit this opt-in switch.
           RETRY_PRIOR_BATCH_CLAIMS: ${{ github.event_name == 'workflow_dispatch' && inputs.retry_prior_batch_claims && 'true' || 'false' }}
