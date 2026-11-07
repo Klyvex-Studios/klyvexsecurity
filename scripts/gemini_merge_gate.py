@@ -150,9 +150,12 @@ def finalize(api, repo: str, number: int, sha: str, base_sha: str,
              pro_required: bool, complete_file_count: bool) -> str:
     """Called only after real model inference in a trusted scheduled/manual main job."""
     if (os.environ.get("GITHUB_REF") != "refs/heads/main"
-            or os.environ.get("GITHUB_EVENT_NAME") not in {"schedule", "workflow_dispatch"}
+            or os.environ.get("GITHUB_EVENT_NAME") not in {"schedule", "workflow_dispatch", "workflow_run"}
             or os.environ.get("DRY_RUN") == "true"):
         raise RuntimeError("Trusted-main non-dry-run context required")
+    if (os.environ.get("GITHUB_EVENT_NAME") == "workflow_run" and
+            os.environ.get("TRIGGERED_CI_PR_NUMBER") != str(number)):
+        raise RuntimeError("Upstream CI PR identity mismatch")
     check_pr(api, repo, number, sha, base_sha)
     needed = check_ci(api, repo, sha, paths)
     verdict, reason = gemini_verdict(patch, assessments, pro_required, complete_file_count)
