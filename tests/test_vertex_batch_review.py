@@ -114,6 +114,29 @@ class BatchTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 batch.bounded_int("BATCH_MAX_PRS", 2, 1, 3)
 
+    def test_incomplete_diff_fails_before_cost_claim_and_paid_models(self):
+        from types import SimpleNamespace
+        for truncated, omitted, count in (
+                (True, [], 1),
+                (False, ["secret.txt"], 1),
+                (False, [], 2)):
+            item = pr()
+            item["changed_files"] = count
+            sample = SimpleNamespace(
+                text="+safe patch", truncated=truncated, omitted=omitted,
+                high_risk=False, paths=["codeguard/core.py"])
+            with self.subTest(truncated=truncated, omitted=omitted, count=count):
+                with patch.object(batch, "unchanged", return_value=True):
+                    with patch.object(batch, "files_for_pr", return_value=[
+                            {"filename": "codeguard/core.py", "patch": "+safe patch"}]):
+                        with patch.object(batch.review, "package_diff", return_value=sample):
+                            with patch.object(batch.review, "api") as gh:
+                                with patch.object(batch.review, "vertex_request") as paid:
+                                    with self.assertRaisesRegex(RuntimeError, "Incomplete diagnostic diff"):
+                                        batch.review_one(REPO, item, 0.5, 0.25, False)
+                gh.assert_not_called()
+                paid.assert_not_called()
+
     def test_dry_run_never_calls_paid_models_or_posts_a_cost_claim(self):
         with patch.object(batch, "unchanged", return_value=True):
             with patch.object(batch, "files_for_pr", return_value=[
