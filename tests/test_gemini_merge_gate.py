@@ -81,6 +81,18 @@ class GeminiGateTests(unittest.TestCase):
         self.assertEqual(gate.check_ci(lambda *args: result, REPO, SHA, ()),
                          gate.BASE_CHECKS)
 
+    def test_batch_audit_changes_require_existing_validated_reviewer_ci(self):
+        # The new workflow is not present on default branch before bootstrap.
+        # Existing validate-reviewer runs offline batch tests in the PR.
+        required = ("scripts/vertex_batch_review.py", "tests/test_vertex_batch_review.py",
+                    ".github/workflows/vertex-batch-review.yml")
+        for path in required:
+            with self.assertRaisesRegex(RuntimeError, "validate-reviewer"):
+                gate.check_ci(lambda *args: checks(), REPO, SHA, (path,))
+            passed = checks(extra=("validate-reviewer",))
+            self.assertIn("validate-reviewer",
+                          gate.check_ci(lambda *args: passed, REPO, SHA, (path,)))
+
     def test_real_failed_or_missing_ci_blocks(self):
         broken = checks()
         broken["check_runs"][0]["conclusion"] = "failure"

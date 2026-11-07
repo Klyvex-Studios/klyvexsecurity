@@ -310,6 +310,10 @@ def choose_pr(repo: str, number: int, *, scheduled: bool) -> tuple[dict | None, 
         if len(batch) < 100:
             break
     for pr in sorted(pages, key=lambda p: p['number']):
+        # Scheduled inference must never spend on draft or non-root stacked PRs.
+        # Children are eligible only after their parent merges and they target main.
+        if pr.get('draft') or pr.get('base', {}).get('ref') != 'main':
+            continue
         if pr.get('head', {}).get('repo', {}).get('full_name') != repo:
             continue
         sha = pr.get('head', {}).get('sha', '')
@@ -328,6 +332,7 @@ def render(sha: str, pr: dict, patch: Patch, assessments: list[tuple[str, dict]]
            estimates: list[float], pro_skipped: bool) -> str:
     out = [marker(sha), '### Vertex AI advisory PR review', '',
       '**PR head:** `' + sha + '`', '**Base:** `' + safe_text(pr['base']['ref'], 120) + '`',
+      '**Base commit:** `' + safe_text(pr['base']['sha'], 40) + '`',
       '**Coverage:** ' + ('PARTIAL (limits or omitted files)' if patch.truncated else 'bounded diff sample'),
       '**Review engines:** ' + ', '.join(model for model, _ in assessments),
       '**Estimated model usage:** $' + f'{sum(estimates):.4f}' + ' (approximate; see Google Cloud billing)',
@@ -443,14 +448,15 @@ def run() -> None:
     now = api('GET', f'/repos/{repo}/pulls/{number}')
     if now.get('state') != 'open' or now.get('head', {}).get('sha') != sha or now['base']['sha'] != pr['base']['sha']:
         raise RuntimeError('PR head or base changed during analysis; not posting a stale review')
-    body = render(sha, pr, patch, assessments, costs, pro_skipped)
-    # Only issue-comment writes; NEVER create a GitHub review / approve / status.
-    api('POST', f'/repos/{repo}/issues/{number}/comments', {'body': body})
-    # The separate deterministic gate—not this GitHub comment or a fake human
-    # approval—makes the release decision using the in-memory model result.
+    # Finalize first: a rejected/failed gate must not leave an advisory marker
+    # that scheduled selection could mistake for completed review evidence.
+    # The durable pre-inference cost claim still prevents duplicate paid calls.
     outcome = gate.finalize(api, repo, number, sha, pr['base']['sha'], patch.paths,
                             patch, assessments, needs_pro,
                             len(files) == pr.get('changed_files', -1))
+    body = render(sha, pr, patch, assessments, costs, pro_skipped)
+    # Advisory publication follows a completed gate; it is never an approval.
+    api('POST', f'/repos/{repo}/issues/{number}/comments', {'body': body})
     print(f'Gemini release outcome: {outcome}.')
     print(f'Posted advisory review for PR #{number} at {sha[:12]}; models={len(assessments)}; '
           f'usage-derived estimate ${sum(costs):.4f}. GitHub gate result recorded above.')
