@@ -306,12 +306,26 @@ def inference_attempted(repo: str, number: int, sha: str) -> bool:
     raise RuntimeError('Commit status history too large to prove no prior inference')
 
 
+def trusted_review_comment(item: dict) -> bool:
+    """Only GitHub Actions bot-authored receipts count as prior review evidence.
+
+    Human-authored comments can contain identical marker text. GitHub logins
+    are unique; validate the bot's immutable user ID when supplied as well.
+    """
+    if not isinstance(item, dict):
+        return False
+    actor = item.get('user')
+    return (isinstance(actor, dict) and actor.get('login') == 'github-actions[bot]'
+            and actor.get('id', 41898282) == 41898282)
+
+
 def release_completed(prior: list[dict], sha: str, base: str) -> bool:
-    """A release verdict belongs to one head+base combination, not just HEAD."""
+    """A bot-authored release receipt belongs to one head+base combination."""
     current = RELEASE_BASE_MARKER.format(sha=sha, base=base)
-    return any(current in str(item.get('body', '')) or
-               (marker(sha) in str(item.get('body', '')) and
-                f'**Base commit:** `{base}`' in str(item.get('body', '')))
+    return any(trusted_review_comment(item) and
+               (current in str(item.get('body', '')) or
+                (marker(sha) in str(item.get('body', '')) and
+                 f'**Base commit:** `{base}`' in str(item.get('body', ''))))
                for item in prior)
 
 
@@ -335,10 +349,10 @@ def release_inference_attempted(repo: str, number: int, sha: str, base: str,
             if context == COST_GUARD_CONTEXT and description.startswith(desc_prefix):
                 legacy_uncertain = True
         if len(part) < 100:
-            # Only a genuine completed batch report for this exact PR/head/base
-            # distinguishes an old batch claim from a potentially paid old
-            # release attempt. Old unknown claims remain fail-closed.
-            return legacy_uncertain and not has_batch_audit
+            # The legacy context was shared by batch and release requests.
+            # Even a genuine batch report cannot prove a separate release
+            # request did not consume credits before crashing. Fail closed.
+            return legacy_uncertain
     raise RuntimeError('Incomplete release cost-claim history')
 
 
@@ -352,8 +366,7 @@ def exact_batch_audit(pr: dict, prior: list[dict]) -> dict | None:
         r" sha=" + re.escape(pr['head']['sha']) + r" base=[a-f0-9]{40} -->")
     for item in prior:
         body = str(item.get('body') or '')
-        if (identity.search(body) and
-                (item.get('user') or {}).get('login') == 'github-actions[bot]'):
+        if identity.search(body) and trusted_review_comment(item):
             return item
     return None
 
