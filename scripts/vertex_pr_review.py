@@ -332,6 +332,7 @@ def render(sha: str, pr: dict, patch: Patch, assessments: list[tuple[str, dict]]
            estimates: list[float], pro_skipped: bool) -> str:
     out = [marker(sha), '### Vertex AI advisory PR review', '',
       '**PR head:** `' + sha + '`', '**Base:** `' + safe_text(pr['base']['ref'], 120) + '`',
+      '**Base commit:** `' + safe_text(pr['base']['sha'], 40) + '`',
       '**Coverage:** ' + ('PARTIAL (limits or omitted files)' if patch.truncated else 'bounded diff sample'),
       '**Review engines:** ' + ', '.join(model for model, _ in assessments),
       '**Estimated model usage:** $' + f'{sum(estimates):.4f}' + ' (approximate; see Google Cloud billing)',
