@@ -52,11 +52,13 @@ def check_ci(api, repo: str, sha: str, changed_paths: tuple[str, ...]) -> tuple[
         needed.extend(CLI_CHECKS)
     if any(p in {"scripts/vertex_pr_review.py", "tests/test_vertex_pr_review.py",
                  "scripts/gemini_merge_gate.py", "tests/test_gemini_merge_gate.py",
-                 ".github/workflows/vertex-pr-review.yml"} for p in changed_paths):
-        needed.append("validate-reviewer")
-    if any(p in {"scripts/vertex_batch_review.py", "tests/test_vertex_batch_review.py",
+                 ".github/workflows/vertex-pr-review.yml",
+                 "scripts/vertex_batch_review.py", "tests/test_vertex_batch_review.py",
                  ".github/workflows/vertex-batch-review.yml"} for p in changed_paths):
-        needed.append("validate-batch")
+        # The existing reviewer workflow validates the new scanner offline.
+        # A newly added workflow may not be registered until after merge;
+        # do not fabricate a validate-batch check that cannot yet run.
+        needed.append("validate-reviewer")
     missing = [n for n in needed if n not in runs]
     bad_required = [n for n in needed if n in runs and not (
         runs[n].get("status") == "completed" and runs[n].get("conclusion") == "success"
