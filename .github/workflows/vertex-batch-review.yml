@@ -17,7 +17,8 @@ on:
         type: boolean
         default: false
   schedule:
-    - cron: '12 * * * *'
+    # Continually drain the entire open-PR backlog in bounded 12-PR waves.
+    - cron: '2-52/10 * * * *'
 
 permissions:
   contents: read
@@ -47,8 +48,7 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'schedule' &&
-       vars.KLYVEX_VERTEX_REVIEW_ENABLED == 'true' &&
-       vars.KLYVEX_VERTEX_PHASE != 'merge')
+       vars.KLYVEX_VERTEX_REVIEW_ENABLED != 'false')
     strategy:
       fail-fast: false
       max-parallel: 3
@@ -95,6 +95,9 @@ jobs:
         run: python3 -m pip install --disable-pip-version-check 'google-auth>=2.35,<3'
       - name: Audit this shard of open and draft PRs (NEVER merge)
         env:
+          # Recover only status-only claims left by the verified 2026-11-07
+          # failed legacy audit, never ordinary new failed/paid claims.
+          AUTO_RECOVER_LEGACY_BATCH_CLAIMS: ${{ github.event_name == 'schedule' && 'true' || 'false' }}
           # Manual paid recovery is only visible to the actual review process.
           # Unit tests and GCP auth never inherit this opt-in switch.
           RETRY_PRIOR_BATCH_CLAIMS: ${{ github.event_name == 'workflow_dispatch' && inputs.retry_prior_batch_claims && 'true' || 'false' }}
