@@ -218,6 +218,19 @@ class BatchTests(unittest.TestCase):
                             batch.run()
         self.assertEqual(seen, [20, 22])
 
+    def test_pr_validation_does_not_share_paid_review_concurrency(self):
+        root = Path(__file__).resolve().parents[1]
+        reviewer = (root / ".github/workflows/vertex-pr-review.yml").read_text()
+        batch = (root / ".github/workflows/vertex-batch-review.yml").read_text()
+        # PR validation belongs to dedicated queues; it must not cancel or
+        # displace the checks required by the real release gate.
+        self.assertIn("klyvex-reviewer-validation-pr-{0}", reviewer)
+        self.assertIn("klyvex-batch-validation-pr-{0}", batch)
+        for workflow in (reviewer, batch):
+            self.assertIn("github.event_name == 'pull_request'", workflow)
+            self.assertIn("|| 'klyvex-vertex-advisory-review'", workflow)
+            self.assertIn("cancel-in-progress: false", workflow)
+
     def test_untrusted_branch_cannot_audit(self):
         with patch.dict(os.environ, {
                 "GITHUB_REPOSITORY": REPO, "GITHUB_REF": "refs/pull/22/merge",
