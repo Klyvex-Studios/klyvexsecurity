@@ -24,7 +24,7 @@ PRO = 'gemini-3.1-pro-preview'
 VERTEX_REQUEST_TIMEOUT_SECONDS = 300
 MAX_FILES = 100
 MAX_PATCH_CHARS = 65000
-MAX_FILE_CHARS = 10000
+MAX_FILE_CHARS = 20000
 MAX_SUMMARY_CHARS = 4000
 ALLOWED_SEVERITY = {'low', 'medium', 'high', 'critical'}
 # Enforce structured output at the provider as well as validating locally.
