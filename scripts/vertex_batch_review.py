@@ -12,6 +12,8 @@ import vertex_pr_review as review
 AUDIT_MARKER = "<!-- klyvex-vertex-batch-audit:v1 pr={pr} sha={sha} base={base} -->"
 FLASH_TOKENS, PRO_TOKENS = 8192, 14336
 COST_CLAIM_MARKER = "<!-- klyvex-vertex-batch-cost-claim:v1 pr={pr} sha={sha} -->"
+# Specific previously failed, status-only batch sweep; never broaden this window.
+LEGACY_STATUS_CUTOFF = "2026-11-07T10:20:00Z"
 
 
 def bounded_int(name, default, lo, hi):
@@ -63,7 +65,31 @@ def eligible(pr, repo, shard, shard_count):
             and bool(re.fullmatch(r"[a-f0-9]{40}", str(pr.get("base", {}).get("sha", "")))))
 
 
-def attempted(repo, pr, *, allow_status_retry=False):
+def historical_legacy_status_only(repo, number, sha):
+    """Recover only the known old failed sweep; never override a newer claim."""
+    seen = False
+    for page in range(1, 11):
+        part = review.api("GET", f"/repos/{repo}/commits/{sha}/statuses?per_page=100&page={page}")
+        if not isinstance(part, list):
+            raise RuntimeError("Cannot verify prior paid claims")
+        for status in part:
+            if not isinstance(status, dict):
+                raise RuntimeError("Malformed status history")
+            if (status.get("context") != review.COST_GUARD_CONTEXT or
+                    not str(status.get("description") or "").startswith(
+                        f"PR #{number} base ")):
+                continue
+            when = status.get("created_at")
+            if (not isinstance(when, str) or
+                    not when.endswith("Z") or when >= LEGACY_STATUS_CUTOFF):
+                return False
+            seen = True
+        if len(part) < 100:
+            return seen
+    raise RuntimeError("Cannot verify complete legacy claim history")
+
+
+def attempted(repo, pr, *, allow_status_retry=False, auto_recover_legacy=False):
     n, sha, base = pr["number"], pr["head"]["sha"], pr["base"]["sha"]
     # Comment markers can only VETO additional spending, never authorize a merge.
     prior = review.comments(repo, n)
@@ -78,7 +104,10 @@ def attempted(repo, pr, *, allow_status_retry=False):
     # Explicit trusted-main manual recovery may override an older status-only
     # claim. A durable comment claim/audit above is NEVER overridable.
     # The old request may have incurred billing; this mode is paid opt-in.
-    return prior_status_claim and not allow_status_retry
+    if prior_status_claim and (allow_status_retry or (auto_recover_legacy and
+                              historical_legacy_status_only(repo, n, sha))):
+        return False
+    return prior_status_claim
 
 
 def files_for_pr(repo, number):
@@ -187,9 +216,12 @@ def run():
     budget = bounded_budget("BATCH_MAX_ESTIMATED_USD", 0.50, 1.0)
     dry_run = os.environ.get("DRY_RUN", "true") == "true"
     allow_status_retry = os.environ.get("RETRY_PRIOR_BATCH_CLAIMS", "false") == "true"
+    auto_recover_legacy = os.environ.get("AUTO_RECOVER_LEGACY_BATCH_CLAIMS", "false") == "true"
     if allow_status_retry and (os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch"
                                or os.environ.get("GITHUB_REF") != "refs/heads/main"):
         raise RuntimeError("Retry requires explicit trusted-main manual dispatch")
+    if auto_recover_legacy and os.environ.get("GITHUB_EVENT_NAME") != "schedule":
+        raise RuntimeError("Legacy automatic recovery requires trusted schedule")
     processed = 0
     reserved = 0.0
     errors = 0
@@ -200,7 +232,8 @@ def run():
         if not eligible(pr, repo, shard, count):
             continue
         try:
-            if attempted(repo, pr, allow_status_retry=allow_status_retry):
+            if attempted(repo, pr, allow_status_retry=allow_status_retry,
+                         auto_recover_legacy=auto_recover_legacy):
                 continue
             attempts += 1  # Failed claims also consume a slot: max 2 PRs/shard.
             amount = review_one(repo, pr, budget - reserved, per_pr, dry_run)
