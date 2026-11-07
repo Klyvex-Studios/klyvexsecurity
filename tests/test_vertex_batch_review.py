@@ -47,6 +47,27 @@ class BatchTests(unittest.TestCase):
                 self.assertTrue(batch.attempted(REPO, pr()))
         claim.assert_called_once_with(REPO, 22, SHA)
 
+    def test_explicit_recovery_can_override_old_status_but_not_comment_claim(self):
+        item = pr()
+        with patch.object(batch.review, "comments", return_value=[]):
+            with patch.object(batch.review, "inference_attempted", return_value=True):
+                self.assertTrue(batch.attempted(REPO, item))
+                self.assertFalse(batch.attempted(REPO, item, allow_status_retry=True))
+        with patch.object(batch.review, "comments", return_value=[{
+                "body": batch.COST_CLAIM_MARKER.format(pr=22, sha=SHA)}]):
+            with patch.object(batch.review, "inference_attempted") as historical:
+                self.assertTrue(batch.attempted(REPO, item, allow_status_retry=True))
+        historical.assert_not_called()
+
+    def test_schedule_cannot_override_previous_paid_claims(self):
+        with patch.dict(os.environ, {
+                "GITHUB_REPOSITORY": REPO, "GITHUB_REF": "refs/heads/main",
+                "GITHUB_EVENT_NAME": "schedule", "RETRY_PRIOR_BATCH_CLAIMS": "true"}):
+            with patch.object(batch, "all_open_prs") as inventory:
+                with self.assertRaisesRegex(RuntimeError, "explicit trusted-main"):
+                    batch.run()
+        inventory.assert_not_called()
+
     def test_prior_audit_comment_also_vetoes_spend(self):
         with patch.object(batch.review, "comments", return_value=[
             {"body": batch.audit_marker(22, SHA, BASE)}]):
