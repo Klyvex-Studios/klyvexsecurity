@@ -608,6 +608,14 @@ def run() -> None:
     planned_pro = estimated_max_cost(len(context) + len(SYSTEM_PROMPT), PRO, pro_max)
     if flash_cost > limit:
         raise RuntimeError('Estimated Flash request exceeds per-run limit')
+    # A truncated/omitted review is guaranteed to fail the release gate;
+    # stop before any billable model call or durable cost claim.
+    if patch.truncated or patch.omitted or len(files) != pr.get('changed_files', -1):
+        raise RuntimeError('Incomplete PR diff coverage; no paid Gemini review')
+    # Reserve the conservative Flash + required Pro budget before Flash;
+    # otherwise a paid Flash result may leave a required Pro review unfunded.
+    if flash_cost + planned_pro > limit:
+        raise RuntimeError('Potential required Gemini Pro exceeds budget; no paid inference')
     if (os.environ.get('GITHUB_REF') != 'refs/heads/main'
             or os.environ.get('GITHUB_EVENT_NAME') not in {'workflow_dispatch', 'schedule', 'workflow_run'}):
         raise RuntimeError('Trusted-main execution required before paid inference')
