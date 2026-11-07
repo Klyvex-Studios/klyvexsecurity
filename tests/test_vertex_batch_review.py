@@ -1,0 +1,168 @@
+"""Credential-free regression checks for cost-bounded all-PR diagnostic scans."""
+import os
+import sys
+from pathlib import Path
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import vertex_batch_review as batch
+
+
+REPO = "Org/Repo"
+SHA = "a" * 40
+BASE = "b" * 40
+
+
+def pr(number=22, *, sha=SHA, base=BASE, draft=True, base_ref="parent"):
+    return {"number": number, "state": "open", "draft": draft,
+            "head": {"sha": sha, "repo": {"full_name": REPO}},
+            "base": {"sha": base, "ref": base_ref},
+            "changed_files": 1}
+
+
+class BatchTests(unittest.TestCase):
+    def test_sharding_includes_all_drafts_and_child_branches_without_duplication(self):
+        prs = [pr(i, sha=format(i, "040x")) for i in range(22, 131)]
+        assignments = [[p["number"] for p in prs if batch.eligible(p, REPO, shard, 6)]
+                       for shard in range(6)]
+        flattened = [n for group in assignments for n in group]
+        self.assertEqual(sorted(flattened), list(range(22, 131)))
+        self.assertEqual(len(flattened), len(set(flattened)))
+        self.assertTrue(batch.eligible(pr(23), REPO, 23 % 6, 6))
+        self.assertFalse(batch.eligible(pr(23), REPO, (23 + 1) % 6, 6))
+        external = pr(23)
+        external["head"]["repo"]["full_name"] = "attacker/Repo"
+        self.assertFalse(batch.eligible(external, REPO, 23 % 6, 6))
+
+    def test_exact_head_and_parent_audit_marker(self):
+        self.assertIn("pr=22", batch.audit_marker(22, SHA, BASE))
+        self.assertIn("base=" + BASE, batch.audit_marker(22, SHA, BASE))
+        with self.assertRaises(ValueError):
+            batch.audit_marker(22, SHA, "not-a-sha")
+
+    def test_prior_cost_claim_vetoes_repeating_paid_review(self):
+        with patch.object(batch.review, "comments", return_value=[]):
+            with patch.object(batch.review, "inference_attempted", return_value=True) as claim:
+                self.assertTrue(batch.attempted(REPO, pr()))
+        claim.assert_called_once_with(REPO, 22, SHA)
+
+    def test_prior_audit_comment_also_vetoes_spend(self):
+        with patch.object(batch.review, "comments", return_value=[
+            {"body": batch.audit_marker(22, SHA, BASE)}]):
+            with patch.object(batch.review, "inference_attempted") as claim:
+                self.assertTrue(batch.attempted(REPO, pr()))
+        claim.assert_not_called()
+
+    def test_changed_commit_is_new_cost_guard_identity(self):
+        new = pr(22, sha="c" * 40)
+        with patch.object(batch.review, "comments", return_value=[
+            {"body": batch.audit_marker(22, SHA, BASE)}]):
+            with patch.object(batch.review, "inference_attempted", return_value=False):
+                self.assertFalse(batch.attempted(REPO, new))
+
+    def test_bounded_controls_reject_unlimited_spend(self):
+        for invalid in ("NaN", "inf", "-1", "100"):
+            with patch.dict(os.environ, {"BATCH_MAX_ESTIMATED_USD": invalid}):
+                with self.assertRaises(RuntimeError):
+                    batch.bounded_budget("BATCH_MAX_ESTIMATED_USD", 0.5, 1.0)
+        with patch.dict(os.environ, {"BATCH_MAX_PRS": "200"}):
+            with self.assertRaises(RuntimeError):
+                batch.bounded_int("BATCH_MAX_PRS", 2, 1, 3)
+
+    def test_dry_run_never_calls_paid_models_or_posts_a_cost_claim(self):
+        with patch.object(batch, "unchanged", return_value=True):
+            with patch.object(batch, "files_for_pr", return_value=[
+                    {"filename": "docs/readme.md", "patch": "+safe"}]):
+                with patch.object(batch.review, "vertex_request") as model:
+                    with patch.object(batch.review, "api") as gh:
+                        amount = batch.review_one(REPO, pr(), 0.5, 0.25, True)
+        self.assertGreater(amount, 0)
+        model.assert_not_called()
+        gh.assert_not_called()
+
+    def test_draft_audit_cost_claim_precedes_models_and_never_merges(self):
+        events = []
+        def gh(method, path, payload=None):
+            events.append((method, path, payload))
+            if method == "POST":
+                return {}
+            raise AssertionError((method, path))
+        def fake_vertex(model, context, tokens, paths):
+            events.append(("PAID", model, None))
+            self.assertIn("draft=True", context)
+            self.assertIn("base commit " + BASE, context)
+            return ({"risk": "low", "summary": "Checked", "findings": []}, 0.02)
+        with patch.object(batch, "unchanged", return_value=True):
+            with patch.object(batch, "files_for_pr", return_value=[
+                    {"filename": "codeguard/core.py", "patch": "+pass"}]):
+                with patch.object(batch.review, "api", side_effect=gh):
+                    with patch.object(batch.review, "vertex_request", side_effect=fake_vertex):
+                        amount = batch.review_one(REPO, pr(), 0.5, 0.25, False)
+        self.assertGreater(amount, 0)
+        self.assertEqual(sum(x[0] == "PAID" for x in events), 2)
+        self.assertEqual(events[0][0], "POST")
+        self.assertIn("/statuses/" + SHA, events[0][1])
+        self.assertEqual(events[0][2]["context"], batch.review.COST_GUARD_CONTEXT)
+        self.assertTrue(events[-1][1].endswith("/issues/22/comments"))
+        body = events[-1][2]["body"]
+        self.assertIn(batch.audit_marker(22, SHA, BASE), body)
+        self.assertNotIn(batch.review.marker(SHA), body)
+        self.assertIn("NOT a merge review", body)
+        self.assertFalse(any("/merge" in x[1] or "critical-review" in x[1]
+                             for x in events if x[0] == "POST"))
+
+    def test_stale_head_or_parent_blocks_before_spending(self):
+        with patch.object(batch, "unchanged", return_value=False):
+            with patch.object(batch.review, "api") as gh:
+                with patch.object(batch.review, "vertex_request") as model:
+                    with self.assertRaisesRegex(RuntimeError, "changed"):
+                        batch.review_one(REPO, pr(), 0.5, 0.25, False)
+        gh.assert_not_called()
+        model.assert_not_called()
+
+    def test_no_pro_escalation_without_budget_is_explicitly_reported(self):
+        with patch.object(batch, "unchanged", return_value=True):
+            with patch.object(batch, "files_for_pr", return_value=[
+                    {"filename": "codeguard/core.py", "patch": "+pass"}]):
+                with patch.object(batch.review, "api", return_value={}) as gh:
+                    with patch.object(batch.review, "vertex_request", return_value=(
+                            {"risk": "medium", "summary": "Potential issue", "findings": []},
+                            0.01)) as model:
+                        batch.review_one(REPO, pr(), 0.04, 0.04, False)
+        model.assert_called_once()
+        posted = [q for q in gh.call_args_list
+                  if q.args[0] == "POST" and "/comments" in q.args[1]]
+        self.assertEqual(len(posted), 1)
+        self.assertIn("Pro escalation skipped", posted[0].args[2]["body"])
+
+    def test_run_processes_all_open_prs_in_shard_with_two_pr_cap(self):
+        prs = [pr(i, sha=format(i, "040x")) for i in range(20, 30)]
+        selected = []
+        def fake_one(repo, item, remaining, per_pr, dry):
+            selected.append(item["number"])
+            return 0.1
+        with patch.dict(os.environ, {
+                "GITHUB_REPOSITORY": REPO,
+                "GITHUB_REF": "refs/heads/main",
+                "GITHUB_EVENT_NAME": "schedule",
+                "BATCH_SHARD_COUNT": "2", "BATCH_SHARD": "0",
+                "BATCH_MAX_PRS": "2", "DRY_RUN": "false"}):
+            with patch.object(batch, "all_open_prs", return_value=prs):
+                with patch.object(batch, "attempted", return_value=False):
+                    with patch.object(batch, "review_one", side_effect=fake_one):
+                        batch.run()
+        self.assertEqual(selected, [20, 22])
+
+    def test_untrusted_branch_cannot_audit(self):
+        with patch.dict(os.environ, {
+                "GITHUB_REPOSITORY": REPO, "GITHUB_REF": "refs/pull/22/merge",
+                "GITHUB_EVENT_NAME": "pull_request"}):
+            with patch.object(batch.review, "vertex_request") as paid:
+                with self.assertRaisesRegex(RuntimeError, "Trusted-main"):
+                    batch.run()
+        paid.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
