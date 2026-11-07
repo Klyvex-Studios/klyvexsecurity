@@ -63,7 +63,7 @@ def eligible(pr, repo, shard, shard_count):
             and bool(re.fullmatch(r"[a-f0-9]{40}", str(pr.get("base", {}).get("sha", "")))))
 
 
-def attempted(repo, pr):
+def attempted(repo, pr, *, allow_status_retry=False):
     n, sha, base = pr["number"], pr["head"]["sha"], pr["base"]["sha"]
     # Comment markers can only VETO additional spending, never authorize a merge.
     prior = review.comments(repo, n)
@@ -74,7 +74,11 @@ def attempted(repo, pr):
            for c in prior):
         return True
     # Historical cost-claims prevent paying again after a crash or base change.
-    return review.inference_attempted(repo, n, sha)
+    prior_status_claim = review.inference_attempted(repo, n, sha)
+    # Explicit trusted-main manual recovery may override an older status-only
+    # claim. A durable comment claim/audit above is NEVER overridable.
+    # The old request may have incurred billing; this mode is paid opt-in.
+    return prior_status_claim and not allow_status_retry
 
 
 def files_for_pr(repo, number):
@@ -182,6 +186,10 @@ def run():
     per_pr = bounded_budget("MAX_ESTIMATED_USD", 0.25, 2.0)
     budget = bounded_budget("BATCH_MAX_ESTIMATED_USD", 0.50, 1.0)
     dry_run = os.environ.get("DRY_RUN", "true") == "true"
+    allow_status_retry = os.environ.get("RETRY_PRIOR_BATCH_CLAIMS", "false") == "true"
+    if allow_status_retry and (os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch"
+                               or os.environ.get("GITHUB_REF") != "refs/heads/main"):
+        raise RuntimeError("Retry requires explicit trusted-main manual dispatch")
     processed = 0
     reserved = 0.0
     errors = 0
@@ -192,7 +200,7 @@ def run():
         if not eligible(pr, repo, shard, count):
             continue
         try:
-            if attempted(repo, pr):
+            if attempted(repo, pr, allow_status_retry=allow_status_retry):
                 continue
             attempts += 1  # Failed claims also consume a slot: max 2 PRs/shard.
             amount = review_one(repo, pr, budget - reserved, per_pr, dry_run)
