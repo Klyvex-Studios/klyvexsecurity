@@ -244,6 +244,61 @@ class BatchTests(unittest.TestCase):
         self.assertIn("inputs.retry_prior_batch_claims", audit_step)
         self.assertEqual(workflow.count("RETRY_PRIOR_BATCH_CLAIMS:"), 1)
 
+    def test_legacy_recovery_only_for_pre_cutoff_batch_statuses(self):
+        old = [{'context': batch.review.COST_GUARD_CONTEXT,
+                'description': 'PR #22 base ' + BASE,
+                'created_at': '2026-11-07T10:08:31Z'}]
+        with patch.object(batch.review, 'api', return_value=old):
+            self.assertTrue(batch.historical_legacy_status_only(REPO, 22, SHA))
+        newer = [{'context': batch.review.COST_GUARD_CONTEXT,
+                  'description': 'PR #22 base ' + BASE,
+                  'created_at': '2026-11-07T11:32:31Z'}]
+        with patch.object(batch.review, 'api', return_value=old + newer):
+            self.assertFalse(batch.historical_legacy_status_only(REPO, 22, SHA))
+        with patch.object(batch.review, 'api', return_value=[{
+                'context': batch.review.COST_GUARD_CONTEXT,
+                'description': 'PR #22 base ' + BASE}]):
+            self.assertFalse(batch.historical_legacy_status_only(REPO, 22, SHA))
+
+    def test_auto_legacy_recovery_never_overrides_durable_comment(self):
+        with patch.object(batch.review, 'comments', return_value=[]):
+            with patch.object(batch.review, 'inference_attempted', return_value=True):
+                with patch.object(batch, 'historical_legacy_status_only', return_value=True):
+                    self.assertFalse(batch.attempted(
+                        REPO, pr(), auto_recover_legacy=True))
+                    self.assertTrue(batch.attempted(REPO, pr()))
+        old_claim = batch.COST_CLAIM_MARKER.format(pr=22, sha=SHA)
+        with patch.object(batch.review, 'comments', return_value=[{'body': old_claim}]):
+            with patch.object(batch.review, 'inference_attempted') as cost:
+                self.assertTrue(batch.attempted(
+                    REPO, pr(), auto_recover_legacy=True))
+        cost.assert_not_called()
+
+    def test_legacy_auto_recovery_cannot_be_run_by_manual_dispatch(self):
+        with patch.dict(os.environ, {
+                'GITHUB_REPOSITORY': REPO, 'GITHUB_REF': 'refs/heads/main',
+                'GITHUB_EVENT_NAME': 'workflow_dispatch',
+                'AUTO_RECOVER_LEGACY_BATCH_CLAIMS': 'true'}):
+            with patch.object(batch, 'all_open_prs') as prs:
+                with self.assertRaisesRegex(RuntimeError, 'trusted schedule'):
+                    batch.run()
+        prs.assert_not_called()
+
+    def test_automated_backlog_drain_retains_maximum_twelve_per_wave(self):
+        root = Path(__file__).resolve().parents[1]
+        batch_yaml = (root / '.github/workflows/vertex-batch-review.yml').read_text()
+        review_yaml = (root / '.github/workflows/vertex-pr-review.yml').read_text()
+        self.assertIn("cron: '2-52/10 * * * *'", batch_yaml)
+        self.assertIn("cron: '7-57/10 * * * *'", review_yaml)
+        self.assertIn("BATCH_MAX_PRS: '2'", batch_yaml)
+        self.assertIn('shard: [0, 1, 2, 3, 4, 5]', batch_yaml)
+        self.assertNotIn('KLYVEX_VERTEX_PHASE', batch_yaml + review_yaml)
+        self.assertIn('workflow_run:', review_yaml)
+        self.assertIn('Klyvex comprehensive validation', review_yaml)
+        job_env = batch_yaml.split('\n    env:\n', 1)[1].split('\n    steps:\n', 1)[0]
+        self.assertNotIn('AUTO_RECOVER_LEGACY_BATCH_CLAIMS', job_env)
+        self.assertIn('AUTO_RECOVER_LEGACY_BATCH_CLAIMS: ', batch_yaml)
+
     def test_untrusted_branch_cannot_audit(self):
         with patch.dict(os.environ, {
                 "GITHUB_REPOSITORY": REPO, "GITHUB_REF": "refs/pull/22/merge",
