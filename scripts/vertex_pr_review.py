@@ -381,7 +381,7 @@ def stack_audit_complete(repo: str) -> bool:
     from vertex_batch_review import all_open_prs
     for pr in all_open_prs(repo):
         n = pr.get('number')
-        if not isinstance(n, int) or not 23 <= n <= 118:
+        if not isinstance(n, int) or not (23 <= n <= 118 or n in {124, 132}):
             continue
         if not exact_batch_audit(pr, comments(repo, n)):
             print(f'Backlog audit incomplete at PR #{n}; no scheduled merges')
@@ -389,10 +389,21 @@ def stack_audit_complete(repo: str) -> bool:
     return True
 
 
+def earliest_stacked_open(repo: str) -> int | None:
+    from vertex_batch_review import all_open_prs
+    stack = [p['number'] for p in all_open_prs(repo)
+             if isinstance(p.get('number'), int) and 23 <= p['number'] <= 118]
+    return min(stack) if stack else None
+
+
 def choose_pr(repo: str, number: int, *, scheduled: bool) -> tuple[dict | None, list[dict]]:
     if scheduled and not stack_audit_complete(repo):
         return None, []
     if number:
+        if scheduled:
+            earliest = earliest_stacked_open(repo)
+            if earliest is not None and earliest != number:
+                return None, []
         pr = api('GET', f'/repos/{repo}/pulls/{number}')
         if pr.get('state') != 'open' or pr.get('head', {}).get('repo', {}).get('full_name') != repo:
             raise RuntimeError('Requested PR is not an open in-repository PR')
@@ -410,7 +421,12 @@ def choose_pr(repo: str, number: int, *, scheduled: bool) -> tuple[dict | None, 
         pages.extend(batch)
         if len(batch) < 100:
             break
-    for pr in sorted(pages, key=lambda p: p['number']):
+    ordered = sorted(pages, key=lambda p: p['number'])
+    stack = [p for p in ordered if 23 <= p['number'] <= 118]
+    if stack:
+        # Never jump over the next unmerged draft or its parent dependency.
+        ordered = stack[:1]
+    for pr in ordered:
         # Draft and non-root stacked children cannot receive a release merge.
         if pr.get('draft') or pr.get('base', {}).get('ref') != 'main':
             continue
@@ -456,6 +472,56 @@ def render(sha: str, pr: dict, patch: Patch, assessments: list[tuple[str, dict]]
         out.extend(['', '**Pro escalation skipped** because of the per-run spending admission limit.'])
     out.extend(['', '**Policy:** This is AI-generated advisory evidence only. It is NOT a GitHub approval, a required critical-review status, an integration test, a secret scan, or authorization to merge. Confirm every finding independently.'])
     return '\n'.join(out)[:MAX_SUMMARY_CHARS * 3]
+
+
+def run_preflight() -> None:
+    """Cost-free trusted-main readiness check before any Google auth/inference."""
+    event = os.environ.get('GITHUB_EVENT_NAME')
+    if event not in {'schedule', 'workflow_run'} or os.environ.get('GITHUB_REF') != 'refs/heads/main':
+        raise RuntimeError('Preflight requires trusted-main automatic execution')
+    repo = os.environ.get('GITHUB_REPOSITORY', '')
+    if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repo):
+        raise RuntimeError('Invalid GitHub repository')
+    number = int(os.environ.get('PR_NUMBER') or '0')
+    ready = False
+    if event != 'workflow_run' or number > 0:
+        pr, prior = choose_pr(repo, number, scheduled=True)
+        if pr is not None:
+            try:
+                if event == 'workflow_run' and (
+                        os.environ.get('TRIGGERED_CI_PR_NUMBER') != str(pr['number'])
+                        or os.environ.get('TRIGGERED_CI_BRANCH') != pr['head']['ref']):
+                    raise RuntimeError('Upstream PR branch mismatch')
+                sha, base_sha = pr['head']['sha'], pr['base']['sha']
+                if release_completed(prior, sha, base_sha):
+                    raise RuntimeError('Exact release already completed')
+                if release_inference_attempted(repo, pr['number'], sha, base_sha,
+                                                has_batch_audit=True):
+                    raise RuntimeError('Previous release attempt already claimed')
+                import gemini_merge_gate as gate
+                gate.check_pr(api, repo, pr['number'], sha, base_sha)
+                paths = []
+                for page in range(1, 4):
+                    part = api('GET', f"/repos/{repo}/pulls/{pr['number']}/files?per_page=100&page={page}")
+                    if not isinstance(part, list):
+                        raise RuntimeError('Incomplete changed-file inventory')
+                    paths.extend(part)
+                    if len(part) < 100:
+                        break
+                else:
+                    raise RuntimeError('PR has more than 300 changed paths')
+                if len(paths) != pr.get('changed_files'):
+                    raise RuntimeError('Changed-file inventory is incomplete')
+                gate.check_ci(api, repo, sha, tuple(x.get('filename', '') for x in paths))
+                ready = True
+            except (RuntimeError, KeyError, TypeError, ValueError) as exc:
+                print('No eligible exact-head release: ' + str(exc)[:180])
+    out_path = os.environ.get('GITHUB_OUTPUT')
+    if not out_path:
+        raise RuntimeError('Missing trusted GitHub workflow output path')
+    with open(out_path, 'a', encoding='utf-8') as dest:
+        dest.write('review=' + ('true' if ready else 'false') + '\n')
+    print('Continuous release preflight: ' + ('eligible' if ready else 'no eligible PR'))
 
 
 def run() -> None:
@@ -573,7 +639,10 @@ def run() -> None:
 
 if __name__ == '__main__':
     try:
-        run()
+        if len(sys.argv) == 2 and sys.argv[1] == '--preflight':
+            run_preflight()
+        else:
+            run()
     except (RuntimeError, ValueError, KeyError, TypeError, urllib.error.URLError) as err:
         # No raw provider body, API authorization, diff or review payload in logs.
         print('Vertex reviewer failed: ' + str(err)[:220], file=sys.stderr)
