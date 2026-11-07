@@ -47,6 +47,27 @@ class BatchTests(unittest.TestCase):
                 self.assertTrue(batch.attempted(REPO, pr()))
         claim.assert_called_once_with(REPO, 22, SHA)
 
+    def test_explicit_recovery_can_override_old_status_but_not_comment_claim(self):
+        item = pr()
+        with patch.object(batch.review, "comments", return_value=[]):
+            with patch.object(batch.review, "inference_attempted", return_value=True):
+                self.assertTrue(batch.attempted(REPO, item))
+                self.assertFalse(batch.attempted(REPO, item, allow_status_retry=True))
+        with patch.object(batch.review, "comments", return_value=[{
+                "body": batch.COST_CLAIM_MARKER.format(pr=22, sha=SHA)}]):
+            with patch.object(batch.review, "inference_attempted") as historical:
+                self.assertTrue(batch.attempted(REPO, item, allow_status_retry=True))
+        historical.assert_not_called()
+
+    def test_schedule_cannot_override_previous_paid_claims(self):
+        with patch.dict(os.environ, {
+                "GITHUB_REPOSITORY": REPO, "GITHUB_REF": "refs/heads/main",
+                "GITHUB_EVENT_NAME": "schedule", "RETRY_PRIOR_BATCH_CLAIMS": "true"}):
+            with patch.object(batch, "all_open_prs") as inventory:
+                with self.assertRaisesRegex(RuntimeError, "explicit trusted-main"):
+                    batch.run()
+        inventory.assert_not_called()
+
     def test_prior_audit_comment_also_vetoes_spend(self):
         with patch.object(batch.review, "comments", return_value=[
             {"body": batch.audit_marker(22, SHA, BASE)}]):
@@ -102,8 +123,8 @@ class BatchTests(unittest.TestCase):
         self.assertGreater(amount, 0)
         self.assertEqual(sum(x[0] == "PAID" for x in events), 2)
         self.assertEqual(events[0][0], "POST")
-        self.assertIn("/statuses/" + SHA, events[0][1])
-        self.assertEqual(events[0][2]["context"], batch.review.COST_GUARD_CONTEXT)
+        self.assertIn("/issues/22/comments", events[0][1])
+        self.assertIn(batch.COST_CLAIM_MARKER.format(pr=22, sha=SHA), events[0][2]["body"])
         self.assertTrue(events[-1][1].endswith("/issues/22/comments"))
         body = events[-1][2]["body"]
         self.assertIn(batch.audit_marker(22, SHA, BASE), body)
@@ -133,8 +154,9 @@ class BatchTests(unittest.TestCase):
         model.assert_called_once()
         posted = [q for q in gh.call_args_list
                   if q.args[0] == "POST" and "/comments" in q.args[1]]
-        self.assertEqual(len(posted), 1)
-        self.assertIn("Pro escalation skipped", posted[0].args[2]["body"])
+        self.assertEqual(len(posted), 2)
+        self.assertIn("Pro escalation skipped", posted[-1].args[2]["body"])
+        self.assertIn(batch.COST_CLAIM_MARKER.format(pr=22, sha=SHA), posted[0].args[2]["body"])
 
     def test_run_processes_all_open_prs_in_shard_with_two_pr_cap(self):
         prs = [pr(i, sha=format(i, "040x")) for i in range(20, 30)]
@@ -153,6 +175,61 @@ class BatchTests(unittest.TestCase):
                     with patch.object(batch, "review_one", side_effect=fake_one):
                         batch.run()
         self.assertEqual(selected, [20, 22])
+
+    def test_prepaid_claim_comment_blocks_repeat_even_without_status(self):
+        claim = batch.COST_CLAIM_MARKER.format(pr=22, sha=SHA)
+        with patch.object(batch.review, "comments", return_value=[{"body": claim}]):
+            with patch.object(batch.review, "inference_attempted") as status:
+                self.assertTrue(batch.attempted(REPO, pr()))
+        status.assert_not_called()
+
+
+    def test_audit_job_has_write_permissions_for_pr_conversation_comments(self):
+        workflow = (Path(__file__).resolve().parents[1] /
+                    '.github/workflows/vertex-batch-review.yml').read_text()
+        self.assertIn('      issues: write\n', workflow)
+        self.assertIn('      pull-requests: write\n', workflow)
+        self.assertIn("      BATCH_MAX_PRS: '2'", workflow)
+
+    def test_failed_claim_never_calls_paid_model(self):
+        with patch.object(batch, "unchanged", return_value=True):
+            with patch.object(batch, "files_for_pr", return_value=[
+                    {"filename": "codeguard/core.py", "patch": "+pass"}]):
+                with patch.object(batch.review, "api", side_effect=RuntimeError("HTTP 403")):
+                    with patch.object(batch.review, "vertex_request") as paid:
+                        with self.assertRaisesRegex(RuntimeError, "403"):
+                            batch.review_one(REPO, pr(), 0.5, 0.25, False)
+        paid.assert_not_called()
+
+    def test_failed_claim_consumes_one_of_two_shard_slots(self):
+        prs = [pr(i, sha=format(i, "040x")) for i in range(20, 40)]
+        seen = []
+        def failing_one(repo, item, remaining, per_pr, dry):
+            seen.append(item["number"])
+            raise RuntimeError("claim rejected")
+        with patch.dict(os.environ, {
+                "GITHUB_REPOSITORY": REPO, "GITHUB_REF": "refs/heads/main",
+                "GITHUB_EVENT_NAME": "schedule", "BATCH_SHARD_COUNT": "2",
+                "BATCH_SHARD": "0", "BATCH_MAX_PRS": "2", "DRY_RUN": "false"}):
+            with patch.object(batch, "all_open_prs", return_value=prs):
+                with patch.object(batch, "attempted", return_value=False):
+                    with patch.object(batch, "review_one", side_effect=failing_one):
+                        with self.assertRaisesRegex(RuntimeError, "2 PRs"):
+                            batch.run()
+        self.assertEqual(seen, [20, 22])
+
+    def test_pr_validation_does_not_share_paid_review_concurrency(self):
+        root = Path(__file__).resolve().parents[1]
+        reviewer = (root / ".github/workflows/vertex-pr-review.yml").read_text()
+        batch = (root / ".github/workflows/vertex-batch-review.yml").read_text()
+        # PR validation belongs to dedicated queues; it must not cancel or
+        # displace the checks required by the real release gate.
+        self.assertIn("klyvex-reviewer-validation-pr-{0}", reviewer)
+        self.assertIn("klyvex-batch-validation-pr-{0}", batch)
+        for workflow in (reviewer, batch):
+            self.assertIn("github.event_name == 'pull_request'", workflow)
+            self.assertIn("|| 'klyvex-vertex-advisory-review'", workflow)
+            self.assertIn("cancel-in-progress: false", workflow)
 
     def test_untrusted_branch_cannot_audit(self):
         with patch.dict(os.environ, {

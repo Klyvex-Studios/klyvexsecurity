@@ -11,6 +11,7 @@ import vertex_pr_review as review
 
 AUDIT_MARKER = "<!-- klyvex-vertex-batch-audit:v1 pr={pr} sha={sha} base={base} -->"
 FLASH_TOKENS, PRO_TOKENS = 8192, 14336
+COST_CLAIM_MARKER = "<!-- klyvex-vertex-batch-cost-claim:v1 pr={pr} sha={sha} -->"
 
 
 def bounded_int(name, default, lo, hi):
@@ -62,16 +63,22 @@ def eligible(pr, repo, shard, shard_count):
             and bool(re.fullmatch(r"[a-f0-9]{40}", str(pr.get("base", {}).get("sha", "")))))
 
 
-def attempted(repo, pr):
+def attempted(repo, pr, *, allow_status_retry=False):
     n, sha, base = pr["number"], pr["head"]["sha"], pr["base"]["sha"]
     # Comment markers can only VETO additional spending, never authorize a merge.
     prior = review.comments(repo, n)
-    if any(review.marker(sha) in str(c.get("body", "")) or
+    claim = COST_CLAIM_MARKER.format(pr=n, sha=sha)
+    if any(claim in str(c.get("body", "")) or
+           review.marker(sha) in str(c.get("body", "")) or
            audit_marker(n, sha, base) in str(c.get("body", ""))
            for c in prior):
         return True
     # Historical cost-claims prevent paying again after a crash or base change.
-    return review.inference_attempted(repo, n, sha)
+    prior_status_claim = review.inference_attempted(repo, n, sha)
+    # Explicit trusted-main manual recovery may override an older status-only
+    # claim. A durable comment claim/audit above is NEVER overridable.
+    # The old request may have incurred billing; this mode is paid opt-in.
+    return prior_status_claim and not allow_status_retry
 
 
 def files_for_pr(repo, number):
@@ -127,9 +134,15 @@ def review_one(repo, pr, remaining, per_pr_limit, dry_run):
     if not unchanged(repo, pr):
         raise RuntimeError("PR changed before paid request")
     # Persist claim BEFORE first paid inference; never a security pass.
-    review.api("POST", f"/repos/{repo}/statuses/{sha}", {
-        "state": "success", "context": review.COST_GUARD_CONTEXT,
-        "description": f"PR #{number} base {base}; cost-guard ONLY, not approval",
+    # Issue comments on PRs require issues:write AND pull-requests:write
+    # for this repository's GitHub Actions token (403 with PR-read only).
+    # A durable pre-inference comment is a spending veto, NEVER a status or approval.
+    # If publication fails, no model request is made.
+    review.api("POST", f"/repos/{repo}/issues/{number}/comments", {
+        "body": (COST_CLAIM_MARKER.format(pr=number, sha=sha) +
+                 "\nPaid audit inference reserved for this head; not an AI verdict, " +
+                 "CI result, or merge authorization. Manual follow-up required " +
+                 "if the audit fails after this claim.")
     })
     flash, used = review.vertex_request(review.FLASH, context, FLASH_TOKENS, patch.paths)
     assessments = [(review.FLASH, flash)]
@@ -173,17 +186,23 @@ def run():
     per_pr = bounded_budget("MAX_ESTIMATED_USD", 0.25, 2.0)
     budget = bounded_budget("BATCH_MAX_ESTIMATED_USD", 0.50, 1.0)
     dry_run = os.environ.get("DRY_RUN", "true") == "true"
+    allow_status_retry = os.environ.get("RETRY_PRIOR_BATCH_CLAIMS", "false") == "true"
+    if allow_status_retry and (os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch"
+                               or os.environ.get("GITHUB_REF") != "refs/heads/main"):
+        raise RuntimeError("Retry requires explicit trusted-main manual dispatch")
     processed = 0
     reserved = 0.0
     errors = 0
+    attempts = 0
     for pr in all_open_prs(repo):
-        if processed >= limit:
+        if attempts >= limit:
             break
         if not eligible(pr, repo, shard, count):
             continue
         try:
-            if attempted(repo, pr):
+            if attempted(repo, pr, allow_status_retry=allow_status_retry):
                 continue
+            attempts += 1  # Failed claims also consume a slot: max 2 PRs/shard.
             amount = review_one(repo, pr, budget - reserved, per_pr, dry_run)
             reserved += amount
             processed += 1
@@ -191,7 +210,7 @@ def run():
             errors += 1
             print(f"PR #{pr.get('number')}: audit failed: {str(exc)[:160]}", file=sys.stderr)
     print(f"Shard {shard}/{count}: processed {processed}, "
-          f"reserved estimated USD {reserved:.3f}, errors {errors}; NO merges.")
+          f"attempted {attempts}, reserved estimated USD {reserved:.3f}, errors {errors}; NO merges.")
     if errors:
         raise RuntimeError(f"{errors} PRs require manual audit follow-up")
 
