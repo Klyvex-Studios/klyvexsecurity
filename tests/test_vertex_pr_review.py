@@ -288,8 +288,32 @@ class ReviewTests(unittest.TestCase):
             with patch.object(module, 'api', side_effect=gh):
                 with patch.object(module, 'release_inference_attempted', return_value=False):
                     selected, prior = module.choose_pr('Org/Repo', 0, scheduled=True)
-        self.assertEqual(selected['number'], 124)
-        self.assertEqual(prior, [clean])
+        # No jumping over draft PR #23 to independent PR #124.
+        self.assertIsNone(selected)
+        self.assertEqual(prior, [])
+
+    def test_preflight_skips_without_credentials_if_stack_not_ready(self):
+        with patch.dict(os.environ, {'GITHUB_REPOSITORY': 'Org/Repo',
+                                     'GITHUB_REF': 'refs/heads/main',
+                                     'GITHUB_EVENT_NAME': 'schedule',
+                                     'GITHUB_OUTPUT': '/tmp/gha-preflight-mock',
+                                     'REVIEW_MODE': 'scheduled', 'PR_NUMBER': '0'}):
+            with patch.object(module, 'choose_pr', return_value=(None, [])):
+                with patch('builtins.open') as output:
+                    with patch.object(module, 'vertex_request') as paid:
+                        module.run_preflight()
+        paid.assert_not_called()
+        self.assertIn('review=false', output.return_value.__enter__.return_value.write.call_args.args[0])
+
+    def test_audit_receipt_on_same_head_survives_main_base_motion(self):
+        sha = 'a'*40
+        old_base, new_base = 'b'*40, 'c'*40
+        evidence = {'user': {'login': 'github-actions[bot]'},
+                    'body': f'<!-- klyvex-vertex-batch-audit:v1 pr=23 sha={sha} base={old_base} -->'}
+        child = {'number': 23, 'head': {'sha': sha}, 'base': {'sha': new_base}}
+        self.assertEqual(module.exact_batch_audit(child, [evidence]), evidence)
+        self.assertFalse(module.release_completed([{'body': module.marker(sha) +
+                        '\n**Base commit:** '+chr(96)+old_base+chr(96)}], sha, new_base))
 
     def test_workflow_run_without_identified_pr_does_not_spend(self):
         with patch.dict(os.environ, {'GITHUB_REPOSITORY': 'Org/Repo',
