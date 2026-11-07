@@ -79,8 +79,14 @@ def historical_legacy_status_only(repo, number, sha):
                     not str(status.get("description") or "").startswith(
                         f"PR #{number} base ")):
                 continue
+            # The known failed sweep was authored by GitHub Actions; reject
+            # statuses from other actors even when the date/context match.
+            actor = status.get("creator") or {}
             when = status.get("created_at")
-            if (not isinstance(when, str) or
+            if (not isinstance(actor, dict) or
+                    actor.get("login") != "github-actions[bot]" or
+                    actor.get("id", 41898282) != 41898282 or
+                    not isinstance(when, str) or
                     not when.endswith("Z") or when >= LEGACY_STATUS_CUTOFF):
                 return False
             seen = True
@@ -94,9 +100,10 @@ def attempted(repo, pr, *, allow_status_retry=False, auto_recover_legacy=False):
     # Comment markers can only VETO additional spending, never authorize a merge.
     prior = review.comments(repo, n)
     claim = COST_CLAIM_MARKER.format(pr=n, sha=sha)
-    if any(claim in str(c.get("body", "")) or
-           review.marker(sha) in str(c.get("body", "")) or
-           audit_marker(n, sha, base) in str(c.get("body", ""))
+    if any(review.trusted_review_comment(c) and
+           (claim in str(c.get("body", "")) or
+            review.marker(sha) in str(c.get("body", "")) or
+            audit_marker(n, sha, base) in str(c.get("body", "")))
            for c in prior):
         return True
     # Historical cost-claims prevent paying again after a crash or base change.
