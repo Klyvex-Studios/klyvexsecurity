@@ -42,7 +42,7 @@ def _archive_backup_candidate(name: str) -> bool:
     suffix = next((part for part in _ARCHIVE_SUFFIXES if name.endswith(part)), None)
     if suffix is None:
         return False
-    tokens = set(re.split(r"[._-]+", name[:-len(suffix)]))
+    tokens = set(re.split(r"[\W_]+", name[:-len(suffix)]))
     return (bool(tokens.intersection(_ARCHIVE_CUES))
             and not bool(tokens.intersection(_STRUCTURED_SAMPLE_CUES)))
 
