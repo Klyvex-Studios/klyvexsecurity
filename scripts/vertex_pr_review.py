@@ -344,11 +344,16 @@ def release_inference_attempted(repo: str, number: int, sha: str, base: str,
 
 def exact_batch_audit(pr: dict, prior: list[dict]) -> dict | None:
     """Diagnostic comments constrain admission; never authorize a merge."""
-    identity = (f"<!-- klyvex-vertex-batch-audit:v1 pr={pr['number']} "
-                f"sha={pr['head']['sha']} base={pr['base']['sha']} -->")
+    # Diagnostic coverage is keyed to HEAD. A later main/parent-base update
+    # must NOT force duplicate diagnostic spending on unchanged source code.
+    # The separate release reviewer ALWAYS checks and charges per exact BASE.
+    identity = re.compile(
+        r"<!-- klyvex-vertex-batch-audit:v1 pr=" + str(pr['number']) +
+        r" sha=" + re.escape(pr['head']['sha']) + r" base=[a-f0-9]{40} -->")
     for item in prior:
         body = str(item.get('body') or '')
-        if identity in body and (item.get('user') or {}).get('login') == 'github-actions[bot]':
+        if (identity.search(body) and
+                (item.get('user') or {}).get('login') == 'github-actions[bot]'):
             return item
     return None
 
@@ -362,7 +367,11 @@ def clean_batch_audit(pr: dict, prior: list[dict]) -> bool:
         return False
     # Never treat one model's LOW as a green light when the other flags issues.
     risks = re.findall(r'\*\*gemini-[^\n]*?\*\* — (LOW|MEDIUM|HIGH|CRITICAL) risk', body)
-    if not risks or len(risks) < 2 or any(r != 'LOW' for r in risks):
+    if not risks or any(r != 'LOW' for r in risks):
+        return False
+    # A Flash-only LOW diagnostic can be eligible when Pro escalation was not
+    # needed. The release gate still independently requires Pro where critical.
+    if '**Pro escalation skipped**' in body:
         return False
     return not re.search(r'\*\*(?:MEDIUM|HIGH|CRITICAL)\*\* —', body)
 
