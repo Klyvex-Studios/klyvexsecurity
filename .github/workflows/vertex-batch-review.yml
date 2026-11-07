@@ -12,6 +12,10 @@ on:
         description: Preview PR selection without Gemini calls or GitHub writes
         type: boolean
         default: true
+      retry_prior_batch_claims:
+        description: Explicit paid recovery after status-only claims without audit findings (may charge twice)
+        type: boolean
+        default: false
   schedule:
     - cron: '12 * * * *'
 
@@ -63,6 +67,7 @@ jobs:
       BATCH_SHARD: ${{ matrix.shard }}
       BATCH_SHARD_COUNT: '6'
       BATCH_MAX_PRS: '2'
+      RETRY_PRIOR_BATCH_CLAIMS: ${{ github.event_name == 'workflow_dispatch' && inputs.retry_prior_batch_claims && 'true' || 'false' }}
       MAX_ESTIMATED_USD: ${{ vars.KLYVEX_VERTEX_MAX_USD_PER_RUN || '0.25' }}
       BATCH_MAX_ESTIMATED_USD: '0.50'
       KLYVEX_GCP_PROJECT_ID: ${{ vars.KLYVEX_GCP_PROJECT_ID }}
