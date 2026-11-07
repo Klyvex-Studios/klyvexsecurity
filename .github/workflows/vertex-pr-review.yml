@@ -88,7 +88,7 @@ jobs:
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
       FORCE_REREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.force_rereview && 'true' || 'false' }}
       KLYVEX_GCP_PROJECT_ID: ${{ vars.KLYVEX_GCP_PROJECT_ID }}
-      MAX_ESTIMATED_USD: ${{ vars.KLYVEX_VERTEX_MAX_USD_PER_RUN || '0.25' }}
+      MAX_ESTIMATED_USD: ${{ vars.KLYVEX_VERTEX_MAX_USD_PER_RUN || '0.30' }}
       KLYVEX_VERTEX_AUTOMERGE_ENABLED: ${{ vars.KLYVEX_VERTEX_AUTOMERGE_ENABLED || 'false' }}
     steps:
       - name: Checkout trusted main, never execute PR code
