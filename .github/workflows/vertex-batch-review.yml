@@ -23,8 +23,10 @@ permissions:
   contents: read
 
 # Serializes with the legacy reviewer so no two jobs pay for the same head.
+# Pull-request validation should never displace the paid reviewer or its own CI.
+# Preserve the same shared group for trusted-main paid inference runs.
 concurrency:
-  group: klyvex-vertex-advisory-review
+  group: ${{ github.event_name == 'pull_request' && format('klyvex-batch-validation-pr-{0}', github.event.pull_request.number) || 'klyvex-vertex-advisory-review' }}
   cancel-in-progress: false
 
 jobs:
