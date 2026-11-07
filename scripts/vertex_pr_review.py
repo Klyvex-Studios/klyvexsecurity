@@ -16,6 +16,9 @@ MARKER = '<!-- klyvex-vertex-review:v1 sha={sha} -->'
 COST_GUARD_CONTEXT = 'klyvex/vertex-cost-guard'
 FLASH = 'gemini-3-flash-preview'
 PRO = 'gemini-3.1-pro-preview'
+# Allow Gemini 3.1 Pro long-thinking responses enough wall-clock time.
+# A request timeout is an UNKNOWN paid result: never auto-retry it.
+VERTEX_REQUEST_TIMEOUT_SECONDS = 300
 MAX_FILES = 100
 MAX_PATCH_CHARS = 65000
 MAX_FILE_CHARS = 10000
@@ -206,13 +209,18 @@ def vertex_request(model: str, text: str, output_tokens: int, paths: tuple[str, 
         headers={'Authorization': 'Bearer ' + credentials.token,
                  'Content-Type': 'application/json'})
     try:
-        with urllib.request.urlopen(req, timeout=120) as response:
+        with urllib.request.urlopen(req, timeout=VERTEX_REQUEST_TIMEOUT_SECONDS) as response:
             raw = response.read(700_000)
     except urllib.error.HTTPError as exc:
         # Do not print provider error body; it may contain sensitive request details.
         raise RuntimeError(f'Vertex model request failed with HTTP {exc.code}') from None
     except TimeoutError:
-        raise RuntimeError('Vertex model request timed out') from None
+        # The remote call may have incurred tokens before the socket timed out.
+        # Cost-claim intentionally remains; only explicit trusted-main manual
+        # force_rereview may re-spend after operator/billing verification.
+        raise RuntimeError(
+            f'Vertex {model} timed out after {VERTEX_REQUEST_TIMEOUT_SECONDS}s; '
+            'paid outcome unknown, automatic retry prohibited') from None
     data = json.loads(raw.decode('utf-8'))
     review = decode_vertex_response(data, paths)
     usage = data.get('usageMetadata') or {}
