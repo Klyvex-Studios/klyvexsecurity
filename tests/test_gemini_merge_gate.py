@@ -81,6 +81,17 @@ class GeminiGateTests(unittest.TestCase):
         self.assertEqual(gate.check_ci(lambda *args: result, REPO, SHA, ()),
                          gate.BASE_CHECKS)
 
+    def test_batch_audit_changes_require_real_validate_batch_job(self):
+        required = ("scripts/vertex_batch_review.py", "tests/test_vertex_batch_review.py",
+                    ".github/workflows/vertex-batch-review.yml")
+        for path in required:
+            missing = checks(extra=("validate-reviewer",))
+            with self.assertRaisesRegex(RuntimeError, "validate-batch"):
+                gate.check_ci(lambda *args: missing, REPO, SHA, (path,))
+            passed = checks(extra=("validate-reviewer", "validate-batch"))
+            self.assertIn("validate-batch",
+                          gate.check_ci(lambda *args: passed, REPO, SHA, (path,)))
+
     def test_real_failed_or_missing_ci_blocks(self):
         broken = checks()
         broken["check_runs"][0]["conclusion"] = "failure"
