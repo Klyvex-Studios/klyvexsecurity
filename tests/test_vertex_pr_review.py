@@ -14,6 +14,56 @@ sys.modules[spec.name] = module
 spec.loader.exec_module(module)
 
 class ReviewTests(unittest.TestCase):
+    def test_backlog_coverage_requires_actual_audit_comments(self):
+        prs = [{"number": 23}, {"number": 24}, {"number": 124}, {"number": 132}]
+        def present(repo, number):
+            return [{"body": f"<!-- klyvex-vertex-batch-audit:v1 pr={number} "
+                     "sha=aaaa base=bbbb -->"}]
+        with patch.object(module, "comments", side_effect=present):
+            self.assertTrue(module.baseline_backlog_audited("Org/Repo", prs))
+        with patch.object(module, "comments", side_effect=lambda r, n:
+                          [] if n == 24 else present(r, n)):
+            self.assertFalse(module.baseline_backlog_audited("Org/Repo", prs))
+
+    def test_parent_first_ignores_standalone_when_old_child_is_draft(self):
+        queue = [{"number": 23, "draft": True, "base": {"ref": "main"},
+                  "head": {"sha": "a" * 40,
+                           "repo": {"full_name": "Org/Repo"}}},
+                 {"number": 132, "draft": False, "base": {"ref": "main"},
+                  "head": {"sha": "b" * 40,
+                           "repo": {"full_name": "Org/Repo"}}}]
+        with patch.dict(os.environ, {"KLYVEX_STACK_PARENT_FIRST": "true",
+                                    "KLYVEX_REQUIRE_BACKLOG_AUDIT": "true"}):
+            with patch.object(module, "api", return_value=queue):
+                with patch.object(module, "baseline_backlog_audited", return_value=True):
+                    with patch.object(module, "comments") as comments:
+                        self.assertEqual(module.choose_pr(
+                            "Org/Repo", 0, scheduled=True), (None, []))
+        comments.assert_not_called()
+
+    def test_offline_preflight_skips_paid_auth_without_eligible_pr(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as temp:
+            output = str(Path(temp) / "github-output")
+            with patch.dict(os.environ, {
+                    "GITHUB_EVENT_NAME": "schedule", "GITHUB_REF": "refs/heads/main",
+                    "GITHUB_REPOSITORY": "Org/Repo", "GITHUB_OUTPUT": output}, clear=True):
+                with patch.object(module, "choose_pr", return_value=(None, [])):
+                    with patch.object(module, "vertex_request") as model:
+                        module.run_preflight()
+            self.assertEqual(Path(output).read_text(), "review=false\n")
+        model.assert_not_called()
+
+    def test_reviewer_schedule_is_auto_without_phase_switch(self):
+        workflow = (Path(__file__).resolve().parents[1] /
+                    ".github/workflows/vertex-pr-review.yml").read_text()
+        self.assertIn("7,17,27,37,47,57 * * * *", workflow)
+        self.assertNotIn("vars.KLYVEX_VERTEX_PHASE", workflow)
+        self.assertIn("scripts/vertex_pr_review.py --preflight", workflow)
+        self.assertIn("steps.preflight.outputs.review == 'true'", workflow)
+        self.assertIn("KLYVEX_REQUIRE_BACKLOG_AUDIT: 'true'", workflow)
+        self.assertIn("KLYVEX_STACK_PARENT_FIRST: 'true'", workflow)
+
     def test_secret_files_never_sent(self):
         files = [
             {'filename': '.env.production', 'patch': '+MY_KEY=opaque-secret'},
