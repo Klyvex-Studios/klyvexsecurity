@@ -63,7 +63,37 @@ def eligible(pr, repo, shard, shard_count):
             and bool(re.fullmatch(r"[a-f0-9]{40}", str(pr.get("base", {}).get("sha", "")))))
 
 
-def attempted(repo, pr, *, allow_status_retry=False):
+# The pre-fix 2026-11-07 run posted old commit-status cost claims but lost
+# its advisory comments to a GitHub 403. This is a NARROW one-time recovery
+# for that incident; current claims use durable PR comments instead.
+LEGACY_ORPHAN_CUTOFF = "2026-11-07T10:18:36Z"
+
+
+def legacy_status_only_claim(repo, number, sha):
+    prefix = f"PR #{number} base "
+    saw_old = False
+    for page in range(1, 11):
+        records = review.api(
+            "GET", f"/repos/{repo}/commits/{sha}/statuses?per_page=100&page={page}"
+        )
+        if not isinstance(records, list):
+            raise RuntimeError("Cannot prove legacy cost-claim history")
+        for item in records:
+            if not isinstance(item, dict):
+                continue
+            if (item.get("context") != review.COST_GUARD_CONTEXT
+                    or not str(item.get("description") or "").startswith(prefix)):
+                continue
+            created = str(item.get("created_at") or "")
+            if not created or created > LEGACY_ORPHAN_CUTOFF:
+                return False  # a newer paid attempt exists; never auto-repeat
+            saw_old = True
+        if len(records) < 100:
+            return saw_old
+    raise RuntimeError("Legacy claim history exceeds safe review limit")
+
+
+def attempted(repo, pr, *, allow_status_retry=False, auto_legacy_recovery=False):
     n, sha, base = pr["number"], pr["head"]["sha"], pr["base"]["sha"]
     # Comment markers can only VETO additional spending, never authorize a merge.
     prior = review.comments(repo, n)
@@ -78,7 +108,14 @@ def attempted(repo, pr, *, allow_status_retry=False):
     # Explicit trusted-main manual recovery may override an older status-only
     # claim. A durable comment claim/audit above is NEVER overridable.
     # The old request may have incurred billing; this mode is paid opt-in.
-    return prior_status_claim and not allow_status_retry
+    if not prior_status_claim or allow_status_retry:
+        return False
+    if auto_legacy_recovery and legacy_status_only_claim(repo, n, sha):
+        # Only the abandoned PRE-FIX run is eligible, and the caller records
+        # a durable exact-head comment before inference. No automatic repeats
+        # of any newer paid request, even if its result was lost.
+        return False
+    return True
 
 
 def files_for_pr(repo, number):
@@ -187,6 +224,9 @@ def run():
     budget = bounded_budget("BATCH_MAX_ESTIMATED_USD", 0.50, 1.0)
     dry_run = os.environ.get("DRY_RUN", "true") == "true"
     allow_status_retry = os.environ.get("RETRY_PRIOR_BATCH_CLAIMS", "false") == "true"
+    auto_legacy = os.environ.get("AUTO_RECOVER_LEGACY_ORPHANS", "false") == "true"
+    if auto_legacy and os.environ.get("GITHUB_EVENT_NAME") != "schedule":
+        raise RuntimeError("Legacy recovery is allowed on trusted-main schedule only")
     if allow_status_retry and (os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch"
                                or os.environ.get("GITHUB_REF") != "refs/heads/main"):
         raise RuntimeError("Retry requires explicit trusted-main manual dispatch")
@@ -200,7 +240,8 @@ def run():
         if not eligible(pr, repo, shard, count):
             continue
         try:
-            if attempted(repo, pr, allow_status_retry=allow_status_retry):
+            if attempted(repo, pr, allow_status_retry=allow_status_retry,
+                         auto_legacy_recovery=auto_legacy):
                 continue
             attempts += 1  # Failed claims also consume a slot: max 2 PRs/shard.
             amount = review_one(repo, pr, budget - reserved, per_pr, dry_run)
