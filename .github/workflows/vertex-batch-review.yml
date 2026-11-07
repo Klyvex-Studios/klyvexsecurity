@@ -69,7 +69,6 @@ jobs:
       BATCH_SHARD: ${{ matrix.shard }}
       BATCH_SHARD_COUNT: '6'
       BATCH_MAX_PRS: '2'
-      RETRY_PRIOR_BATCH_CLAIMS: ${{ github.event_name == 'workflow_dispatch' && inputs.retry_prior_batch_claims && 'true' || 'false' }}
       MAX_ESTIMATED_USD: ${{ vars.KLYVEX_VERTEX_MAX_USD_PER_RUN || '0.25' }}
       BATCH_MAX_ESTIMATED_USD: '0.50'
       KLYVEX_GCP_PROJECT_ID: ${{ vars.KLYVEX_GCP_PROJECT_ID }}
@@ -95,4 +94,8 @@ jobs:
         if: github.event_name == 'schedule' || inputs.dry_run != true
         run: python3 -m pip install --disable-pip-version-check 'google-auth>=2.35,<3'
       - name: Audit this shard of open and draft PRs (NEVER merge)
+        env:
+          # Manual paid recovery is only visible to the actual review process.
+          # Unit tests and GCP auth never inherit this opt-in switch.
+          RETRY_PRIOR_BATCH_CLAIMS: ${{ github.event_name == 'workflow_dispatch' && inputs.retry_prior_batch_claims && 'true' || 'false' }}
         run: python3 scripts/vertex_batch_review.py
