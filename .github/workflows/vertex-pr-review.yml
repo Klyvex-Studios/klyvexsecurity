@@ -8,6 +8,9 @@ on:
       - 'tests/test_vertex_pr_review.py'
       - 'scripts/gemini_merge_gate.py'
       - 'tests/test_gemini_merge_gate.py'
+      - 'scripts/vertex_batch_review.py'
+      - 'tests/test_vertex_batch_review.py'
+      - '.github/workflows/vertex-batch-review.yml'
   workflow_dispatch:
     inputs:
       pr_number:
@@ -47,13 +50,16 @@ jobs:
         run: |
           python3 -m unittest discover -s tests -p 'test_vertex_pr_review.py' -v
           python3 -m unittest discover -s tests -p 'test_gemini_merge_gate.py' -v
+          python3 -m unittest discover -s tests -p 'test_vertex_batch_review.py' -v
       - name: Check syntax
-        run: python3 -m py_compile scripts/vertex_pr_review.py scripts/gemini_merge_gate.py
+        run: python3 -m py_compile scripts/vertex_pr_review.py scripts/gemini_merge_gate.py scripts/vertex_batch_review.py
 
   review:
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'schedule' && vars.KLYVEX_VERTEX_REVIEW_ENABLED == 'true')
+      (github.event_name == 'schedule' &&
+       vars.KLYVEX_VERTEX_REVIEW_ENABLED == 'true' &&
+       vars.KLYVEX_VERTEX_PHASE == 'merge')
     runs-on: ubuntu-latest
     timeout-minutes: 12
     permissions:
@@ -82,6 +88,7 @@ jobs:
         run: |
           python3 -m unittest discover -s tests -p 'test_vertex_pr_review.py'
           python3 -m unittest discover -s tests -p 'test_gemini_merge_gate.py'
+          python3 -m unittest discover -s tests -p 'test_vertex_batch_review.py'
       - name: Authenticate to GCP without storing keys
         if: github.event_name == 'schedule' || inputs.dry_run != true
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0 pinned
