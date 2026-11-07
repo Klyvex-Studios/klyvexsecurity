@@ -6,6 +6,7 @@ on:
       - '.github/workflows/vertex-pr-review.yml'
       - 'scripts/vertex_pr_review.py'
       - 'tests/test_vertex_pr_review.py'
+      - 'tests/test_vertex_review_preflight.py'
       - 'scripts/gemini_merge_gate.py'
       - 'tests/test_gemini_merge_gate.py'
       - 'scripts/vertex_batch_review.py'
@@ -54,7 +55,9 @@ jobs:
           persist-credentials: false
       - name: Unit tests without external credentials
         run: |
-          python3 -m unittest discover -s tests -p 'test_vertex_pr_review.py' -v
+          python3 -m unittest discover -s tests -p 'test_vertex_pr_review.py'
+          python3 -m unittest discover -s tests -p 'test_vertex_review_preflight.py' -v
+          python3 -m unittest discover -s tests -p 'test_vertex_review_preflight.py' -v
           python3 -m unittest discover -s tests -p 'test_gemini_merge_gate.py' -v
           python3 -m unittest discover -s tests -p 'test_vertex_batch_review.py' -v
       - name: Check syntax
