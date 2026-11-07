@@ -122,6 +122,14 @@ class GeminiGateTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 gate.finalize(None, REPO, 22, SHA, BASE, (), None, [], False, True)
 
+    def test_workflow_run_merge_requires_matching_ci_pr_identity(self):
+        with patch.dict(os.environ, {'GITHUB_REF': 'refs/heads/main',
+                                     'GITHUB_EVENT_NAME': 'workflow_run',
+                                     'DRY_RUN': 'false',
+                                     'TRIGGERED_CI_PR_NUMBER': '23'}):
+            with self.assertRaisesRegex(RuntimeError, 'identity mismatch'):
+                gate.finalize(None, REPO, 24, SHA, BASE, (), None, [], False, True)
+
     def test_single_expected_sha_merge_and_no_human_approval_forgery(self):
         pr = {"state": "open", "draft": False, "mergeable": True,
               "head": {"sha": SHA, "repo": {"full_name": REPO}},
