@@ -145,6 +145,11 @@ def review_one(repo, pr, remaining, per_pr_limit, dry_run):
         raise RuntimeError("PR changed before review")
     files = files_for_pr(repo, number)
     patch = review.package_diff(files)
+    # An advisory receipt must never silently certify an incomplete diff.
+    # Reject before posting a cost claim or calling either paid model.
+    if (patch.truncated or patch.omitted or
+            len(files) != pr.get("changed_files", -1)):
+        raise RuntimeError("Incomplete diagnostic diff; no paid review attempted")
     if not patch.text.strip():
         raise RuntimeError("No safe textual patch; manual review required")
     context = (f"Repository {repo}; PR #{number}; head {sha}; base commit {base}; "
