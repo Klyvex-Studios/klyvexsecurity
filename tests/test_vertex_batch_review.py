@@ -134,7 +134,8 @@ class BatchTests(unittest.TestCase):
         posted = [q for q in gh.call_args_list
                   if q.args[0] == "POST" and "/comments" in q.args[1]]
         self.assertEqual(len(posted), 2)
-        self.assertIn("Pro escalation skipped", posted[0].args[2]["body"])
+        self.assertIn("Pro escalation skipped", posted[-1].args[2]["body"])
+        self.assertIn(batch.COST_CLAIM_MARKER.format(pr=22, sha=SHA), posted[0].args[2]["body"])
 
     def test_run_processes_all_open_prs_in_shard_with_two_pr_cap(self):
         prs = [pr(i, sha=format(i, "040x")) for i in range(20, 30)]
@@ -160,6 +161,14 @@ class BatchTests(unittest.TestCase):
             with patch.object(batch.review, "inference_attempted") as status:
                 self.assertTrue(batch.attempted(REPO, pr()))
         status.assert_not_called()
+
+
+    def test_audit_job_has_write_permissions_for_pr_conversation_comments(self):
+        workflow = (Path(__file__).resolve().parents[1] /
+                    '.github/workflows/vertex-batch-review.yml').read_text()
+        self.assertIn('      issues: write\n', workflow)
+        self.assertIn('      pull-requests: write\n', workflow)
+        self.assertIn("      BATCH_MAX_PRS: '2'", workflow)
 
     def test_failed_claim_never_calls_paid_model(self):
         with patch.object(batch, "unchanged", return_value=True):
