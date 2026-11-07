@@ -115,8 +115,7 @@ class GitIndexInventoryTests(unittest.TestCase):
         from codeguard.core import CodeGuardError
 
         record = b"100644 " + b"a" * 40 + b" 0\\tsecret.env".replace(b"\\t", b"\t")
-        fake = subprocess.CompletedProcess(["git", "ls-files"], 0, stdout=record)
-        with patch("codeguard.scanners.index_blobs._git", return_value=fake):
+        with patch("codeguard.scanners.index_blobs._read_index_output", return_value=record):
             with self.assertRaisesRegex(CodeGuardError, "Malformed local Git-index object stream"):
                 regular_index_blobs(create_context(self.root))
 
@@ -125,10 +124,7 @@ class GitIndexInventoryTests(unittest.TestCase):
         from codeguard.core import CodeGuardError
 
         record = b"100644 " + b"a" * 40 + b" 0\\tsecret.env".replace(b"\\t", b"\t")
-        fake = subprocess.CompletedProcess(
-            ["git", "ls-files"], 0, stdout=record + b"\0\0"
-        )
-        with patch("codeguard.scanners.index_blobs._git", return_value=fake):
+        with patch("codeguard.scanners.index_blobs._read_index_output", return_value=record + b"\0\0"):
             with self.assertRaisesRegex(CodeGuardError, "Malformed local Git-index object stream"):
                 regular_index_blobs(create_context(self.root))
 
