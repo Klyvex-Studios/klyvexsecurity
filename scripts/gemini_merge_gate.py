@@ -54,6 +54,9 @@ def check_ci(api, repo: str, sha: str, changed_paths: tuple[str, ...]) -> tuple[
                  "scripts/gemini_merge_gate.py", "tests/test_gemini_merge_gate.py",
                  ".github/workflows/vertex-pr-review.yml"} for p in changed_paths):
         needed.append("validate-reviewer")
+    if any(p in {"scripts/vertex_batch_review.py", "tests/test_vertex_batch_review.py",
+                 ".github/workflows/vertex-batch-review.yml"} for p in changed_paths):
+        needed.append("validate-batch")
     missing = [n for n in needed if n not in runs]
     bad_required = [n for n in needed if n in runs and not (
         runs[n].get("status") == "completed" and runs[n].get("conclusion") == "success"
