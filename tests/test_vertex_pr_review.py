@@ -193,12 +193,12 @@ class ReviewTests(unittest.TestCase):
 
     def test_release_review_identity_includes_base_revision(self):
         sha, old_base, new_base = 'a' * 40, 'b' * 40, 'c' * 40
-        previous = [{'user': {'login': 'github-actions[bot]'}, 'body': module.marker(sha) +
+        previous = [{'user': {'login': 'github-actions[bot]', 'id': 41898282}, 'body': module.marker(sha) +
                      '\n**Base commit:** ' + '\u0060' + old_base + '\u0060'}]
         self.assertTrue(module.release_completed(previous, sha, old_base))
         self.assertFalse(module.release_completed(previous, sha, new_base))
         marker = module.RELEASE_BASE_MARKER.format(sha=sha, base=new_base)
-        self.assertTrue(module.release_completed([{'user': {'login': 'github-actions[bot]'}, 'body': marker}], sha, new_base))
+        self.assertTrue(module.release_completed([{'user': {'login': 'github-actions[bot]', 'id': 41898282}, 'body': marker}], sha, new_base))
 
     def test_untrusted_release_comment_does_not_suppress_real_review(self):
         sha, base = 'a' * 40, 'b' * 40
@@ -234,7 +234,7 @@ class ReviewTests(unittest.TestCase):
         body = (marker + '\n**Coverage:** bounded diff sample\n'
                 '**gemini-3-flash-preview** — LOW risk\n'
                 '**gemini-3.1-pro-preview** — LOW risk')
-        comment = {'user': {'login': 'github-actions[bot]'}, 'body': body}
+        comment = {'user': {'login': 'github-actions[bot]', 'id': 41898282}, 'body': body}
         self.assertTrue(module.clean_batch_audit(pr, [comment]))
         self.assertFalse(module.clean_batch_audit(
             {'number': 23, 'head': {'sha': 'c' * 40}, 'base': {'sha': base}},
@@ -242,10 +242,10 @@ class ReviewTests(unittest.TestCase):
         self.assertFalse(module.clean_batch_audit(
             pr, [{'user': {'login': 'untrusted-user'}, 'body': body}]))
         self.assertFalse(module.clean_batch_audit(
-            pr, [{'user': {'login': 'github-actions[bot]'},
+            pr, [{'user': {'login': 'github-actions[bot]', 'id': 41898282},
                   'body': body.replace('— LOW risk', '— MEDIUM risk', 1)}]))
         self.assertFalse(module.clean_batch_audit(
-            pr, [{'user': {'login': 'github-actions[bot]'},
+            pr, [{'user': {'login': 'github-actions[bot]', 'id': 41898282},
                   'body': body + '\n**Omitted or unreviewed files:** 1'}]))
 
     def test_existing_release_comment_blocks_repeat_paid_review(self):
@@ -256,7 +256,7 @@ class ReviewTests(unittest.TestCase):
         with patch.dict(os.environ, {'GITHUB_REPOSITORY': 'Org/Repo',
                                      'PR_NUMBER': '22', 'REVIEW_MODE': 'manual',
                                      'DRY_RUN': 'false', 'FORCE_REREVIEW': 'false'}):
-            with patch.object(module, 'choose_pr', return_value=(pr, [{'user': {'login': 'github-actions[bot]'}, 'body': previous}])):
+            with patch.object(module, 'choose_pr', return_value=(pr, [{'user': {'login': 'github-actions[bot]', 'id': 41898282}, 'body': previous}])):
                 with patch.object(module, 'api') as gh, patch.object(module, 'vertex_request') as vertex:
                     module.run()
         vertex.assert_not_called()
@@ -294,7 +294,7 @@ class ReviewTests(unittest.TestCase):
         root = queue[-1]
         marker = (f"<!-- klyvex-vertex-batch-audit:v1 pr=124 "
                   f"sha={root['head']['sha']} base={root['base']['sha']} -->")
-        clean = {'user': {'login': 'github-actions[bot]'},
+        clean = {'user': {'login': 'github-actions[bot]', 'id': 41898282},
                  'body': marker + '\n**Coverage:** bounded diff sample\n'
                          '**gemini-3-flash-preview** — LOW risk\n'
                          '**gemini-3.1-pro-preview** — LOW risk'}
@@ -328,7 +328,7 @@ class ReviewTests(unittest.TestCase):
     def test_audit_receipt_on_same_head_survives_main_base_motion(self):
         sha = 'a'*40
         old_base, new_base = 'b'*40, 'c'*40
-        evidence = {'user': {'login': 'github-actions[bot]'},
+        evidence = {'user': {'login': 'github-actions[bot]', 'id': 41898282},
                     'body': f'<!-- klyvex-vertex-batch-audit:v1 pr=23 sha={sha} base={old_base} -->'}
         child = {'number': 23, 'head': {'sha': sha}, 'base': {'sha': new_base}}
         self.assertEqual(module.exact_batch_audit(child, [evidence]), evidence)
