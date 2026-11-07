@@ -182,90 +182,124 @@ class ReviewTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'history too large'):
                 module.inference_attempted('Org/Repo', 22, 'a' * 40)
 
-    def test_existing_comment_does_not_trigger_repeat_paid_review_even_if_automerge_on(self):
-        pr = {'number':22, 'state':'open',
-              'head':{'sha':'a'*40,'repo':{'full_name':'Org/Repo'}},
-              'base':{'ref':'main','sha':'b'*40}}
-        with patch.dict(os.environ, {'GITHUB_REPOSITORY':'Org/Repo', 'PR_NUMBER':'22',
-                                     'REVIEW_MODE':'manual','DRY_RUN':'false',
-                                     'KLYVEX_VERTEX_AUTOMERGE_ENABLED':'true',
-                                     'FORCE_REREVIEW':'false'}):
-            with patch.object(module, 'choose_pr', return_value=(
-                pr, [{'body': module.marker('a'*40)}])):
+    def test_release_review_identity_includes_base_revision(self):
+        sha, old_base, new_base = 'a' * 40, 'b' * 40, 'c' * 40
+        previous = [{'body': module.marker(sha) +
+                     '\n**Base commit:** ' + '\u0060' + old_base + '\u0060'}]
+        self.assertTrue(module.release_completed(previous, sha, old_base))
+        self.assertFalse(module.release_completed(previous, sha, new_base))
+        marker = module.RELEASE_BASE_MARKER.format(sha=sha, base=new_base)
+        self.assertTrue(module.release_completed([{'body': marker}], sha, new_base))
+
+    def test_release_claim_does_not_duplicate_paid_inference(self):
+        sha, base = 'a' * 40, 'b' * 40
+        history = [{'context': module.RELEASE_COST_GUARD_CONTEXT,
+                    'description': f'PR #22 base {base}; release cost-claim ONLY'}]
+        with patch.object(module, 'api', return_value=history):
+            self.assertTrue(module.release_inference_attempted('Org/Repo', 22, sha, base))
+            self.assertFalse(module.release_inference_attempted('Org/Repo', 22, sha, 'c' * 40))
+        old = [{'context': module.COST_GUARD_CONTEXT,
+                'description': f'PR #22 base {base}; cost-guard ONLY'}]
+        with patch.object(module, 'api', return_value=old):
+            self.assertTrue(module.release_inference_attempted(
+                'Org/Repo', 22, sha, base, has_batch_audit=False))
+            self.assertFalse(module.release_inference_attempted(
+                'Org/Repo', 22, sha, base, has_batch_audit=True))
+
+    def test_audit_low_low_admits_only_current_clean_revision(self):
+        sha, base = 'a' * 40, 'b' * 40
+        pr = {'number': 23, 'head': {'sha': sha},
+              'base': {'sha': base}}
+        marker = f'<!-- klyvex-vertex-batch-audit:v1 pr=23 sha={sha} base={base} -->'
+        body = (marker + '\n**Coverage:** bounded diff sample\n'
+                '**gemini-3-flash-preview** — LOW risk\n'
+                '**gemini-3.1-pro-preview** — LOW risk')
+        comment = {'user': {'login': 'github-actions[bot]'}, 'body': body}
+        self.assertTrue(module.clean_batch_audit(pr, [comment]))
+        self.assertFalse(module.clean_batch_audit(
+            {'number': 23, 'head': {'sha': 'c' * 40}, 'base': {'sha': base}},
+            [comment]))
+        self.assertFalse(module.clean_batch_audit(
+            pr, [{'user': {'login': 'untrusted-user'}, 'body': body}]))
+        self.assertFalse(module.clean_batch_audit(
+            pr, [{'user': {'login': 'github-actions[bot]'},
+                  'body': body.replace('— LOW risk', '— MEDIUM risk', 1)}]))
+        self.assertFalse(module.clean_batch_audit(
+            pr, [{'user': {'login': 'github-actions[bot]'},
+                  'body': body + '\n**Omitted or unreviewed files:** 1'}]))
+
+    def test_existing_release_comment_blocks_repeat_paid_review(self):
+        pr = {'number': 22, 'state': 'open',
+              'head': {'sha': 'a' * 40, 'repo': {'full_name': 'Org/Repo'}},
+              'base': {'ref': 'main', 'sha': 'b' * 40}}
+        previous = module.RELEASE_BASE_MARKER.format(sha='a'*40, base='b'*40)
+        with patch.dict(os.environ, {'GITHUB_REPOSITORY': 'Org/Repo',
+                                     'PR_NUMBER': '22', 'REVIEW_MODE': 'manual',
+                                     'DRY_RUN': 'false', 'FORCE_REREVIEW': 'false'}):
+            with patch.object(module, 'choose_pr', return_value=(pr, [{'body': previous}])):
                 with patch.object(module, 'api') as gh, patch.object(module, 'vertex_request') as vertex:
                     module.run()
         vertex.assert_not_called()
         gh.assert_not_called()
 
-    def test_existing_cost_claim_never_authorizes_merge_or_reinference(self):
-        pr = {'number':22, 'state':'open',
-              'head':{'sha':'a'*40,'repo':{'full_name':'Org/Repo'}},
-              'base':{'ref':'main','sha':'c'*40}}
-        with patch.dict(os.environ, {'GITHUB_REPOSITORY':'Org/Repo', 'PR_NUMBER':'22',
-                                     'REVIEW_MODE':'manual','DRY_RUN':'false',
-                                     'KLYVEX_VERTEX_AUTOMERGE_ENABLED':'true',
-                                     'FORCE_REREVIEW':'false'}):
+    def test_existing_release_claim_never_authorizes_merging(self):
+        pr = {'number': 22, 'state': 'open',
+              'head': {'sha': 'a' * 40, 'repo': {'full_name': 'Org/Repo'}},
+              'base': {'ref': 'main', 'sha': 'c' * 40}}
+        with patch.dict(os.environ, {'GITHUB_REPOSITORY': 'Org/Repo', 'PR_NUMBER': '22',
+                                     'REVIEW_MODE': 'manual', 'DRY_RUN': 'false',
+                                     'FORCE_REREVIEW': 'false'}):
             with patch.object(module, 'choose_pr', return_value=(pr, [])):
-                with patch.object(module, 'inference_attempted', return_value=True):
+                with patch.object(module, 'release_inference_attempted', return_value=True):
                     with patch.object(module, 'api') as gh, patch.object(module, 'vertex_request') as vertex:
                         module.run()
         vertex.assert_not_called()
         gh.assert_not_called()
 
-    def test_scheduled_selection_skips_cost_claim_without_paying(self):
-        pr = {'number': 22, 'state':'open',
-              'head':{'sha':'a'*40,'repo':{'full_name':'Org/Repo'}}}
-        def gh(method, path, payload=None):
-            if path.endswith('pulls?state=open&per_page=100&page=1'):
-                return [pr]
-            if '/comments?' in path:
-                return []
-            raise AssertionError(path)
-        with patch.object(module, 'api', side_effect=gh):
-            with patch.object(module, 'inference_attempted', return_value=True):
-                self.assertEqual(module.choose_pr('Org/Repo', 0, scheduled=True), (None, []))
+    def test_scheduled_review_waits_until_full_stack_audited(self):
+        with patch.object(module, 'stack_audit_complete', return_value=False):
+            with patch.object(module, 'api') as gh:
+                self.assertEqual(module.choose_pr('Org/Repo', 0, scheduled=True),
+                                 (None, []))
+        gh.assert_not_called()
 
-    def test_scheduled_selector_skips_draft_children_and_foreign_heads(self):
-        def pr(number, *, draft=False, base='main', owner='Org/Repo'):
-            return {'number': number, 'draft': draft,
-                    'base': {'ref': base},
-                    'head': {'sha': format(number, '040x'),
-                             'repo': {'full_name': owner}}}
-        queue = [pr(22), pr(23, draft=True, base='parent-22'),
-                 pr(24, base='parent-23'), pr(25, draft=True),
-                 pr(26, owner='other/repo'), pr(130)]
-        visited = []
+    def test_scheduled_selector_only_uses_clean_audited_root(self):
+        def make_pr(n, *, draft=False, base_ref='main'):
+            return {'number': n, 'state': 'open', 'draft': draft,
+                    'base': {'ref': base_ref, 'sha': 'b'*40},
+                    'head': {'sha': format(n, '040x'),
+                             'repo': {'full_name': 'Org/Repo'}}}
+        queue = [make_pr(23, draft=True), make_pr(24, base_ref='parent'),
+                 make_pr(124)]
+        root = queue[-1]
+        marker = (f"<!-- klyvex-vertex-batch-audit:v1 pr=124 "
+                  f"sha={root['head']['sha']} base={root['base']['sha']} -->")
+        clean = {'user': {'login': 'github-actions[bot]'},
+                 'body': marker + '\n**Coverage:** bounded diff sample\n'
+                         '**gemini-3-flash-preview** — LOW risk\n'
+                         '**gemini-3.1-pro-preview** — LOW risk'}
         def gh(method, path, payload=None):
-            if path.endswith('pulls?state=open&per_page=100&page=1'):
-                return list(reversed(queue))
-            if '/comments?' in path:
-                number = int(path.split('/issues/')[1].split('/')[0])
-                visited.append(number)
-                return ([{'body': module.marker(format(22, '040x'))}]
-                        if number == 22 else [])
+            if 'pulls?state=open' in path:
+                return queue
+            if '/issues/124/comments?' in path:
+                return [clean]
             raise AssertionError(path)
-        with patch.object(module, 'api', side_effect=gh):
-            with patch.object(module, 'inference_attempted', return_value=False) as cost:
-                selected, prior = module.choose_pr('Org/Repo', 0, scheduled=True)
-        self.assertEqual(selected['number'], 130)
-        self.assertEqual(prior, [])
-        self.assertEqual(visited, [22, 130])
-        cost.assert_called_once_with('Org/Repo', 130, format(130, '040x'))
+        with patch.object(module, 'stack_audit_complete', return_value=True):
+            with patch.object(module, 'api', side_effect=gh):
+                with patch.object(module, 'release_inference_attempted', return_value=False):
+                    selected, prior = module.choose_pr('Org/Repo', 0, scheduled=True)
+        self.assertEqual(selected['number'], 124)
+        self.assertEqual(prior, [clean])
 
-    def test_scheduled_selector_returns_none_when_only_drafts_or_stack_children(self):
-        queue = [{'number': n, 'draft': draft, 'base': {'ref': base},
-                  'head': {'sha': format(n, '040x'),
-                           'repo': {'full_name': 'Org/Repo'}}}
-                 for n, draft, base in ((23, True, 'main'),
-                                        (24, False, 'phase-parent'),
-                                        (25, True, 'phase-parent'))]
-        with patch.object(module, 'api', return_value=queue):
-            with patch.object(module, 'comments') as comments:
-                with patch.object(module, 'inference_attempted') as cost:
-                    self.assertEqual(module.choose_pr('Org/Repo', 0, scheduled=True),
-                                     (None, []))
-        comments.assert_not_called()
-        cost.assert_not_called()
+    def test_workflow_run_without_identified_pr_does_not_spend(self):
+        with patch.dict(os.environ, {'GITHUB_REPOSITORY': 'Org/Repo',
+                                     'GITHUB_EVENT_NAME': 'workflow_run',
+                                     'REVIEW_MODE': 'scheduled', 'PR_NUMBER': '0'}):
+            with patch.object(module, 'choose_pr') as choose:
+                with patch.object(module, 'vertex_request') as paid:
+                    module.run()
+        choose.assert_not_called()
+        paid.assert_not_called()
 
     def test_force_rereview_rejected_from_schedule(self):
         pr = {'number':22,'state':'open',
