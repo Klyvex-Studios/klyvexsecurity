@@ -289,6 +289,36 @@ class ReviewTests(unittest.TestCase):
                         module.run()
         vertex.assert_not_called()
 
+    def test_partial_or_unaffordable_pro_never_calls_paid_vertex(self):
+        from types import SimpleNamespace
+        pr = {'number': 22, 'state': 'open', 'draft': False, 'mergeable': True,
+              'head': {'sha': 'a' * 40, 'repo': {'full_name': 'Org/Repo'}},
+              'base': {'ref': 'main', 'sha': 'b' * 40}, 'changed_files': 1}
+        gate = SimpleNamespace(check_pr=lambda *a: pr, check_ci=lambda *a: ('ci',))
+        for reason, diff, cost, error in (
+            ('partial', '+ok\n' * 7000, 0.05, 'Incomplete PR diff coverage'),
+            ('budget', '+ok', 0.18, 'Potential required Gemini Pro exceeds budget'),
+        ):
+            with self.subTest(reason=reason):
+                def gh(method, path, payload=None):
+                    if method == 'GET' and '/files?' in path:
+                        return [{'filename': 'scripts/review.py', 'patch': diff}]
+                    raise AssertionError('Unexpected GitHub write or read: ' + path)
+                with patch.dict(os.environ, {
+                    'GITHUB_REPOSITORY': 'Org/Repo', 'PR_NUMBER': '22',
+                    'REVIEW_MODE': 'manual', 'GITHUB_REF': 'refs/heads/main',
+                    'GITHUB_EVENT_NAME': 'workflow_dispatch',
+                    'DRY_RUN': 'false', 'FORCE_REREVIEW': 'true',
+                    'MAX_ESTIMATED_USD': '0.30'}):
+                    with patch.dict(sys.modules, {'gemini_merge_gate': gate}):
+                        with patch.object(module, 'choose_pr', return_value=(pr, [])):
+                            with patch.object(module, 'api', side_effect=gh):
+                                with patch.object(module, 'estimated_max_cost', return_value=cost):
+                                    with patch.object(module, 'vertex_request') as paid:
+                                        with self.assertRaisesRegex(RuntimeError, error):
+                                            module.run()
+                                        paid.assert_not_called()
+
     def test_cost_claim_written_before_any_paid_request(self):
         from types import SimpleNamespace
         pr = {'number':22, 'state':'open', 'draft':False, 'mergeable':True,
