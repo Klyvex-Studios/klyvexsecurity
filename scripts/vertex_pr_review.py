@@ -361,10 +361,10 @@ def clean_batch_audit(pr: dict, prior: list[dict]) -> bool:
     if ('**Coverage:** PARTIAL' in body or '**Omitted or unreviewed files:**' in body):
         return False
     # Never treat one model's LOW as a green light when the other flags issues.
-    risks = re.findall(r'\\*\\*gemini-[^\\n]*?\\*\\* \\u2014 (LOW|MEDIUM|HIGH|CRITICAL) risk', body)
+    risks = re.findall(r'\*\*gemini-[^\n]*?\*\* — (LOW|MEDIUM|HIGH|CRITICAL) risk', body)
     if not risks or len(risks) < 2 or any(r != 'LOW' for r in risks):
         return False
-    return not re.search(r'\\*\\*(?:MEDIUM|HIGH|CRITICAL)\\*\\* \\u2014', body)
+    return not re.search(r'\*\*(?:MEDIUM|HIGH|CRITICAL)\*\* —', body)
 
 
 def stack_audit_complete(repo: str) -> bool:
