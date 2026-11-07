@@ -77,6 +77,38 @@ class ReviewTests(unittest.TestCase):
             0.25,
         )
 
+    def test_live_vertex_timeout_budget_is_longer_than_prior_failure(self):
+        self.assertEqual(module.VERTEX_REQUEST_TIMEOUT_SECONDS, 300)
+        # Workflow timeout separately exceeds two sequential 300s model calls.
+        # No retry is allowed after a possibly billable request timed out.
+
+    def test_live_vertex_timeout_never_retries_or_leaks_credentials(self):
+        from types import ModuleType, SimpleNamespace
+        fake_google = ModuleType('google')
+        fake_auth = ModuleType('google.auth')
+        fake_transport = ModuleType('google.auth.transport')
+        fake_requests = ModuleType('google.auth.transport.requests')
+        fake_requests.Request = lambda: object()
+        fake_auth.default = lambda **kw: (SimpleNamespace(
+            token='sensitive-access-credential', refresh=lambda request: None), None)
+        fake_auth.transport = fake_transport
+        fake_transport.requests = fake_requests
+        fake_google.auth = fake_auth
+        seen = []
+        def timeout_call(req, timeout):
+            seen.append(timeout)
+            raise TimeoutError('socket timeout')
+        with patch.dict(os.environ, {'KLYVEX_GCP_PROJECT_ID': 'joint-inspection-510310'}):
+            with patch.dict(sys.modules, {'google': fake_google, 'google.auth': fake_auth,
+                                          'google.auth.transport': fake_transport,
+                                          'google.auth.transport.requests': fake_requests}):
+                with patch.object(module.urllib.request, 'urlopen', side_effect=timeout_call):
+                    with self.assertRaisesRegex(RuntimeError, 'automatic retry prohibited') as cm:
+                        module.vertex_request(module.PRO, 'safe PR context', 8192, ('codeguard/scan.py',))
+        self.assertEqual(seen, [300], 'Must not automatically repeat a potentially billable call')
+        self.assertIn(module.PRO, str(cm.exception))
+        self.assertNotIn('sensitive-access-credential', str(cm.exception))
+
     def test_pro_thinking_output_budget_and_admission_limit(self):
         # This representative PR review fits within the default $0.25
         # estimated admission even with a 14,336-token Pro response budget.

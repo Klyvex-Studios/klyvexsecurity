@@ -61,7 +61,7 @@ jobs:
        vars.KLYVEX_VERTEX_REVIEW_ENABLED == 'true' &&
        vars.KLYVEX_VERTEX_PHASE == 'merge')
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     permissions:
       contents: write
       checks: read

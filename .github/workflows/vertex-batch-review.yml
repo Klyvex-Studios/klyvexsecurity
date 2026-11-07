@@ -49,7 +49,7 @@ jobs:
       matrix:
         shard: [0, 1, 2, 3, 4, 5]
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 32
     permissions:
       contents: read
       issues: write
