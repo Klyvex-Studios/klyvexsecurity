@@ -17,7 +17,8 @@ on:
         type: boolean
         default: false
   schedule:
-    - cron: '12 * * * *'
+    # Ten-minute bounded windows drain the full PR backlog without manual dispatch.
+    - cron: '2,12,22,32,42,52 * * * *'
 
 permissions:
   contents: read
@@ -44,11 +45,9 @@ jobs:
           python3 -m py_compile scripts/vertex_batch_review.py
 
   audit:
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'schedule' &&
-       vars.KLYVEX_VERTEX_REVIEW_ENABLED == 'true' &&
-       vars.KLYVEX_VERTEX_PHASE != 'merge')
+    # Scheduled batches continue until every current PR has an audit marker;
+    # each shard skips reviewed heads, and a batch never authorizes a merge.
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     strategy:
       fail-fast: false
       max-parallel: 3
@@ -98,4 +97,7 @@ jobs:
           # Manual paid recovery is only visible to the actual review process.
           # Unit tests and GCP auth never inherit this opt-in switch.
           RETRY_PRIOR_BATCH_CLAIMS: ${{ github.event_name == 'workflow_dispatch' && inputs.retry_prior_batch_claims && 'true' || 'false' }}
+          # Only recover old status-only claims left by the pre-fix failed run.
+          # New comment claims are never retried, even when a review crashed.
+          AUTO_RECOVER_LEGACY_ORPHANS: ${{ github.event_name == 'schedule' && 'true' || 'false' }}
         run: python3 scripts/vertex_batch_review.py
