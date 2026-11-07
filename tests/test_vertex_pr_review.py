@@ -192,6 +192,48 @@ class ReviewTests(unittest.TestCase):
             with patch.object(module, 'inference_attempted', return_value=True):
                 self.assertEqual(module.choose_pr('Org/Repo', 0, scheduled=True), (None, []))
 
+    def test_scheduled_selector_skips_draft_children_and_foreign_heads(self):
+        def pr(number, *, draft=False, base='main', owner='Org/Repo'):
+            return {'number': number, 'draft': draft,
+                    'base': {'ref': base},
+                    'head': {'sha': format(number, '040x'),
+                             'repo': {'full_name': owner}}}
+        queue = [pr(22), pr(23, draft=True, base='parent-22'),
+                 pr(24, base='parent-23'), pr(25, draft=True),
+                 pr(26, owner='other/repo'), pr(130)]
+        visited = []
+        def gh(method, path, payload=None):
+            if path.endswith('pulls?state=open&per_page=100&page=1'):
+                return list(reversed(queue))
+            if '/comments?' in path:
+                number = int(path.split('/issues/')[1].split('/')[0])
+                visited.append(number)
+                return ([{'body': module.marker(format(22, '040x'))}]
+                        if number == 22 else [])
+            raise AssertionError(path)
+        with patch.object(module, 'api', side_effect=gh):
+            with patch.object(module, 'inference_attempted', return_value=False) as cost:
+                selected, prior = module.choose_pr('Org/Repo', 0, scheduled=True)
+        self.assertEqual(selected['number'], 130)
+        self.assertEqual(prior, [])
+        self.assertEqual(visited, [22, 130])
+        cost.assert_called_once_with('Org/Repo', 130, format(130, '040x'))
+
+    def test_scheduled_selector_returns_none_when_only_drafts_or_stack_children(self):
+        queue = [{'number': n, 'draft': draft, 'base': {'ref': base},
+                  'head': {'sha': format(n, '040x'),
+                           'repo': {'full_name': 'Org/Repo'}}}
+                 for n, draft, base in ((23, True, 'main'),
+                                        (24, False, 'phase-parent'),
+                                        (25, True, 'phase-parent'))]
+        with patch.object(module, 'api', return_value=queue):
+            with patch.object(module, 'comments') as comments:
+                with patch.object(module, 'inference_attempted') as cost:
+                    self.assertEqual(module.choose_pr('Org/Repo', 0, scheduled=True),
+                                     (None, []))
+        comments.assert_not_called()
+        cost.assert_not_called()
+
     def test_force_rereview_rejected_from_schedule(self):
         pr = {'number':22,'state':'open',
               'head':{'sha':'a'*40,'repo':{'full_name':'Org/Repo'}},
