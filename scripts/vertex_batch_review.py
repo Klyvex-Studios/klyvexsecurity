@@ -85,7 +85,7 @@ def historical_legacy_status_only(repo, number, sha):
             when = status.get("created_at")
             if (not isinstance(actor, dict) or
                     actor.get("login") != "github-actions[bot]" or
-                    actor.get("id", 41898282) != 41898282 or
+                    actor.get("id") != 41898282 or
                     not isinstance(when, str) or
                     not when.endswith("Z") or when >= LEGACY_STATUS_CUTOFF):
                 return False
