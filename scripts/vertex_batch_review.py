@@ -130,12 +130,13 @@ def review_one(repo, pr, remaining, per_pr_limit, dry_run):
     if not unchanged(repo, pr):
         raise RuntimeError("PR changed before paid request")
     # Persist claim BEFORE first paid inference; never a security pass.
-    # Use the issues:write permission explicitly granted to this audit job.
+    # Issue comments on PRs require issues:write AND pull-requests:write
+    # for this repository's GitHub Actions token (403 with PR-read only).
     # A durable pre-inference comment is a spending veto, NEVER a status or approval.
     # If publication fails, no model request is made.
     review.api("POST", f"/repos/{repo}/issues/{number}/comments", {
         "body": (COST_CLAIM_MARKER.format(pr=number, sha=sha) +
-                 "\\nPaid audit inference reserved for this head; not an AI verdict, " +
+                 "\nPaid audit inference reserved for this head; not an AI verdict, " +
                  "CI result, or merge authorization. Manual follow-up required " +
                  "if the audit fails after this claim.")
     })
@@ -193,7 +194,8 @@ def run():
         try:
             if attempted(repo, pr):
                 continue
-            attempts += 1  # Failed claims also consume a slot: max 2 PRs/shard.\n            amount = review_one(repo, pr, budget - reserved, per_pr, dry_run)
+            attempts += 1  # Failed claims also consume a slot: max 2 PRs/shard.
+            amount = review_one(repo, pr, budget - reserved, per_pr, dry_run)
             reserved += amount
             processed += 1
         except (RuntimeError, ValueError, KeyError, TypeError) as exc:
