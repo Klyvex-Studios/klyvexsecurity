@@ -244,6 +244,44 @@ class BatchTests(unittest.TestCase):
         self.assertIn("inputs.retry_prior_batch_claims", audit_step)
         self.assertEqual(workflow.count("RETRY_PRIOR_BATCH_CLAIMS:"), 1)
 
+    def test_legacy_status_only_recovery_is_narrow_and_single_use(self):
+        old = {"context": batch.review.COST_GUARD_CONTEXT,
+               "description": "PR #22 base " + BASE + "; cost-guard ONLY",
+               "created_at": "2026-11-07T10:08:31Z"}
+        newer = dict(old, created_at="2026-11-07T11:30:00Z")
+        with patch.object(batch.review, "comments", return_value=[]):
+            with patch.object(batch.review, "inference_attempted", return_value=True):
+                with patch.object(batch.review, "api", return_value=[old]):
+                    self.assertFalse(batch.attempted(
+                        REPO, pr(), auto_legacy_recovery=True))
+                    self.assertTrue(batch.attempted(REPO, pr()))
+                with patch.object(batch.review, "api", return_value=[old, newer]):
+                    self.assertTrue(batch.attempted(
+                        REPO, pr(), auto_legacy_recovery=True))
+        with patch.object(batch.review, "comments", return_value=[{
+                "body": batch.COST_CLAIM_MARKER.format(pr=22, sha=SHA)}]):
+            with patch.object(batch.review, "inference_attempted") as history:
+                self.assertTrue(batch.attempted(
+                    REPO, pr(), auto_legacy_recovery=True))
+        history.assert_not_called()
+
+    def test_scheduled_auto_recovery_does_not_inherit_manual_paid_retry(self):
+        workflow = (Path(__file__).resolve().parents[1] /
+                    ".github/workflows/vertex-batch-review.yml").read_text()
+        self.assertIn("2,12,22,32,42,52 * * * *", workflow)
+        self.assertNotIn("vars.KLYVEX_VERTEX_PHASE", workflow)
+        self.assertIn("AUTO_RECOVER_LEGACY_ORPHANS:", workflow)
+        self.assertEqual(workflow.count("AUTO_RECOVER_LEGACY_ORPHANS:"), 1)
+        self.assertIn("BATCH_MAX_PRS: '2'", workflow)
+        self.assertIn("max-parallel: 3", workflow)
+        with patch.dict(os.environ, {
+                "GITHUB_REPOSITORY": REPO,
+                "GITHUB_REF": "refs/heads/main",
+                "GITHUB_EVENT_NAME": "workflow_dispatch",
+                "AUTO_RECOVER_LEGACY_ORPHANS": "true"}, clear=True):
+            with self.assertRaisesRegex(RuntimeError, "Legacy recovery"):
+                batch.run()
+
     def test_untrusted_branch_cannot_audit(self):
         with patch.dict(os.environ, {
                 "GITHUB_REPOSITORY": REPO, "GITHUB_REF": "refs/pull/22/merge",
