@@ -64,9 +64,11 @@ def _read_index_output(root) -> bytes:
         finally:
             finished.set()
 
+    reader_started = False
     try:
         try:
             threading.Thread(target=read_output, daemon=True).start()
+            reader_started = True
         except RuntimeError:
             # A failed thread launch must still clean up the already-running
             # Git subprocess; never expose platform-specific error details.
@@ -126,7 +128,7 @@ def _read_index_output(root) -> bytes:
                 process.wait(timeout=1)
             except (subprocess.TimeoutExpired, OSError):
                 pass
-        if process.stdout is not None and finished.is_set():
+        if process.stdout is not None and (finished.is_set() or not reader_started):
             process.stdout.close()
 
 
