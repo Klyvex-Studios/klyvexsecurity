@@ -184,12 +184,23 @@ class ReviewTests(unittest.TestCase):
 
     def test_release_review_identity_includes_base_revision(self):
         sha, old_base, new_base = 'a' * 40, 'b' * 40, 'c' * 40
-        previous = [{'body': module.marker(sha) +
+        previous = [{'user': {'login': 'github-actions[bot]'}, 'body': module.marker(sha) +
                      '\n**Base commit:** ' + '\u0060' + old_base + '\u0060'}]
         self.assertTrue(module.release_completed(previous, sha, old_base))
         self.assertFalse(module.release_completed(previous, sha, new_base))
         marker = module.RELEASE_BASE_MARKER.format(sha=sha, base=new_base)
-        self.assertTrue(module.release_completed([{'body': marker}], sha, new_base))
+        self.assertTrue(module.release_completed([{'user': {'login': 'github-actions[bot]'}, 'body': marker}], sha, new_base))
+
+    def test_untrusted_release_comment_does_not_suppress_real_review(self):
+        sha, base = 'a' * 40, 'b' * 40
+        receipt = module.RELEASE_BASE_MARKER.format(sha=sha, base=base)
+        for actor in ({'login': 'attacker'},
+                      {'login': 'github-actions[bot]', 'id': 12345}, {}):
+            self.assertFalse(module.release_completed(
+                [{'user': actor, 'body': receipt}], sha, base))
+        self.assertTrue(module.release_completed(
+            [{'user': {'login': 'github-actions[bot]', 'id': 41898282},
+              'body': receipt}], sha, base))
 
     def test_release_claim_does_not_duplicate_paid_inference(self):
         sha, base = 'a' * 40, 'b' * 40
@@ -203,7 +214,7 @@ class ReviewTests(unittest.TestCase):
         with patch.object(module, 'api', return_value=old):
             self.assertTrue(module.release_inference_attempted(
                 'Org/Repo', 22, sha, base, has_batch_audit=False))
-            self.assertFalse(module.release_inference_attempted(
+            self.assertTrue(module.release_inference_attempted(
                 'Org/Repo', 22, sha, base, has_batch_audit=True))
 
     def test_audit_low_low_admits_only_current_clean_revision(self):
@@ -236,7 +247,7 @@ class ReviewTests(unittest.TestCase):
         with patch.dict(os.environ, {'GITHUB_REPOSITORY': 'Org/Repo',
                                      'PR_NUMBER': '22', 'REVIEW_MODE': 'manual',
                                      'DRY_RUN': 'false', 'FORCE_REREVIEW': 'false'}):
-            with patch.object(module, 'choose_pr', return_value=(pr, [{'body': previous}])):
+            with patch.object(module, 'choose_pr', return_value=(pr, [{'user': {'login': 'github-actions[bot]'}, 'body': previous}])):
                 with patch.object(module, 'api') as gh, patch.object(module, 'vertex_request') as vertex:
                     module.run()
         vertex.assert_not_called()
