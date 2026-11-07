@@ -11,6 +11,7 @@ import vertex_pr_review as review
 
 AUDIT_MARKER = "<!-- klyvex-vertex-batch-audit:v1 pr={pr} sha={sha} base={base} -->"
 FLASH_TOKENS, PRO_TOKENS = 8192, 14336
+COST_CLAIM_MARKER = "<!-- klyvex-vertex-batch-cost-claim:v1 pr={pr} sha={sha} -->"
 
 
 def bounded_int(name, default, lo, hi):
@@ -66,7 +67,9 @@ def attempted(repo, pr):
     n, sha, base = pr["number"], pr["head"]["sha"], pr["base"]["sha"]
     # Comment markers can only VETO additional spending, never authorize a merge.
     prior = review.comments(repo, n)
-    if any(review.marker(sha) in str(c.get("body", "")) or
+    claim = COST_CLAIM_MARKER.format(pr=n, sha=sha)
+    if any(claim in str(c.get("body", "")) or
+           review.marker(sha) in str(c.get("body", "")) or
            audit_marker(n, sha, base) in str(c.get("body", ""))
            for c in prior):
         return True
@@ -127,10 +130,7 @@ def review_one(repo, pr, remaining, per_pr_limit, dry_run):
     if not unchanged(repo, pr):
         raise RuntimeError("PR changed before paid request")
     # Persist claim BEFORE first paid inference; never a security pass.
-    review.api("POST", f"/repos/{repo}/statuses/{sha}", {
-        "state": "success", "context": review.COST_GUARD_CONTEXT,
-        "description": f"PR #{number} base {base}; cost-guard ONLY, not approval",
-    })
+    # Use the issues:write permission explicitly granted to this audit job.\n    # A durable pre-inference comment is a spending veto, NEVER a status or approval.\n    # If publication fails, no model request is made.\n    review.api("POST", f"/repos/{repo}/issues/{number}/comments", {\n        "body": (COST_CLAIM_MARKER.format(pr=number, sha=sha) +\n                 "\\nPaid audit inference reserved for this head; not an AI verdict, " +\n                 "CI result, or merge authorization. Manual follow-up required " +\n                 "if the audit fails after this claim.")\n    })
     flash, used = review.vertex_request(review.FLASH, context, FLASH_TOKENS, patch.paths)
     assessments = [(review.FLASH, flash)]
     charges = [used]
@@ -176,22 +176,23 @@ def run():
     processed = 0
     reserved = 0.0
     errors = 0
+    attempts = 0
     for pr in all_open_prs(repo):
-        if processed >= limit:
+        if attempts >= limit:
             break
         if not eligible(pr, repo, shard, count):
             continue
         try:
             if attempted(repo, pr):
                 continue
-            amount = review_one(repo, pr, budget - reserved, per_pr, dry_run)
+            attempts += 1  # Failed claims also consume a slot: max 2 PRs/shard.\n            amount = review_one(repo, pr, budget - reserved, per_pr, dry_run)
             reserved += amount
             processed += 1
         except (RuntimeError, ValueError, KeyError, TypeError) as exc:
             errors += 1
             print(f"PR #{pr.get('number')}: audit failed: {str(exc)[:160]}", file=sys.stderr)
     print(f"Shard {shard}/{count}: processed {processed}, "
-          f"reserved estimated USD {reserved:.3f}, errors {errors}; NO merges.")
+          f"attempted {attempts}, reserved estimated USD {reserved:.3f}, errors {errors}; NO merges.")
     if errors:
         raise RuntimeError(f"{errors} PRs require manual audit follow-up")
 
