@@ -34,8 +34,17 @@ class ReviewTests(unittest.TestCase):
     def test_large_patch_truncated_and_never_called_full(self):
         sample = module.package_diff([{'filename': 'codeguard/long.py', 'patch': ('+normal = 1\n')*2000}])
         self.assertTrue(sample.truncated)
-        self.assertLess(len(sample.text), 10300)
+        self.assertLess(len(sample.text), 20300)
         self.assertTrue(sample.high_risk)
+
+    def test_medium_sized_multifile_diff_is_reviewed_without_truncation(self):
+        files = [{'filename': 'scripts/a.py', 'patch': ('+safe = 1\n') * 1700},
+                 {'filename': 'tests/test_a.py', 'patch': ('+ok = True\n') * 1400}]
+        sample = module.package_diff(files)
+        self.assertFalse(sample.truncated)
+        self.assertEqual(sample.omitted, ())
+        self.assertEqual(len(sample.paths), 2)
+        self.assertIn('FILE: tests/test_a.py', sample.text)
 
     def test_nontext_binary_is_not_represented_as_complete(self):
         sample = module.package_diff([{'filename': 'image.png', 'patch': None}])
