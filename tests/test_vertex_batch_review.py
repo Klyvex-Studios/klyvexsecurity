@@ -169,7 +169,7 @@ class BatchTests(unittest.TestCase):
                 "GITHUB_REF": "refs/heads/main",
                 "GITHUB_EVENT_NAME": "schedule",
                 "BATCH_SHARD_COUNT": "2", "BATCH_SHARD": "0",
-                "BATCH_MAX_PRS": "2", "DRY_RUN": "false"}):
+                "BATCH_MAX_PRS": "2", "DRY_RUN": "false", "RETRY_PRIOR_BATCH_CLAIMS": "false"}):
             with patch.object(batch, "all_open_prs", return_value=prs):
                 with patch.object(batch, "attempted", return_value=False):
                     with patch.object(batch, "review_one", side_effect=fake_one):
@@ -210,7 +210,7 @@ class BatchTests(unittest.TestCase):
         with patch.dict(os.environ, {
                 "GITHUB_REPOSITORY": REPO, "GITHUB_REF": "refs/heads/main",
                 "GITHUB_EVENT_NAME": "schedule", "BATCH_SHARD_COUNT": "2",
-                "BATCH_SHARD": "0", "BATCH_MAX_PRS": "2", "DRY_RUN": "false"}):
+                "BATCH_SHARD": "0", "BATCH_MAX_PRS": "2", "DRY_RUN": "false", "RETRY_PRIOR_BATCH_CLAIMS": "false"}):
             with patch.object(batch, "all_open_prs", return_value=prs):
                 with patch.object(batch, "attempted", return_value=False):
                     with patch.object(batch, "review_one", side_effect=failing_one):
@@ -230,6 +230,19 @@ class BatchTests(unittest.TestCase):
             self.assertIn("github.event_name == 'pull_request'", workflow)
             self.assertIn("|| 'klyvex-vertex-advisory-review'", workflow)
             self.assertIn("cancel-in-progress: false", workflow)
+
+    def test_manual_recovery_flag_isolated_from_offline_unit_tests(self):
+        workflow = (Path(__file__).resolve().parents[1] /
+                    ".github/workflows/vertex-batch-review.yml").read_text()
+        job_env = workflow.split("\n    env:\n", 1)[1].split("\n    steps:\n", 1)[0]
+        self.assertNotIn("RETRY_PRIOR_BATCH_CLAIMS", job_env)
+        audit_step = workflow.split(
+            "      - name: Audit this shard of open and draft PRs (NEVER merge)\n", 1
+        )[1]
+        self.assertIn("        env:\n", audit_step)
+        self.assertIn("          RETRY_PRIOR_BATCH_CLAIMS: ", audit_step)
+        self.assertIn("inputs.retry_prior_batch_claims", audit_step)
+        self.assertEqual(workflow.count("RETRY_PRIOR_BATCH_CLAIMS:"), 1)
 
     def test_untrusted_branch_cannot_audit(self):
         with patch.dict(os.environ, {
