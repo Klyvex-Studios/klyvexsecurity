@@ -303,6 +303,26 @@ def inference_attempted(repo: str, number: int, sha: str) -> bool:
     raise RuntimeError('Commit status history too large to prove no prior inference')
 
 
+def baseline_backlog_audited(repo: str, prs: list[dict]) -> bool:
+    """Require one genuine published diagnostic per original stack/standalone PR.
+
+    Only the INITIAL baseline is required: later head revisions get fresh,
+    exact-head release review when parent-first merging reaches that PR.
+    The batch comment is a coverage receipt, never approval.
+    """
+    for pr in sorted(prs, key=lambda item: item["number"]):
+        number = pr.get("number")
+        if not (isinstance(number, int) and (23 <= number <= 118
+                or number in {124, 132})):
+            continue
+        evidence = comments(repo, number)
+        proof = f"<!-- klyvex-vertex-batch-audit:v1 pr={number} "
+        if not any(proof in str(item.get("body", "")) for item in evidence):
+            print(f"Initial Klyvex audit incomplete; PR #{number} not yet reviewed.")
+            return False
+    return True
+
+
 def choose_pr(repo: str, number: int, *, scheduled: bool) -> tuple[dict | None, list[dict]]:
     if number:
         pr = api('GET', f'/repos/{repo}/pulls/{number}')
@@ -317,7 +337,18 @@ def choose_pr(repo: str, number: int, *, scheduled: bool) -> tuple[dict | None, 
         pages.extend(batch)
         if len(batch) < 100:
             break
-    for pr in sorted(pages, key=lambda p: p['number']):
+    ordered = sorted(pages, key=lambda p: p['number'])
+    if os.environ.get('KLYVEX_REQUIRE_BACKLOG_AUDIT') == 'true':
+        if not baseline_backlog_audited(repo, ordered):
+            return None, []
+    if os.environ.get('KLYVEX_STACK_PARENT_FIRST') == 'true':
+        children = [pr for pr in ordered if 23 <= pr.get('number', -1) <= 118]
+        if children:
+            # Never skip over an earlier, unmerged draft to review a later
+            # stacked child or a standalone PR. Scheduler fixes and promotes
+            # the first child when all audit findings have been addressed.
+            ordered = children[:1]
+    for pr in ordered:
         # Scheduled inference must never spend on draft or non-root stacked PRs.
         # Children are eligible only after their parent merges and they target main.
         if pr.get('draft') or pr.get('base', {}).get('ref') != 'main':
@@ -361,6 +392,44 @@ def render(sha: str, pr: dict, patch: Patch, assessments: list[tuple[str, dict]]
         out.extend(['', '**Pro escalation skipped** because of the per-run spending admission limit.'])
     out.extend(['', '**Policy:** This is AI-generated advisory evidence only. It is NOT a GitHub approval, a required critical-review status, an integration test, a secret scan, or authorization to merge. Confirm every finding independently.'])
     return '\n'.join(out)[:MAX_SUMMARY_CHARS * 3]
+
+
+def run_preflight() -> None:
+    """Read-only selection and exact-head CI gate before requesting GCP creds."""
+    if os.environ.get('GITHUB_EVENT_NAME') != 'schedule' or os.environ.get('GITHUB_REF') != 'refs/heads/main':
+        raise RuntimeError('Preflight requires trusted-main scheduled execution')
+    repo = os.environ.get('GITHUB_REPOSITORY', '')
+    if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repo):
+        raise RuntimeError('Invalid GitHub repository')
+    pr, _ = choose_pr(repo, 0, scheduled=True)
+    ready = False
+    if pr is not None:
+        try:
+            import gemini_merge_gate as gate
+            sha = pr['head']['sha']
+            gate.check_pr(api, repo, pr['number'], sha, pr['base']['sha'])
+            paths = []
+            for page in range(1, 4):
+                batch = api('GET', f"/repos/{repo}/pulls/{pr['number']}/files?per_page=100&page={page}")
+                if not isinstance(batch, list):
+                    raise RuntimeError('Incomplete PR file inventory')
+                paths.extend(batch)
+                if len(batch) < 100:
+                    break
+            else:
+                raise RuntimeError('PR file inventory exceeds safe limit')
+            if len(paths) != pr.get('changed_files'):
+                raise RuntimeError('Incomplete changed-file coverage')
+            gate.check_ci(api, repo, sha, tuple(x.get('filename', '') for x in paths))
+            ready = True
+        except (RuntimeError, KeyError, TypeError, ValueError) as err:
+            print(f"Next PR not CI-ready; no model spend: {str(err)[:150]}")
+    output = os.environ.get('GITHUB_OUTPUT')
+    if not output:
+        raise RuntimeError('Missing secure workflow output file')
+    with open(output, 'a', encoding='utf-8') as out:
+        out.write('review=' + ('true' if ready else 'false') + '\n')
+    print('Scheduled Gemini release preflight: ' + ('eligible' if ready else 'no eligible PR'))
 
 
 def run() -> None:
@@ -472,7 +541,10 @@ def run() -> None:
 
 if __name__ == '__main__':
     try:
-        run()
+        if len(sys.argv) == 2 and sys.argv[1] == '--preflight':
+            run_preflight()
+        else:
+            run()
     except (RuntimeError, ValueError, KeyError, TypeError, urllib.error.URLError) as err:
         # No raw provider body, API authorization, diff or review payload in logs.
         print('Vertex reviewer failed: ' + str(err)[:220], file=sys.stderr)
