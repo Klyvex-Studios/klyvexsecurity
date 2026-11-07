@@ -14,6 +14,9 @@ MARKER = '<!-- klyvex-vertex-review:v1 sha={sha} -->'
 # A durable GitHub status is an inference COST CLAIM only, never a model verdict.
 # Record it before any paid request so failed/retried scheduled runs cannot repay.
 COST_GUARD_CONTEXT = 'klyvex/vertex-cost-guard'
+# Release-review inference is distinct from the earlier advisory batch audit.
+RELEASE_COST_GUARD_CONTEXT = 'klyvex/vertex-release-cost-guard'
+RELEASE_BASE_MARKER = '<!-- klyvex-vertex-release-base:v1 sha={sha} base={base} -->'
 FLASH = 'gemini-3-flash-preview'
 PRO = 'gemini-3.1-pro-preview'
 # Allow Gemini 3.1 Pro long-thinking responses enough wall-clock time.
@@ -303,12 +306,93 @@ def inference_attempted(repo: str, number: int, sha: str) -> bool:
     raise RuntimeError('Commit status history too large to prove no prior inference')
 
 
+def release_completed(prior: list[dict], sha: str, base: str) -> bool:
+    """A release verdict belongs to one head+base combination, not just HEAD."""
+    current = RELEASE_BASE_MARKER.format(sha=sha, base=base)
+    return any(current in str(item.get('body', '')) or
+               (marker(sha) in str(item.get('body', '')) and
+                f'**Base commit:** `{base}`' in str(item.get('body', '')))
+               for item in prior)
+
+
+def release_inference_attempted(repo: str, number: int, sha: str, base: str,
+                                *, has_batch_audit: bool = False) -> bool:
+    """Fail closed on uncertain old claims; never re-pay for one release revision."""
+    legacy_uncertain = False
+    desc_prefix = f'PR #{number} base '
+    for page in range(1, 11):
+        part = api('GET', f'/repos/{repo}/commits/{sha}/statuses?per_page=100&page={page}')
+        if not isinstance(part, list):
+            raise RuntimeError('Cannot verify release inference claims')
+        for record in part:
+            if not isinstance(record, dict):
+                raise RuntimeError('Malformed inference claim history')
+            context = record.get('context')
+            description = str(record.get('description') or '')
+            if (context == RELEASE_COST_GUARD_CONTEXT and
+                    description.startswith(f'PR #{number} base {base};')):
+                return True
+            if context == COST_GUARD_CONTEXT and description.startswith(desc_prefix):
+                legacy_uncertain = True
+        if len(part) < 100:
+            # Only a genuine completed batch report for this exact PR/head/base
+            # distinguishes an old batch claim from a potentially paid old
+            # release attempt. Old unknown claims remain fail-closed.
+            return legacy_uncertain and not has_batch_audit
+    raise RuntimeError('Incomplete release cost-claim history')
+
+
+def exact_batch_audit(pr: dict, prior: list[dict]) -> dict | None:
+    """Diagnostic comments constrain admission; never authorize a merge."""
+    identity = (f"<!-- klyvex-vertex-batch-audit:v1 pr={pr['number']} "
+                f"sha={pr['head']['sha']} base={pr['base']['sha']} -->")
+    for item in prior:
+        body = str(item.get('body') or '')
+        if identity in body and (item.get('user') or {}).get('login') == 'github-actions[bot]':
+            return item
+    return None
+
+
+def clean_batch_audit(pr: dict, prior: list[dict]) -> bool:
+    item = exact_batch_audit(pr, prior)
+    if not item:
+        return False
+    body = str(item.get('body') or '')
+    if ('**Coverage:** PARTIAL' in body or '**Omitted or unreviewed files:**' in body):
+        return False
+    # Never treat one model's LOW as a green light when the other flags issues.
+    risks = re.findall(r'\\*\\*gemini-[^\\n]*?\\*\\* \\u2014 (LOW|MEDIUM|HIGH|CRITICAL) risk', body)
+    if not risks or len(risks) < 2 or any(r != 'LOW' for r in risks):
+        return False
+    return not re.search(r'\\*\\*(?:MEDIUM|HIGH|CRITICAL)\\*\\* \\u2014', body)
+
+
+def stack_audit_complete(repo: str) -> bool:
+    """Wait for all 96 original stacked children to have current-head audits."""
+    from vertex_batch_review import all_open_prs
+    for pr in all_open_prs(repo):
+        n = pr.get('number')
+        if not isinstance(n, int) or not 23 <= n <= 118:
+            continue
+        if not exact_batch_audit(pr, comments(repo, n)):
+            print(f'Backlog audit incomplete at PR #{n}; no scheduled merges')
+            return False
+    return True
+
+
 def choose_pr(repo: str, number: int, *, scheduled: bool) -> tuple[dict | None, list[dict]]:
+    if scheduled and not stack_audit_complete(repo):
+        return None, []
     if number:
         pr = api('GET', f'/repos/{repo}/pulls/{number}')
         if pr.get('state') != 'open' or pr.get('head', {}).get('repo', {}).get('full_name') != repo:
             raise RuntimeError('Requested PR is not an open in-repository PR')
-        return pr, comments(repo, number)
+        if scheduled and (pr.get('draft') or pr.get('base', {}).get('ref') != 'main'):
+            return None, []
+        prior = comments(repo, number)
+        if scheduled and not clean_batch_audit(pr, prior):
+            return None, []
+        return pr, prior
     if not scheduled:
         raise RuntimeError('A PR number is required for manual runs')
     pages = []
@@ -318,19 +402,20 @@ def choose_pr(repo: str, number: int, *, scheduled: bool) -> tuple[dict | None, 
         if len(batch) < 100:
             break
     for pr in sorted(pages, key=lambda p: p['number']):
-        # Scheduled inference must never spend on draft or non-root stacked PRs.
-        # Children are eligible only after their parent merges and they target main.
+        # Draft and non-root stacked children cannot receive a release merge.
         if pr.get('draft') or pr.get('base', {}).get('ref') != 'main':
             continue
         if pr.get('head', {}).get('repo', {}).get('full_name') != repo:
             continue
-        sha = pr.get('head', {}).get('sha', '')
-        if not re.fullmatch(r'[a-f0-9]{40}', sha):
+        sha, base = pr.get('head', {}).get('sha', ''), pr.get('base', {}).get('sha', '')
+        if not re.fullmatch(r'[a-f0-9]{40}', sha) or not re.fullmatch(r'[a-f0-9]{40}', base):
             continue
         prior = comments(repo, pr['number'])
-        if any(marker(sha) in str(c.get('body', '')) for c in prior):
+        if not clean_batch_audit(pr, prior):
             continue
-        if inference_attempted(repo, pr['number'], sha):
+        if release_completed(prior, sha, base):
+            continue
+        if release_inference_attempted(repo, pr['number'], sha, base, has_batch_audit=True):
             continue
         return pr, prior
     return None, []
@@ -338,7 +423,8 @@ def choose_pr(repo: str, number: int, *, scheduled: bool) -> tuple[dict | None, 
 
 def render(sha: str, pr: dict, patch: Patch, assessments: list[tuple[str, dict]],
            estimates: list[float], pro_skipped: bool) -> str:
-    out = [marker(sha), '### Vertex AI advisory PR review', '',
+    out = [marker(sha), RELEASE_BASE_MARKER.format(sha=sha, base=pr['base']['sha']),
+           '### Vertex AI advisory PR review', '',
       '**PR head:** `' + sha + '`', '**Base:** `' + safe_text(pr['base']['ref'], 120) + '`',
       '**Base commit:** `' + safe_text(pr['base']['sha'], 40) + '`',
       '**Coverage:** ' + ('PARTIAL (limits or omitted files)' if patch.truncated else 'bounded diff sample'),
@@ -372,22 +458,28 @@ def run() -> None:
     dry_run = os.environ.get('DRY_RUN') == 'true'
     if not scheduled and not number:
         raise RuntimeError('Manual review requires an explicit PR number')
+    if os.environ.get('GITHUB_EVENT_NAME') == 'workflow_run' and not number:
+        print('Upstream CI did not identify an open PR; no review requested'); return
     pr, prior = choose_pr(repo, number, scheduled=scheduled)
     if pr is None:
         print('Nothing new to review.'); return
     number = int(pr['number'])
-    sha = pr['head']['sha']
+    sha, base_sha = pr['head']['sha'], pr['base']['sha']
+    if os.environ.get('GITHUB_EVENT_NAME') == 'workflow_run':
+        if (os.environ.get('TRIGGERED_CI_PR_NUMBER') != str(number) or
+                os.environ.get('TRIGGERED_CI_BRANCH') != pr['head']['ref']):
+            print('Upstream CI no longer matches the PR branch; no paid review'); return
     forced = os.environ.get('FORCE_REREVIEW') == 'true'
     if forced and (scheduled or os.environ.get('GITHUB_EVENT_NAME') != 'workflow_dispatch'
                    or os.environ.get('GITHUB_REF') != 'refs/heads/main'):
         raise RuntimeError('Only a trusted-main manual workflow dispatch can force paid re-review')
     if not forced:
-        if any(marker(sha) in str(c.get('body', '')) for c in prior):
-            print(f'PR #{number}: already reviewed at this SHA; no paid re-review or comment-based merge')
+        if release_completed(prior, sha, base_sha):
+            print(f'PR #{number}: release already reviewed at this exact head+base')
             return
-        if inference_attempted(repo, number, sha):
-            print(f'PR #{number}: paid inference already claimed for this SHA; '
-                  'explicit manual force required to retry')
+        if release_inference_attempted(repo, number, sha, base_sha,
+                                       has_batch_audit=exact_batch_audit(pr, prior) is not None):
+            print(f'PR #{number}: release inference already claimed or uncertain; no duplicate spending')
             return
     files = []
     for page in range(1, 4):
@@ -429,14 +521,14 @@ def run() -> None:
     if flash_cost > limit:
         raise RuntimeError('Estimated Flash request exceeds per-run limit')
     if (os.environ.get('GITHUB_REF') != 'refs/heads/main'
-            or os.environ.get('GITHUB_EVENT_NAME') not in {'workflow_dispatch', 'schedule'}):
+            or os.environ.get('GITHUB_EVENT_NAME') not in {'workflow_dispatch', 'schedule', 'workflow_run'}):
         raise RuntimeError('Trusted-main execution required before paid inference')
     # Persist this before the first paid call. Any subsequent scheduled run
     # declines reuse and spends $0; a user may explicitly force a manual retry.
     # The SUCCESS state only means "cost-claim persisted", NOT "security passed".
     api('POST', f'/repos/{repo}/statuses/{sha}', {
-        'state': 'success', 'context': COST_GUARD_CONTEXT,
-        'description': f'PR #{number} base {pr["base"]["sha"]}; cost-guard ONLY, not approval',
+        'state': 'success', 'context': RELEASE_COST_GUARD_CONTEXT,
+        'description': f'PR #{number} base {base_sha}; release cost-claim ONLY, not approval',
     })
     flash, used = vertex_request(FLASH, context, flash_max, patch.paths)
     assessments = [(FLASH, flash)]
