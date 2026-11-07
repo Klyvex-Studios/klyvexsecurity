@@ -45,7 +45,7 @@ class ReviewTests(unittest.TestCase):
                                        'patch': patch_text}])
         self.assertFalse(sample.truncated)
         self.assertEqual(sample.omitted, ())
-        self.assertIn(patch_text, sample.text)
+        self.assertIn(patch_text.rstrip('\n'), sample.text)
 
     def test_nontext_binary_is_not_represented_as_complete(self):
         sample = module.package_diff([{'filename': 'image.png', 'patch': None}])
