@@ -130,7 +130,15 @@ def review_one(repo, pr, remaining, per_pr_limit, dry_run):
     if not unchanged(repo, pr):
         raise RuntimeError("PR changed before paid request")
     # Persist claim BEFORE first paid inference; never a security pass.
-    # Use the issues:write permission explicitly granted to this audit job.\n    # A durable pre-inference comment is a spending veto, NEVER a status or approval.\n    # If publication fails, no model request is made.\n    review.api("POST", f"/repos/{repo}/issues/{number}/comments", {\n        "body": (COST_CLAIM_MARKER.format(pr=number, sha=sha) +\n                 "\\nPaid audit inference reserved for this head; not an AI verdict, " +\n                 "CI result, or merge authorization. Manual follow-up required " +\n                 "if the audit fails after this claim.")\n    })
+    # Use the issues:write permission explicitly granted to this audit job.
+    # A durable pre-inference comment is a spending veto, NEVER a status or approval.
+    # If publication fails, no model request is made.
+    review.api("POST", f"/repos/{repo}/issues/{number}/comments", {
+        "body": (COST_CLAIM_MARKER.format(pr=number, sha=sha) +
+                 "\\nPaid audit inference reserved for this head; not an AI verdict, " +
+                 "CI result, or merge authorization. Manual follow-up required " +
+                 "if the audit fails after this claim.")
+    })
     flash, used = review.vertex_request(review.FLASH, context, FLASH_TOKENS, patch.paths)
     assessments = [(review.FLASH, flash)]
     charges = [used]
