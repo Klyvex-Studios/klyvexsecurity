@@ -28,7 +28,7 @@ class ReviewPreflightTests(unittest.TestCase):
         gate = SimpleNamespace(check_pr=lambda *a: pr, check_ci=lambda *a: ('ci',))
         for reason, diff, cost, error in (
             ('partial', '+ok\n' * 7000, 0.05, 'Incomplete PR diff coverage'),
-            ('budget', '+ok', 0.18, 'Potential required Gemini Pro exceeds budget'),
+            ('budget', '+ok', 0.35, 'Potential required Gemini Pro exceeds budget'),
         ):
             with self.subTest(reason=reason):
                 def gh(method, path, payload=None):

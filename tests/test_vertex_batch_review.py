@@ -195,7 +195,7 @@ class BatchTests(unittest.TestCase):
                     {"filename": "codeguard/core.py", "patch": "+pass"}]):
                 with patch.object(batch.review, "api") as gh:
                     with patch.object(batch.review, "vertex_request") as paid:
-                        with self.assertRaisesRegex(RuntimeError, "required Flash\\+Pro"):
+                        with self.assertRaisesRegex(RuntimeError, "required Gemini Pro audit"):
                             batch.review_one(REPO, pr(), 0.04, 0.04, False)
         gh.assert_not_called()
         paid.assert_not_called()
