@@ -32,7 +32,7 @@ class ReviewTests(unittest.TestCase):
         self.assertIn('ok = True', p)
 
     def test_unsafe_filename_marks_coverage_incomplete(self):
-        for filename in ('bad\\nname.py', 'x' * 301, None):
+        for filename in ('bad\nname.py', 'x' * 301, None):
             with self.subTest(filename=filename):
                 sample = module.package_diff([
                     {'filename': filename, 'patch': '+safe = True'},
