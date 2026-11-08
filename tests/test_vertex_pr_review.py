@@ -31,6 +31,17 @@ class ReviewTests(unittest.TestCase):
         self.assertNotIn('sk-' + 'x'*26, p)
         self.assertIn('ok = True', p)
 
+    def test_unsafe_filename_marks_coverage_incomplete(self):
+        for filename in ('bad\\nname.py', 'x' * 301, None):
+            with self.subTest(filename=filename):
+                sample = module.package_diff([
+                    {'filename': filename, 'patch': '+safe = True'},
+                    {'filename': 'src/safe.py', 'patch': '+safe = True'},
+                ])
+                self.assertTrue(sample.truncated)
+                self.assertIn('[unsafe filename]', sample.omitted)
+                self.assertNotIn('FILE: bad', sample.text)
+
     def test_large_patch_truncated_and_never_called_full(self):
         sample = module.package_diff([{'filename': 'codeguard/long.py', 'patch': ('+normal = 1\n')*2000}])
         self.assertTrue(sample.truncated)
