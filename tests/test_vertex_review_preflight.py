@@ -52,5 +52,42 @@ class ReviewPreflightTests(unittest.TestCase):
 
 
 
+    def test_single_pro_release_review_without_flash(self):
+        from types import SimpleNamespace
+        pr = {'number': 22, 'state': 'open', 'draft': False, 'mergeable': True,
+              'head': {'sha': 'a' * 40, 'repo': {'full_name': 'Org/Repo'}},
+              'base': {'ref': 'main', 'sha': 'b' * 40}, 'changed_files': 1}
+        gate = SimpleNamespace(check_pr=lambda *a: pr,
+                               check_ci=lambda *a: ('ci-passed',),
+                               finalize=lambda *a: 'reviewed')
+        events = []
+        def gh(method, path, payload=None):
+            events.append(('GH', method, path))
+            if method == 'GET' and '/files?' in path:
+                return [{'filename':'scripts/guard.py','patch':'+pass'}]
+            if method == 'GET' and path.endswith('/pulls/22'):
+                return pr
+            if method == 'POST':
+                return {}
+            raise AssertionError(path)
+        def paid(model, context, tokens, paths):
+            events.append(('MODEL', model))
+            return ({'risk':'low','summary':'ok','findings':[]}, 0.015)
+        with patch.dict(os.environ, {'GITHUB_REPOSITORY':'Org/Repo',
+                'PR_NUMBER':'22','REVIEW_MODE':'manual','DRY_RUN':'false',
+                'GITHUB_REF':'refs/heads/main','GITHUB_EVENT_NAME':'workflow_dispatch',
+                'MAX_ESTIMATED_USD':'0.30','FORCE_REREVIEW':'true'}):
+            with patch.dict(sys.modules, {'gemini_merge_gate':gate}):
+                with patch.object(module, 'choose_pr', return_value=(pr, [])):
+                    with patch.object(module, 'api', side_effect=gh):
+                        with patch.object(module, 'vertex_request', side_effect=paid):
+                            module.run()
+        models = [e[1] for e in events if e[0] == 'MODEL']
+        self.assertEqual(models, [module.PRO])
+        self.assertLess(next(i for i,e in enumerate(events)
+                             if e[0]=='GH' and e[1]=='POST' and '/statuses/' in e[2]),
+                        next(i for i,e in enumerate(events) if e[0]=='MODEL'))
+
+
 if __name__ == "__main__":
     unittest.main()

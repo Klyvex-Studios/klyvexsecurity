@@ -407,6 +407,7 @@ class ReviewTests(unittest.TestCase):
         vertex_index = next(i for i, (method, path) in enumerate(events)
                             if method == 'PAID')
         self.assertLess(claim_index, vertex_index)
+        self.assertEqual(sum(method == 'PAID' for method, _ in events), 1)
         # A comment marker is only emitted after the gate has finalized.
         # A failing finalizer must not poison the selector's dedup history.
 

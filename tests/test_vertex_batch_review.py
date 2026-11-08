@@ -167,7 +167,8 @@ class BatchTests(unittest.TestCase):
                     with patch.object(batch.review, "vertex_request", side_effect=fake_vertex):
                         amount = batch.review_one(REPO, pr(), 0.5, 0.25, False)
         self.assertGreater(amount, 0)
-        self.assertEqual(sum(x[0] == "PAID" for x in events), 2)
+        self.assertEqual(sum(x[0] == "PAID" for x in events), 1)
+        self.assertEqual(next(x[1] for x in events if x[0] == "PAID"), batch.review.PRO)
         self.assertEqual(events[0][0], "POST")
         self.assertIn("/issues/22/comments", events[0][1])
         self.assertIn(batch.COST_CLAIM_MARKER.format(pr=22, sha=SHA), events[0][2]["body"])
@@ -199,21 +200,16 @@ class BatchTests(unittest.TestCase):
         gh.assert_not_called()
         paid.assert_not_called()
 
-    def test_no_pro_escalation_without_budget_is_explicitly_reported(self):
+    def test_single_pro_budget_rejection_spends_nothing(self):
         with patch.object(batch, "unchanged", return_value=True):
             with patch.object(batch, "files_for_pr", return_value=[
                     {"filename": "docs/readme.md", "patch": "+pass"}]):
-                with patch.object(batch.review, "api", return_value={}) as gh:
-                    with patch.object(batch.review, "vertex_request", return_value=(
-                            {"risk": "medium", "summary": "Potential issue", "findings": []},
-                            0.01)) as model:
-                        batch.review_one(REPO, pr(), 0.04, 0.04, False)
-        model.assert_called_once()
-        posted = [q for q in gh.call_args_list
-                  if q.args[0] == "POST" and "/comments" in q.args[1]]
-        self.assertEqual(len(posted), 2)
-        self.assertIn("Pro escalation skipped", posted[-1].args[2]["body"])
-        self.assertIn(batch.COST_CLAIM_MARKER.format(pr=22, sha=SHA), posted[0].args[2]["body"])
+                with patch.object(batch.review, "api") as gh:
+                    with patch.object(batch.review, "vertex_request") as model:
+                        with self.assertRaisesRegex(RuntimeError, "Insufficient admission budget for required Gemini Pro"):
+                            batch.review_one(REPO, pr(), 0.04, 0.04, False)
+        model.assert_not_called()
+        gh.assert_not_called()
 
     def test_run_processes_all_open_prs_in_shard_with_two_pr_cap(self):
         prs = [pr(i, sha=format(i, "040x")) for i in range(20, 30)]

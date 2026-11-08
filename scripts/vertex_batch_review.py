@@ -10,7 +10,7 @@ import sys
 import vertex_pr_review as review
 
 AUDIT_MARKER = "<!-- klyvex-vertex-batch-audit:v1 pr={pr} sha={sha} base={base} -->"
-FLASH_TOKENS, PRO_TOKENS = 8192, 14336
+PRO_TOKENS = 14336
 COST_CLAIM_MARKER = "<!-- klyvex-vertex-batch-cost-claim:v1 pr={pr} sha={sha} -->"
 # Specific previously failed, status-only batch sweep; never broaden this window.
 LEGACY_STATUS_CUTOFF = "2026-11-07T10:20:00Z"
@@ -158,18 +158,13 @@ def review_one(repo, pr, remaining, per_pr_limit, dry_run):
                "Review this bounded sanitized patch against the *current PR parent*. "
                f"Partial coverage={patch.truncated}; omitted count={len(patch.omitted)}.\n\n"
                + patch.text)
-    flash_cap = review.estimated_max_cost(len(context) + len(review.SYSTEM_PROMPT),
-                                          review.FLASH, FLASH_TOKENS)
+    # One Gemini 3.1 Pro audit per PR/head. Reserve the complete single
+    # request before persisting any cost claim or making a paid call.
     pro_cap = review.estimated_max_cost(len(context) + len(review.SYSTEM_PROMPT),
                                         review.PRO, PRO_TOKENS)
-    if flash_cap > min(remaining, per_pr_limit):
-        raise RuntimeError("No estimated admission budget left for Flash")
-    needs_pro = patch.high_risk
-    reserved = flash_cap + (pro_cap if needs_pro else 0)
-    if needs_pro and reserved > min(remaining, per_pr_limit):
-        # A high-risk audit requires both models. Never spend on a Flash-only
-        # result that cannot satisfy the required diagnostic coverage.
-        raise RuntimeError("Insufficient admission budget for required Flash+Pro audit")
+    reserved = pro_cap
+    if reserved > min(remaining, per_pr_limit):
+        raise RuntimeError("Insufficient admission budget for required Gemini Pro audit")
     print(f"PR #{number}: draft={bool(pr.get('draft'))}, base={base[:12]}, "
           f"partial={patch.truncated}, estimated reserved USD {reserved:.3f}")
     if dry_run:
@@ -187,20 +182,10 @@ def review_one(repo, pr, remaining, per_pr_limit, dry_run):
                  "CI result, or merge authorization. Manual follow-up required " +
                  "if the audit fails after this claim.")
     })
-    flash, used = review.vertex_request(review.FLASH, context, FLASH_TOKENS, patch.paths)
-    assessments = [(review.FLASH, flash)]
+    pro, used = review.vertex_request(review.PRO, context, PRO_TOKENS, patch.paths)
+    assessments = [(review.PRO, pro)]
     charges = [used]
-    escalate = (patch.high_risk or flash["risk"] in {"medium", "high", "critical"}
-                or any(item["severity"] in {"medium", "high", "critical"}
-                       for item in flash["findings"]))
     skipped_pro = False
-    if escalate and flash_cap + pro_cap <= min(remaining, per_pr_limit):
-        pro, pro_used = review.vertex_request(review.PRO, context, PRO_TOKENS, patch.paths)
-        assessments.append((review.PRO, pro))
-        charges.append(pro_used)
-        reserved = flash_cap + pro_cap
-    elif escalate:
-        skipped_pro = True
     if not unchanged(repo, pr):
         raise RuntimeError("PR changed during analysis; refusing stale finding publication")
     body = review.render(sha, pr, patch, assessments, charges, skipped_pro)

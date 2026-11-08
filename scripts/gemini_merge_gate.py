@@ -133,8 +133,8 @@ def gemini_verdict(patch, assessments: list[tuple[str, dict]], pro_required: boo
         findings = result.get("findings")
         if not isinstance(findings, list):
             return False, "Gemini assessment missing validated finding list"
-        # Low-severity observations are retained in the review comment but do
-        # not block a merge when both models classify the overall risk as low.
+        # Low-severity observations are retained, but do not block a merge
+        # when the required Gemini Pro assessment classifies risk as low.
         # A medium/high/critical finding (even if risk was mislabeled low)
         # remains a hard blocker. Invalid/missing severities fail closed.
         if result.get("risk") != "low" or any(
