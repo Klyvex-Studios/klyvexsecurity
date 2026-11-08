@@ -166,8 +166,10 @@ def review_one(repo, pr, remaining, per_pr_limit, dry_run):
         raise RuntimeError("No estimated admission budget left for Flash")
     needs_pro = patch.high_risk
     reserved = flash_cap + (pro_cap if needs_pro else 0)
-    if reserved > min(remaining, per_pr_limit):
-        reserved, needs_pro = flash_cap, False
+    if needs_pro and reserved > min(remaining, per_pr_limit):
+        # A high-risk audit requires both models. Never spend on a Flash-only
+        # result that cannot satisfy the required diagnostic coverage.
+        raise RuntimeError("Insufficient admission budget for required Flash+Pro audit")
     print(f"PR #{number}: draft={bool(pr.get('draft'))}, base={base[:12]}, "
           f"partial={patch.truncated}, estimated reserved USD {reserved:.3f}")
     if dry_run:
