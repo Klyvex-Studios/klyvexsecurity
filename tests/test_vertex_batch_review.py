@@ -188,10 +188,21 @@ class BatchTests(unittest.TestCase):
         gh.assert_not_called()
         model.assert_not_called()
 
-    def test_no_pro_escalation_without_budget_is_explicitly_reported(self):
+    def test_high_risk_budget_shortfall_fails_before_claim_or_paid_inference(self):
         with patch.object(batch, "unchanged", return_value=True):
             with patch.object(batch, "files_for_pr", return_value=[
                     {"filename": "codeguard/core.py", "patch": "+pass"}]):
+                with patch.object(batch.review, "api") as gh:
+                    with patch.object(batch.review, "vertex_request") as paid:
+                        with self.assertRaisesRegex(RuntimeError, "required Flash\\+Pro"):
+                            batch.review_one(REPO, pr(), 0.04, 0.04, False)
+        gh.assert_not_called()
+        paid.assert_not_called()
+
+    def test_no_pro_escalation_without_budget_is_explicitly_reported(self):
+        with patch.object(batch, "unchanged", return_value=True):
+            with patch.object(batch, "files_for_pr", return_value=[
+                    {"filename": "docs/readme.md", "patch": "+pass"}]):
                 with patch.object(batch.review, "api", return_value={}) as gh:
                     with patch.object(batch.review, "vertex_request", return_value=(
                             {"risk": "medium", "summary": "Potential issue", "findings": []},
