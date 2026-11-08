@@ -120,6 +120,7 @@ def package_diff(files: list[dict]) -> Patch:
         name = file.get('filename', '')
         if not isinstance(name, str) or len(name) > 300 or '\n' in name:
             omitted.append('[unsafe filename]')
+            truncated = True
             continue
         paths.append(name)
         high_risk = high_risk or bool(HIGH_RISK.search(name))
