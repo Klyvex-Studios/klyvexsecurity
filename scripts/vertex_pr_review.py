@@ -23,8 +23,8 @@ PRO = 'gemini-3.1-pro-preview'
 # A request timeout is an UNKNOWN paid result: never auto-retry it.
 VERTEX_REQUEST_TIMEOUT_SECONDS = 300
 MAX_FILES = 100
-MAX_PATCH_CHARS = 65000
-MAX_FILE_CHARS = 20000
+MAX_PATCH_CHARS = 83000
+MAX_FILE_CHARS = 26000
 MAX_SUMMARY_CHARS = 4000
 ALLOWED_SEVERITY = {'low', 'medium', 'high', 'critical'}
 # Enforce structured output at the provider as well as validating locally.
@@ -586,7 +586,8 @@ def run() -> None:
     # One independent Gemini 3.1 Pro review per exact HEAD+BASE.  No Flash
     # pre-pass: one cost claim, one billable request, and one security verdict.
     # The Pro response budget includes hidden thinking tokens.
-    pro_max = 14336
+    # Pro-only review output allowance is bounded and budgeted before inference.
+    pro_max = 13000
     limit = float(os.environ.get('MAX_ESTIMATED_USD', '0.25'))
     if not (0.01 <= limit <= 2.0):
         raise RuntimeError('Estimated per-run spending limit outside 0.01–2.00 USD')

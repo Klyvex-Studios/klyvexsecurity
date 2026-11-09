@@ -43,9 +43,9 @@ class ReviewTests(unittest.TestCase):
                 self.assertNotIn('FILE: bad', sample.text)
 
     def test_large_patch_truncated_and_never_called_full(self):
-        sample = module.package_diff([{'filename': 'codeguard/long.py', 'patch': ('+normal = 1\n')*2000}])
+        sample = module.package_diff([{'filename': 'codeguard/long.py', 'patch': ('+normal = 1\n')*3000}])
         self.assertTrue(sample.truncated)
-        self.assertLess(len(sample.text), 20300)
+        self.assertLess(len(sample.text), module.MAX_FILE_CHARS + 300)
         self.assertTrue(sample.high_risk)
 
     def test_medium_sized_multifile_diff_is_reviewed_without_truncation(self):

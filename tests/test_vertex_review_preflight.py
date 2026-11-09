@@ -89,5 +89,20 @@ class ReviewPreflightTests(unittest.TestCase):
                         next(i for i,e in enumerate(events) if e[0]=='MODEL'))
 
 
+    def test_complete_nine_file_diff_under_trusted_main_limits(self):
+        # Exercise the actual nine-path PR shape that exceeded the old limits.
+        sizes = [1294, 4679, 1798, 8343, 21201, 923, 14520, 19080, 5089]
+        fixtures = [{'filename': f'scripts/review_case_{i}.py',
+                     'patch': '+x = 1\n' * (n // 7)}
+                    for i, n in enumerate(sizes)]
+        packed = module.package_diff(fixtures)
+        self.assertEqual(len(packed.paths), 9)
+        self.assertFalse(packed.truncated)
+        self.assertEqual(packed.omitted, ())
+        self.assertLess(module.estimated_max_cost(
+            len(packed.text) + len(module.SYSTEM_PROMPT) + 500,
+            module.PRO, 13000), 0.25)
+
+
 if __name__ == "__main__":
     unittest.main()
