@@ -32,7 +32,7 @@ class ReviewTests(unittest.TestCase):
         self.assertIn('ok = True', p)
 
     def test_large_patch_truncated_and_never_called_full(self):
-        sample = module.package_diff([{'filename': 'codeguard/long.py', 'patch': ('+normal = 1\n')*2000}])
+        sample = module.package_diff([{'filename': 'codeguard/long.py', 'patch': ('+normal = 1\n')*3000}])
         self.assertTrue(sample.truncated)
         self.assertLess(len(sample.text), module.MAX_FILE_CHARS + 300)
         self.assertTrue(sample.high_risk)
