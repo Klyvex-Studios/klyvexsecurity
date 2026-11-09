@@ -26,7 +26,7 @@ class TimerStartupCleanupTests(unittest.TestCase):
             with self.assertRaisesRegex(CodeGuardError, "Unable to read local Git-index blob"):
                 blob_reader.read_index_blob(context, entry)
         process.kill.assert_called_once_with()
-        process.wait.assert_called_once_with()
+        process.wait.assert_called_once_with(timeout=blob_reader.GIT_TIMEOUT_SECONDS)
         process.stdout.close.assert_called_once_with()
         timer.cancel.assert_not_called()
 
@@ -48,7 +48,7 @@ class TimerStartupCleanupTests(unittest.TestCase):
                 blob_reader.read_index_blob(context, entry)
         self.assertNotIn("synthetic private", str(raised.exception))
         process.kill.assert_called_once_with()
-        process.wait.assert_called_once_with()
+        process.wait.assert_called_once_with(timeout=blob_reader.GIT_TIMEOUT_SECONDS)
         process.stdout.close.assert_called_once_with()
 
 
