@@ -114,8 +114,6 @@ def run_secret_assignment_checks(context: ScanContext, *, staged_only: bool = Fa
         total_bytes += len(content)
         if total_bytes > MAX_TOTAL_BYTES:
             raise CodeGuardError("Credential assignment input exceeds the supported total size.")
-        if b"\x00" in content:
-            continue
         path_hash = hashlib.sha256(entry.path).hexdigest()
         patterns = (_ASSIGNMENT, _DOTENV_UNQUOTED, _DOTENV_EXPORTED_QUOTED, _DOTENV_QUOTED_COMMENT) if _live_dotenv(entry.path) else (_ASSIGNMENT,)
         # Keep the new heuristic confined to JavaScript/TypeScript source files.
