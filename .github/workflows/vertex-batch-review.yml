@@ -64,6 +64,8 @@ jobs:
       id-token: write
     env:
       GITHUB_TOKEN: ${{ github.token }}
+      # Gemini is last resort: no paid diagnostics before Semgrep + CI pass.
+      KLYVEX_REQUIRE_FREE_GATES: 'true'
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
       GITHUB_REPOSITORY: ${{ github.repository }}
       BATCH_SHARD: ${{ matrix.shard }}
