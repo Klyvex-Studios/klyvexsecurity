@@ -122,7 +122,7 @@ def _archive_backup_candidate(name: str) -> bool:
     suffix = next((part for part in _ARCHIVE_SUFFIXES if name.endswith(part)), None)
     if suffix is None:
         return False
-    tokens = set(re.split(r"[._-]+", name[:-len(suffix)]))
+    tokens = set(re.split(r"[\W_]+", name[:-len(suffix)]))
     # A test label alone does not establish that an explicitly production/live
     # backup is synthetic. Strong fixture markers still suppress the heuristic.
     exclusions = (_ARCHIVE_SAMPLE_CUES - {"test", "tests"}
