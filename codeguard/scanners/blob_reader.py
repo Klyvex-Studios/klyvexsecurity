@@ -82,6 +82,10 @@ def read_index_blob(
                 process.kill()
             except OSError:
                 pass
-            process.wait()
+            try:
+                process.wait(timeout=GIT_TIMEOUT_SECONDS)
+            except (subprocess.TimeoutExpired, OSError):
+                # A failed kill must not leave the scanner waiting forever.
+                pass
         if process.stdout is not None:
             process.stdout.close()
