@@ -51,7 +51,7 @@ class ReviewTests(unittest.TestCase):
         # Approximate PR #136's actual diff: nine paths and 76,927 characters.
         sizes = [1294, 4679, 1798, 8343, 21201, 923, 14520, 19080, 5089]
         fixtures = [{'filename': ('scripts/' if i == 4 else 'tests/') + f'case{i}.py',
-                     'patch': '+x = 1\\n' * (size // 7)}
+                     'patch': '+x = 1\n' * (size // 7)}
                     for i, size in enumerate(sizes)]
         packaged = module.package_diff(fixtures)
         self.assertEqual(len(packaged.paths), 9)
