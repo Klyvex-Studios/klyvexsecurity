@@ -47,6 +47,19 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(sample.omitted, ())
         self.assertIn(patch_text.rstrip('\n'), sample.text)
 
+    def test_big_nine_file_diff_fits_without_truncation(self):
+        # Approximate PR #136's actual diff: nine paths and 76,927 characters.
+        sizes = [1294, 4679, 1798, 8343, 21201, 923, 14520, 19080, 5089]
+        fixtures = [{'filename': ('scripts/' if i == 4 else 'tests/') + f'case{i}.py',
+                     'patch': '+x = 1\\n' * (size // 7)}
+                    for i, size in enumerate(sizes)]
+        packaged = module.package_diff(fixtures)
+        self.assertEqual(len(packaged.paths), 9)
+        self.assertFalse(packaged.truncated)
+        self.assertEqual(packaged.omitted, ())
+        self.assertLess(module.estimated_max_cost(len(packaged.text) + 2000,
+                         module.PRO, 13000), 0.25)
+
     def test_nontext_binary_is_not_represented_as_complete(self):
         sample = module.package_diff([{'filename': 'image.png', 'patch': None}])
         self.assertEqual(sample.text, '')
@@ -297,7 +310,7 @@ class ReviewTests(unittest.TestCase):
         gate = SimpleNamespace(check_pr=lambda *a: pr, check_ci=lambda *a: ('ci',))
         for reason, diff, cost, error in (
             ('partial', '+ok\n' * 7000, 0.05, 'Incomplete PR diff coverage'),
-            ('budget', '+ok', 0.18, 'Potential required Gemini Pro exceeds budget'),
+            ('budget', '+ok', 0.35, 'Potential required Gemini Pro exceeds budget'),
         ):
             with self.subTest(reason=reason):
                 def gh(method, path, payload=None):
@@ -358,6 +371,7 @@ class ReviewTests(unittest.TestCase):
         vertex_index = next(i for i, (method, path) in enumerate(events)
                             if method == 'PAID')
         self.assertLess(claim_index, vertex_index)
+        self.assertEqual(sum(method == 'PAID' for method, _ in events), 1)
         # A comment marker is only emitted after the gate has finalized.
         # A failing finalizer must not poison the selector's dedup history.
 
