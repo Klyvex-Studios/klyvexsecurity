@@ -54,10 +54,11 @@ def read_index_blob(
             except OSError:
                 pass
 
-    timer = threading.Timer(GIT_TIMEOUT_SECONDS, on_timeout)
-    timer.daemon = True
+    timer = None
     timer_started = False
     try:
+        timer = threading.Timer(GIT_TIMEOUT_SECONDS, on_timeout)
+        timer.daemon = True
         timer.start()
         timer_started = True
         if process.stdout is None:
