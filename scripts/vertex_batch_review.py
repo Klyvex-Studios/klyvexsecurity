@@ -10,8 +10,10 @@ import sys
 import vertex_pr_review as review
 
 AUDIT_MARKER = "<!-- klyvex-vertex-batch-audit:v1 pr={pr} sha={sha} base={base} -->"
-FLASH_TOKENS, PRO_TOKENS = 8192, 14336
+PRO_TOKENS = 14336
 COST_CLAIM_MARKER = "<!-- klyvex-vertex-batch-cost-claim:v1 pr={pr} sha={sha} -->"
+# Specific previously failed, status-only batch sweep; never broaden this window.
+LEGACY_STATUS_CUTOFF = "2026-11-07T10:20:00Z"
 
 
 def bounded_int(name, default, lo, hi):
@@ -63,14 +65,45 @@ def eligible(pr, repo, shard, shard_count):
             and bool(re.fullmatch(r"[a-f0-9]{40}", str(pr.get("base", {}).get("sha", "")))))
 
 
-def attempted(repo, pr, *, allow_status_retry=False):
+def historical_legacy_status_only(repo, number, sha):
+    """Recover only the known old failed sweep; never override a newer claim."""
+    seen = False
+    for page in range(1, 11):
+        part = review.api("GET", f"/repos/{repo}/commits/{sha}/statuses?per_page=100&page={page}")
+        if not isinstance(part, list):
+            raise RuntimeError("Cannot verify prior paid claims")
+        for status in part:
+            if not isinstance(status, dict):
+                raise RuntimeError("Malformed status history")
+            if (status.get("context") != review.COST_GUARD_CONTEXT or
+                    not str(status.get("description") or "").startswith(
+                        f"PR #{number} base ")):
+                continue
+            # The known failed sweep was authored by GitHub Actions; reject
+            # statuses from other actors even when the date/context match.
+            actor = status.get("creator") or {}
+            when = status.get("created_at")
+            if (not isinstance(actor, dict) or
+                    actor.get("login") != "github-actions[bot]" or
+                    actor.get("id") != 41898282 or
+                    not isinstance(when, str) or
+                    not when.endswith("Z") or when >= LEGACY_STATUS_CUTOFF):
+                return False
+            seen = True
+        if len(part) < 100:
+            return seen
+    raise RuntimeError("Cannot verify complete legacy claim history")
+
+
+def attempted(repo, pr, *, allow_status_retry=False, auto_recover_legacy=False):
     n, sha, base = pr["number"], pr["head"]["sha"], pr["base"]["sha"]
     # Comment markers can only VETO additional spending, never authorize a merge.
     prior = review.comments(repo, n)
     claim = COST_CLAIM_MARKER.format(pr=n, sha=sha)
-    if any(claim in str(c.get("body", "")) or
-           review.marker(sha) in str(c.get("body", "")) or
-           audit_marker(n, sha, base) in str(c.get("body", ""))
+    if any(review.trusted_review_comment(c) and
+           (claim in str(c.get("body", "")) or
+            review.marker(sha) in str(c.get("body", "")) or
+            audit_marker(n, sha, base) in str(c.get("body", "")))
            for c in prior):
         return True
     # Historical cost-claims prevent paying again after a crash or base change.
@@ -78,7 +111,10 @@ def attempted(repo, pr, *, allow_status_retry=False):
     # Explicit trusted-main manual recovery may override an older status-only
     # claim. A durable comment claim/audit above is NEVER overridable.
     # The old request may have incurred billing; this mode is paid opt-in.
-    return prior_status_claim and not allow_status_retry
+    if prior_status_claim and (allow_status_retry or (auto_recover_legacy and
+                              historical_legacy_status_only(repo, n, sha))):
+        return False
+    return prior_status_claim
 
 
 def files_for_pr(repo, number):
@@ -109,6 +145,11 @@ def review_one(repo, pr, remaining, per_pr_limit, dry_run):
         raise RuntimeError("PR changed before review")
     files = files_for_pr(repo, number)
     patch = review.package_diff(files)
+    # An advisory receipt must never silently certify an incomplete diff.
+    # Reject before posting a cost claim or calling either paid model.
+    if (patch.truncated or patch.omitted or
+            len(files) != pr.get("changed_files", -1)):
+        raise RuntimeError("Incomplete diagnostic diff; no paid review attempted")
     if not patch.text.strip():
         raise RuntimeError("No safe textual patch; manual review required")
     context = (f"Repository {repo}; PR #{number}; head {sha}; base commit {base}; "
@@ -117,16 +158,13 @@ def review_one(repo, pr, remaining, per_pr_limit, dry_run):
                "Review this bounded sanitized patch against the *current PR parent*. "
                f"Partial coverage={patch.truncated}; omitted count={len(patch.omitted)}.\n\n"
                + patch.text)
-    flash_cap = review.estimated_max_cost(len(context) + len(review.SYSTEM_PROMPT),
-                                          review.FLASH, FLASH_TOKENS)
+    # One Gemini 3.1 Pro audit per PR/head. Reserve the complete single
+    # request before persisting any cost claim or making a paid call.
     pro_cap = review.estimated_max_cost(len(context) + len(review.SYSTEM_PROMPT),
                                         review.PRO, PRO_TOKENS)
-    if flash_cap > min(remaining, per_pr_limit):
-        raise RuntimeError("No estimated admission budget left for Flash")
-    needs_pro = patch.high_risk
-    reserved = flash_cap + (pro_cap if needs_pro else 0)
+    reserved = pro_cap
     if reserved > min(remaining, per_pr_limit):
-        reserved, needs_pro = flash_cap, False
+        raise RuntimeError("Insufficient admission budget for required Gemini Pro audit")
     print(f"PR #{number}: draft={bool(pr.get('draft'))}, base={base[:12]}, "
           f"partial={patch.truncated}, estimated reserved USD {reserved:.3f}")
     if dry_run:
@@ -144,20 +182,10 @@ def review_one(repo, pr, remaining, per_pr_limit, dry_run):
                  "CI result, or merge authorization. Manual follow-up required " +
                  "if the audit fails after this claim.")
     })
-    flash, used = review.vertex_request(review.FLASH, context, FLASH_TOKENS, patch.paths)
-    assessments = [(review.FLASH, flash)]
+    pro, used = review.vertex_request(review.PRO, context, PRO_TOKENS, patch.paths)
+    assessments = [(review.PRO, pro)]
     charges = [used]
-    escalate = (patch.high_risk or flash["risk"] in {"medium", "high", "critical"}
-                or any(item["severity"] in {"medium", "high", "critical"}
-                       for item in flash["findings"]))
     skipped_pro = False
-    if escalate and flash_cap + pro_cap <= min(remaining, per_pr_limit):
-        pro, pro_used = review.vertex_request(review.PRO, context, PRO_TOKENS, patch.paths)
-        assessments.append((review.PRO, pro))
-        charges.append(pro_used)
-        reserved = flash_cap + pro_cap
-    elif escalate:
-        skipped_pro = True
     if not unchanged(repo, pr):
         raise RuntimeError("PR changed during analysis; refusing stale finding publication")
     body = review.render(sha, pr, patch, assessments, charges, skipped_pro)
@@ -187,9 +215,12 @@ def run():
     budget = bounded_budget("BATCH_MAX_ESTIMATED_USD", 0.50, 1.0)
     dry_run = os.environ.get("DRY_RUN", "true") == "true"
     allow_status_retry = os.environ.get("RETRY_PRIOR_BATCH_CLAIMS", "false") == "true"
+    auto_recover_legacy = os.environ.get("AUTO_RECOVER_LEGACY_BATCH_CLAIMS", "false") == "true"
     if allow_status_retry and (os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch"
                                or os.environ.get("GITHUB_REF") != "refs/heads/main"):
         raise RuntimeError("Retry requires explicit trusted-main manual dispatch")
+    if auto_recover_legacy and os.environ.get("GITHUB_EVENT_NAME") != "schedule":
+        raise RuntimeError("Legacy automatic recovery requires trusted schedule")
     processed = 0
     reserved = 0.0
     errors = 0
@@ -200,7 +231,8 @@ def run():
         if not eligible(pr, repo, shard, count):
             continue
         try:
-            if attempted(repo, pr, allow_status_retry=allow_status_retry):
+            if attempted(repo, pr, allow_status_retry=allow_status_retry,
+                         auto_recover_legacy=auto_recover_legacy):
                 continue
             attempts += 1  # Failed claims also consume a slot: max 2 PRs/shard.
             amount = review_one(repo, pr, budget - reserved, per_pr, dry_run)
