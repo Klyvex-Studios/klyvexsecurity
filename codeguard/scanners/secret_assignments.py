@@ -15,7 +15,7 @@ _TEXT_SUFFIXES = (b".py", b".js", b".ts", b".php", b".json", b".yaml", b".yml", 
 _ASSIGNMENT = re.compile(
     rb"(?im)^[ \t]*(?P<keyquote>['\"]?)(?P<key>api[_-]?key|secret[_-]?key|"
     rb"access[_-]?token|auth[_-]?token|password)(?P=keyquote)[ \t]*[:=][ \t]*"
-    rb"(?P<quote>['\"])(?P<value>[^'\"\\\r\n]{12,128})(?P=quote)[ \t]*[,;]?[ \t]*$"
+    rb"(?P<quote>['\"])(?P<value>[^'\"\\\r\n]{12,128})(?P=quote)[ \t]*[,;]?[ \t]*\r?$"
 )
 _DOTENV_UNQUOTED = re.compile(
     rb"(?im)^[ \t]*(?:export[ \t]+)?(?P<key>api_key|secret_key|access_token|auth_token|password)"
@@ -58,8 +58,6 @@ def run_secret_assignment_checks(context: ScanContext, *, staged_only: bool = Fa
         total_bytes += len(content)
         if total_bytes > MAX_TOTAL_BYTES:
             raise CodeGuardError("Credential assignment input exceeds the supported total size.")
-        if b"\x00" in content:
-            continue
         path_hash = hashlib.sha256(entry.path).hexdigest()
         patterns = (_ASSIGNMENT, _DOTENV_UNQUOTED) if _live_dotenv(entry.path) else (_ASSIGNMENT,)
         matches = sorted((m for pattern in patterns for m in pattern.finditer(content)), key=lambda m: m.start())
