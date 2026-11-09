@@ -10,6 +10,7 @@ import os
 import re
 
 BASE_CHECKS = (
+    "Semgrep SAST",
     "Backend and security checks (Python 3.11)",
     "Backend and security checks (Python 3.13)",
     "GitHub Actions security lint",

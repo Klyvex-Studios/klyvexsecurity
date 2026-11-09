@@ -129,6 +129,24 @@ def files_for_pr(repo, number):
     raise RuntimeError("PR diff exceeds pagination limit")
 
 
+def free_gates_pass(repo, pr):
+    """No paid batch audit before exact-head Semgrep and Klyvex CI succeed.
+
+    This is read-only GitHub metadata validation against the actual PR HEAD.
+    No inference is requested and no PR code is executed in the privileged job.
+    """
+    from gemini_merge_gate import check_ci
+    number = pr["number"]
+    sha = pr["head"]["sha"]
+    try:
+        changed = tuple(item["filename"] for item in files_for_pr(repo, number))
+        check_ci(review.api, repo, sha, changed)
+    except (RuntimeError, KeyError, TypeError, ValueError) as exc:
+        print(f"PR #{number}: waiting for free Semgrep + Klyvex CI: {str(exc)[:120]}")
+        return False
+    return True
+
+
 def unchanged(repo, pr):
     now = review.api("GET", f"/repos/{repo}/pulls/{pr['number']}")
     return (now.get("state") == "open"
@@ -234,6 +252,9 @@ def run():
             if attempted(repo, pr, allow_status_retry=allow_status_retry,
                          auto_recover_legacy=auto_recover_legacy):
                 continue
+            if os.environ.get("KLYVEX_REQUIRE_FREE_GATES", "false") == "true":
+                if not free_gates_pass(repo, pr):
+                    continue  # No cost claim, GCP inference, or occupied paid slot.
             attempts += 1  # Failed claims also consume a slot: max 2 PRs/shard.
             amount = review_one(repo, pr, budget - reserved, per_pr, dry_run)
             reserved += amount
