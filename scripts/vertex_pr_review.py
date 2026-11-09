@@ -420,7 +420,7 @@ def run() -> None:
     import gemini_merge_gate as gate
     gate.check_pr(api, repo, number, sha, pr['base']['sha'])
     verified_checks = gate.check_ci(api, repo, sha, patch.paths)
-    context += '\\n\\nVerified GitHub CI checks for this exact head: ' + ', '.join(verified_checks)
+    context += '\n\nVerified GitHub CI checks for this exact head: ' + ', '.join(verified_checks)
     planned_pro = estimated_max_cost(len(context) + len(SYSTEM_PROMPT), PRO, pro_max)
     if patch.truncated or patch.omitted or len(files) != pr.get('changed_files', -1):
         raise RuntimeError('Incomplete PR diff coverage; no paid Gemini review')
