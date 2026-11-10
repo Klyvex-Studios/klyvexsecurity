@@ -68,11 +68,11 @@ def read_index_blob(
             if expired.is_set():
                 raise CodeGuardError("Unable to read local Git-index blob.")
             return BlobRead(status="oversize", content=None)
-        process.wait()
+        process.wait(timeout=GIT_TIMEOUT_SECONDS)
         if expired.is_set() or process.returncode != 0:
             raise CodeGuardError("Unable to read local Git-index blob.")
         return BlobRead(status="read", content=output)
-    except (OSError, ValueError, TypeError, RuntimeError) as exc:
+    except (OSError, ValueError, TypeError, RuntimeError, subprocess.TimeoutExpired) as exc:
         raise CodeGuardError("Unable to read local Git-index blob.") from exc
     finally:
         if timer_started:
