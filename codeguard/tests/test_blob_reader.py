@@ -140,6 +140,22 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         proc.wait.assert_called_once_with(timeout=10)
         proc.stdout.close.assert_called_once_with()
 
+    def test_completed_stdout_with_stuck_git_wait_is_bounded_and_sanitized(self):
+        # A successful pipe read does not prove Git exited. A failed watchdog
+        # kill must not leave process.wait() blocking indefinitely.
+        proc = fake_process(b"synthetic-private-data", running=True)
+        proc.wait.side_effect = subprocess.TimeoutExpired(cmd="git", timeout=10)
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc):
+            with self.assertRaisesRegex(
+                CodeGuardError, r"^Unable to read local Git-index blob\\.$"
+            ) as raised:
+                read_index_blob(self.context, self.entry)
+        self.assertNotIn("synthetic-private", str(raised.exception))
+        self.assertEqual(proc.wait.call_count, 2)
+        self.assertEqual(proc.wait.call_args.kwargs["timeout"], 10)
+        proc.kill.assert_called_once_with()
+        self.assertTrue(proc.stdout.closed)
+
     def test_timeout_kills_and_fails_closed(self):
         proc = fake_process(b"", code=-9, running=True)
 
