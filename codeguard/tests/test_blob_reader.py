@@ -147,7 +147,7 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         proc.wait.side_effect = subprocess.TimeoutExpired(cmd="git", timeout=10)
         with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc):
             with self.assertRaisesRegex(
-                CodeGuardError, r"^Unable to read local Git-index blob\\.$"
+                CodeGuardError, r"^Unable to read local Git-index blob\.$"
             ) as raised:
                 read_index_blob(self.context, self.entry)
         self.assertNotIn("synthetic-private", str(raised.exception))
