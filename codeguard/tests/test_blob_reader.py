@@ -100,6 +100,22 @@ class BlobReaderBoundaryTests(unittest.TestCase):
                     read_index_blob(self.context, self.entry, max_bytes=2)
         proc.kill.assert_called()
 
+    def test_timer_start_failure_reaps_child_and_sanitizes_error(self):
+        # Popen succeeded, but starting the watchdog failed: never orphan Git.
+        proc = fake_process(b"synthetic-private-data", running=True)
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc):
+            with patch("codeguard.scanners.blob_reader.threading.Timer") as timer:
+                timer.return_value.start.side_effect = RuntimeError("synthetic-private-timer-error")
+                with self.assertRaisesRegex(
+                    CodeGuardError, r"^Unable to read local Git-index blob\\.$"
+                ) as raised:
+                    read_index_blob(self.context, self.entry)
+        self.assertNotIn("synthetic-private", str(raised.exception))
+        proc.kill.assert_called_once_with()
+        proc.wait.assert_called_once_with(timeout=10)
+        self.assertTrue(proc.stdout.closed)
+        timer.return_value.cancel.assert_not_called()
+
     def test_read_failure_is_sanitized_and_reaped(self):
         proc = fake_process(b"", running=True)
         proc.stdout = Mock()
