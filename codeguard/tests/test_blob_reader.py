@@ -107,7 +107,7 @@ class BlobReaderBoundaryTests(unittest.TestCase):
             with patch("codeguard.scanners.blob_reader.threading.Timer") as timer:
                 timer.return_value.start.side_effect = RuntimeError("synthetic-private-timer-error")
                 with self.assertRaisesRegex(
-                    CodeGuardError, r"^Unable to read local Git-index blob\\.$"
+                    CodeGuardError, r"^Unable to read local Git-index blob\.$"
                 ) as raised:
                     read_index_blob(self.context, self.entry)
         self.assertNotIn("synthetic-private", str(raised.exception))
