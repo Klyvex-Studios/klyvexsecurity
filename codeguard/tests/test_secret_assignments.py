@@ -55,9 +55,9 @@ class SecretAssignmentUnitTests(unittest.TestCase):
 
     def test_crlf_and_embedded_nul_do_not_skip_other_assignments(self):
         marker = b"SYNTHETIC_NOT_A_REAL_CREDENTIAL_12345"
-        content = (b"api_key = '" + marker + b"'\\r\\n"
-                   b"binary-prefix\\x00noise\\n"
-                   b"password = '" + marker + b"'\\r\\n")
+        content = (b"api_key = '" + marker + b"'\r\n"
+                   b"binary-prefix\x00noise\n"
+                   b"password = '" + marker + b"'\r\n")
         findings = self.evaluate(content)
         self.assertEqual(len(findings), 2)
         self.assertEqual([item["metadata"]["line"] for item in findings], [1, 3])
