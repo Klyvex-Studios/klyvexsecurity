@@ -54,10 +54,13 @@ def read_index_blob(
             except OSError:
                 pass
 
-    timer = threading.Timer(GIT_TIMEOUT_SECONDS, on_timeout)
-    timer.daemon = True
-    timer.start()
+    timer = None
+    timer_started = False
     try:
+        timer = threading.Timer(GIT_TIMEOUT_SECONDS, on_timeout)
+        timer.daemon = True
+        timer.start()
+        timer_started = True
         if process.stdout is None:
             raise CodeGuardError("Unable to read local Git-index blob.")
         output = process.stdout.read(max_bytes + 1)
@@ -65,19 +68,24 @@ def read_index_blob(
             if expired.is_set():
                 raise CodeGuardError("Unable to read local Git-index blob.")
             return BlobRead(status="oversize", content=None)
-        process.wait()
+        process.wait(timeout=GIT_TIMEOUT_SECONDS)
         if expired.is_set() or process.returncode != 0:
             raise CodeGuardError("Unable to read local Git-index blob.")
         return BlobRead(status="read", content=output)
-    except (OSError, ValueError, TypeError) as exc:
+    except (OSError, ValueError, TypeError, RuntimeError, subprocess.TimeoutExpired) as exc:
         raise CodeGuardError("Unable to read local Git-index blob.") from exc
     finally:
-        timer.cancel()
+        if timer_started:
+            timer.cancel()
         if process.poll() is None:
             try:
                 process.kill()
             except OSError:
                 pass
-            process.wait()
+            try:
+                process.wait(timeout=GIT_TIMEOUT_SECONDS)
+            except (subprocess.TimeoutExpired, OSError):
+                # A failed kill must not leave the scanner waiting forever.
+                pass
         if process.stdout is not None:
             process.stdout.close()

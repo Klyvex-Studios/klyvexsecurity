@@ -1,0 +1,56 @@
+"""Regression: failed timeout-timer startup must reap the spawned Git process."""
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+from codeguard.core import CodeGuardError
+from codeguard.scanners import blob_reader
+
+
+class TimerStartupCleanupTests(unittest.TestCase):
+    def test_failed_timer_start_reaps_child_and_closes_stdout(self):
+        process = Mock()
+        process.poll.return_value = None
+        process.stdout = Mock()
+        timer = Mock()
+        timer.start.side_effect = RuntimeError("synthetic timer failure")
+        entry = SimpleNamespace(object_id="a" * 40)
+        context = SimpleNamespace(git_root=Path(tempfile.gettempdir()))
+        with (
+            patch.object(blob_reader, "IndexBlob", SimpleNamespace),
+            patch.object(blob_reader.subprocess, "Popen", return_value=process),
+            patch.object(blob_reader.threading, "Timer", return_value=timer),
+        ):
+            with self.assertRaisesRegex(CodeGuardError, "Unable to read local Git-index blob"):
+                blob_reader.read_index_blob(context, entry)
+        process.kill.assert_called_once_with()
+        process.wait.assert_called_once_with(timeout=blob_reader.GIT_TIMEOUT_SECONDS)
+        process.stdout.close.assert_called_once_with()
+        timer.cancel.assert_not_called()
+
+    def test_failed_timer_construction_reaps_child_and_closes_stdout(self):
+        process = Mock()
+        process.poll.return_value = None
+        process.stdout = Mock()
+        entry = SimpleNamespace(object_id="a" * 40)
+        context = SimpleNamespace(git_root=Path(tempfile.gettempdir()))
+        with (
+            patch.object(blob_reader, "IndexBlob", SimpleNamespace),
+            patch.object(blob_reader.subprocess, "Popen", return_value=process),
+            patch.object(
+                blob_reader.threading, "Timer",
+                side_effect=RuntimeError("synthetic private timer constructor failure"),
+            ),
+        ):
+            with self.assertRaisesRegex(CodeGuardError, "^Unable to read local Git-index blob\\.$") as raised:
+                blob_reader.read_index_blob(context, entry)
+        self.assertNotIn("synthetic private", str(raised.exception))
+        process.kill.assert_called_once_with()
+        process.wait.assert_called_once_with(timeout=blob_reader.GIT_TIMEOUT_SECONDS)
+        process.stdout.close.assert_called_once_with()
+
+
+if __name__ == "__main__":
+    unittest.main()
