@@ -52,11 +52,11 @@ def _read_index_output(root) -> bytes:
         output = process.stdout.read(MAX_INDEX_OUTPUT_BYTES + 1)
         if len(output) > MAX_INDEX_OUTPUT_BYTES:
             raise CodeGuardError("Git-index inventory exceeds the supported output limit.")
-        process.wait()
+        process.wait(timeout=GIT_TIMEOUT_SECONDS)
         if expired.is_set() or process.returncode != 0:
             raise CodeGuardError("Unable to enumerate local Git-index objects.")
         return output
-    except (OSError, RuntimeError) as exc:
+    except (OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
         raise CodeGuardError("Unable to enumerate local Git-index objects.") from exc
     finally:
         timer.cancel()
@@ -65,7 +65,11 @@ def _read_index_output(root) -> bytes:
                 process.kill()
             except OSError:
                 pass
-            process.wait()
+            try:
+                process.wait(timeout=GIT_TIMEOUT_SECONDS)
+            except (subprocess.TimeoutExpired, OSError):
+                # Failed termination must not block the scanner indefinitely.
+                pass
         if process.stdout is not None:
             process.stdout.close()
 
