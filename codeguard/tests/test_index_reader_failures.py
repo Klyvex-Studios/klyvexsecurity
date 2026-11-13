@@ -69,6 +69,31 @@ class IndexReaderFailureTests(unittest.TestCase):
         self.assertNotIn("synthetic-private-diagnostic", str(caught.exception))
         proc.stdout.close.assert_called()
 
+    def test_wait_timeout_fails_closed_and_reaps_child(self):
+        import subprocess
+        proc = fake_process(b"safe", running=True)
+        proc.wait.side_effect = [subprocess.TimeoutExpired("git", 1), 0]
+        with patch("codeguard.scanners.index_blobs.subprocess.Popen", return_value=proc):
+            with self.assertRaisesRegex(CodeGuardError, "Unable to enumerate"):
+                _read_index_output(".")
+        proc.kill.assert_called_once()
+        self.assertEqual(proc.wait.call_count, 2)
+        self.assertTrue(all("timeout" in call.kwargs for call in proc.wait.call_args_list))
+        self.assertTrue(proc.stdout.closed)
+
+    def test_failed_kill_does_not_trigger_unbounded_wait(self):
+        import subprocess
+        proc = fake_process(b"safe", running=True)
+        proc.wait.side_effect = [subprocess.TimeoutExpired("git", 1),
+                                 subprocess.TimeoutExpired("git", 1)]
+        proc.kill.side_effect = OSError("synthetic-private-diagnostic")
+        with patch("codeguard.scanners.index_blobs.subprocess.Popen", return_value=proc):
+            with self.assertRaisesRegex(CodeGuardError, "Unable to enumerate") as caught:
+                _read_index_output(".")
+        self.assertNotIn("synthetic-private-diagnostic", str(caught.exception))
+        self.assertEqual(proc.wait.call_count, 2)
+        self.assertTrue(proc.stdout.closed)
+
     def test_malformed_record_does_not_echo_input(self):
         context = ScanContext(root=Path("."), git_root=Path("."))
         with patch("codeguard.scanners.index_blobs._read_index_output",
