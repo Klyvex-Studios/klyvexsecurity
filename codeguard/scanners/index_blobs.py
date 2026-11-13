@@ -56,7 +56,7 @@ def _read_index_output(root) -> bytes:
         if expired.is_set() or process.returncode != 0:
             raise CodeGuardError("Unable to enumerate local Git-index objects.")
         return output
-    except OSError as exc:
+    except (OSError, RuntimeError) as exc:
         raise CodeGuardError("Unable to enumerate local Git-index objects.") from exc
     finally:
         timer.cancel()
