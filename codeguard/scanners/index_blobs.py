@@ -42,9 +42,10 @@ def _read_index_output(root) -> bytes:
             except OSError:
                 pass
 
-    timer = threading.Timer(GIT_TIMEOUT_SECONDS, on_timeout)
-    timer.daemon = True
+    timer = None
     try:
+        timer = threading.Timer(GIT_TIMEOUT_SECONDS, on_timeout)
+        timer.daemon = True
         # Timer.start() can fail after Popen succeeds; cleanup must still run.
         timer.start()
         if process.stdout is None:
@@ -59,7 +60,8 @@ def _read_index_output(root) -> bytes:
     except (OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
         raise CodeGuardError("Unable to enumerate local Git-index objects.") from exc
     finally:
-        timer.cancel()
+        if timer is not None:
+            timer.cancel()
         if process.poll() is None:
             try:
                 process.kill()
