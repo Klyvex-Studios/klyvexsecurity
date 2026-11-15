@@ -154,7 +154,7 @@ def regular_index_blobs(context: ScanContext, *, staged_only: bool = False) -> t
             raise CodeGuardError("Git-index inventory exceeds the supported record limit.")
         header, separator, path = record.partition(b"\t")
         fields = header.split(b" ")
-        if separator != b"\t" or len(fields) != 3:
+        if separator != b"\t" or not path or len(fields) != 3:
             raise CodeGuardError("Malformed local Git-index object record.")
         mode, oid, stage = fields
         if not _OID.fullmatch(oid):
