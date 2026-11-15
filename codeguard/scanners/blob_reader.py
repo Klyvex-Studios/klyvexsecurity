@@ -78,8 +78,9 @@ def read_index_blob(
         if timer_started:
             try:
                 timer.cancel()
-            except RuntimeError:
-                # A broken timer must not skip Git child reaping or pipe cleanup.
+            except (RuntimeError, ValueError, OSError):
+                # Timer cancellation is best-effort: never skip Git child
+                # termination, bounded reaping, or pipe cleanup on failure.
                 pass
         if process.poll() is None:
             try:
