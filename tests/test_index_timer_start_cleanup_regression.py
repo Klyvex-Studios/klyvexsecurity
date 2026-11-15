@@ -29,5 +29,33 @@ class ReaderThreadStartupCleanupTests(unittest.TestCase):
         process.stdout.close.assert_not_called()
 
 
+    def test_stdout_close_error_is_sanitized_after_successful_read(self):
+        process = Mock()
+        process.pid = None
+        process.returncode = 0
+        process.poll.return_value = 0
+        process.stdout.read.return_value = b""
+        process.stdout.close.side_effect = OSError("SYNTHETIC_PRIVATE_MARKER")
+
+        class ImmediateWorker:
+            def __init__(self, target, daemon):
+                self.target = target
+
+            def start(self):
+                self.target()
+
+        with patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                   return_value=process), \
+             patch("codeguard.scanners.index_blobs.threading.Thread",
+                   side_effect=ImmediateWorker):
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output("/synthetic/repository")
+        self.assertEqual(str(caught.exception),
+                         "Unable to enumerate local Git-index objects.")
+        self.assertNotIn("SYNTHETIC_PRIVATE_MARKER", str(caught.exception))
+        process.wait.assert_called_once()
+        process.stdout.close.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()
