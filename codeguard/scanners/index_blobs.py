@@ -159,6 +159,11 @@ def regular_index_blobs(context: ScanContext, *, staged_only: bool = False) -> t
         mode, oid, stage = fields
         if not _OID.fullmatch(oid):
             raise CodeGuardError("Malformed local Git-index object identifier.")
+        # Git ls-files --stage emits stages 0..3 only. Reject corrupt or
+        # unexpected stage tokens before skipping conflict entries, rather
+        # than silently omitting a potentially sensitive indexed path.
+        if stage not in (b"0", b"1", b"2", b"3"):
+            raise CodeGuardError("Malformed local Git-index object record.")
         if stage != b"0" or mode not in (b"100644", b"100755"):
             continue
         if selected is None or path in selected:
