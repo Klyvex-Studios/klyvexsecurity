@@ -1,9 +1,12 @@
 """Internal Git-index inventory; excludes symlinks and non-zero conflict stages."""
 from __future__ import annotations
 
+import os
 import re
+import signal
 import subprocess
 import threading
+import time
 from dataclasses import dataclass
 
 from codeguard.core import CodeGuardError, GIT_TIMEOUT_SECONDS, ScanContext
@@ -28,51 +31,97 @@ def _read_index_output(root) -> bytes:
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
+            start_new_session=(os.name == "posix"),
         )
     except OSError as exc:
         raise CodeGuardError("Unable to enumerate local Git-index objects.") from exc
 
-    expired = threading.Event()
+    # One monotonic deadline covers both stdout reading and child exit.
+    deadline = time.monotonic() + GIT_TIMEOUT_SECONDS
+    # A descendant can inherit stdout after Git exits: never block indefinitely.
+    finished = threading.Event()
+    output_or_error = []
 
-    def on_timeout():
+    def terminate():
+        if os.name == "posix" and isinstance(process.pid, int):
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except OSError:
+                pass
         if process.poll() is None:
-            expired.set()
             try:
                 process.kill()
             except OSError:
                 pass
 
-    timer = None
+    def read_output():
+        try:
+            if process.stdout is None:
+                raise OSError("Missing subprocess stdout")
+            output_or_error.append(process.stdout.read(MAX_INDEX_OUTPUT_BYTES + 1))
+        except (OSError, ValueError) as exc:
+            output_or_error.append(exc)
+        finally:
+            finished.set()
+
+    threading.Thread(target=read_output, daemon=True).start()
     try:
-        timer = threading.Timer(GIT_TIMEOUT_SECONDS, on_timeout)
-        timer.daemon = True
-        # Timer.start() can fail after Popen succeeds; cleanup must still run.
-        timer.start()
-        if process.stdout is None:
+        if not finished.wait(max(0.0, deadline - time.monotonic())):
             raise CodeGuardError("Unable to enumerate local Git-index objects.")
-        output = process.stdout.read(MAX_INDEX_OUTPUT_BYTES + 1)
+        if not output_or_error or isinstance(output_or_error[0], Exception):
+            raise CodeGuardError("Unable to enumerate local Git-index objects.")
+        output = output_or_error[0]
         if len(output) > MAX_INDEX_OUTPUT_BYTES:
             raise CodeGuardError("Git-index inventory exceeds the supported output limit.")
-        process.wait(timeout=GIT_TIMEOUT_SECONDS)
-        if expired.is_set() or process.returncode != 0:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
             raise CodeGuardError("Unable to enumerate local Git-index objects.")
+        if os.name == "posix" and process.returncode is None:
+            # Do not reap the session/group leader before the finally block
+            # signals its isolated process group. Otherwise the PGID can be
+            # recycled and killpg() may target an unrelated process group.
+            # WNOWAIT observes exit status while keeping the child waitable.
+            if not all(hasattr(os, attr) for attr in
+                       ("waitid", "P_PID", "WEXITED", "WNOHANG", "WNOWAIT", "CLD_EXITED")):
+                raise CodeGuardError("Unable to enumerate local Git-index objects.")
+            while True:
+                try:
+                    result = os.waitid(
+                        os.P_PID, process.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT
+                    )
+                except (OSError, ChildProcessError):
+                    raise CodeGuardError("Unable to enumerate local Git-index objects.") from None
+                if result is not None:
+                    if result.si_code != os.CLD_EXITED or result.si_status != 0:
+                        raise CodeGuardError("Unable to enumerate local Git-index objects.")
+                    break
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise CodeGuardError("Unable to enumerate local Git-index objects.")
+                time.sleep(min(0.01, remaining))
+        else:
+            # Windows and synthetic test doubles have no POSIX process group.
+            try:
+                process.wait(timeout=remaining)
+            except subprocess.TimeoutExpired:
+                raise CodeGuardError("Unable to enumerate local Git-index objects.") from None
+            if process.returncode != 0:
+                raise CodeGuardError("Unable to enumerate local Git-index objects.")
         return output
-    except (OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
-        raise CodeGuardError("Unable to enumerate local Git-index objects.") from exc
     finally:
-        if timer is not None:
-            timer.cancel()
+        # Always terminate the isolated process group, including pipe-holding
+        # descendants, without an unbounded wait or a blocking close().
+        # Even a successful direct child may leave a descendant alive after
+        # closing its inherited stdout. On POSIX the leader is deliberately
+        # kept unreaped until after this group signal, pinning its PGID.
+        if os.name == "posix" or process.poll() is None or not finished.is_set():
+            terminate()
         if process.poll() is None:
             try:
-                process.kill()
-            except OSError:
-                pass
-            try:
-                process.wait(timeout=GIT_TIMEOUT_SECONDS)
+                process.wait(timeout=1)
             except (subprocess.TimeoutExpired, OSError):
-                # Failed termination must not block the scanner indefinitely.
                 pass
-        if process.stdout is not None:
+        if process.stdout is not None and finished.is_set():
             process.stdout.close()
 
 
@@ -82,11 +131,16 @@ def regular_index_blobs(context: ScanContext, *, staged_only: bool = False) -> t
     selected = ({p.encode("utf-8", "surrogateescape") for p in context.staged_paths}
                 if staged_only else None)
     output = _read_index_output(context.git_root)
+    # Preserve main's fail-closed framing check while bounding subprocess memory.
+    # A truncated or doubled NUL record must never silently omit a sensitive path.
+    if output and not output.endswith(b"\0"):
+        raise CodeGuardError("Malformed local Git-index object stream.")
+    records = output.split(b"\0")[:-1] if output else []
+    if any(not record for record in records):
+        raise CodeGuardError("Malformed local Git-index object stream.")
     entries = []
     record_count = 0
-    for record in output.split(b"\0"):
-        if not record:
-            continue
+    for record in records:
         record_count += 1
         if record_count > MAX_INDEX_RECORDS:
             raise CodeGuardError("Git-index inventory exceeds the supported record limit.")
