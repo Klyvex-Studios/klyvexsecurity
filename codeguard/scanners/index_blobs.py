@@ -64,8 +64,9 @@ def _read_index_output(root) -> bytes:
         finally:
             finished.set()
 
-    threading.Thread(target=read_output, daemon=True).start()
     try:
+        # Thread startup can fail after Popen; keep it inside cleanup scope.
+        threading.Thread(target=read_output, daemon=True).start()
         if not finished.wait(max(0.0, deadline - time.monotonic())):
             raise CodeGuardError("Unable to enumerate local Git-index objects.")
         if not output_or_error or isinstance(output_or_error[0], Exception):
@@ -108,6 +109,8 @@ def _read_index_output(root) -> bytes:
             if process.returncode != 0:
                 raise CodeGuardError("Unable to enumerate local Git-index objects.")
         return output
+    except (RuntimeError, OSError) as exc:
+        raise CodeGuardError("Unable to enumerate local Git-index objects.") from exc
     finally:
         # Always terminate the isolated process group, including pipe-holding
         # descendants, without an unbounded wait or a blocking close().
