@@ -68,6 +68,30 @@ class IndexReaderFailureTests(unittest.TestCase):
                            return_value=record):
                     self.assertEqual(regular_index_blobs(context), ())
 
+    def test_invalid_git_index_modes_fail_closed(self):
+        context = ScanContext(root=Path("."), git_root=Path("."))
+        oid = b"a" * 40
+        # A malformed mode must never be silently ignored, even if the
+        # conflict stage is nonzero or the path is not staged.
+        for mode in (b"100600", b"100664", b"100644x", b"000000", b"40000"):
+            for stage in (b"0", b"1"):
+                with self.subTest(mode=mode, stage=stage):
+                    record = mode + b" " + oid + b" " + stage + b"\tsecret.txt\0"
+                    with patch("codeguard.scanners.index_blobs._read_index_output",
+                               return_value=record):
+                        with self.assertRaisesRegex(CodeGuardError, "Malformed local Git-index"):
+                            regular_index_blobs(context)
+
+    def test_valid_symlink_and_gitlink_modes_are_excluded(self):
+        context = ScanContext(root=Path("."), git_root=Path("."))
+        oid = b"a" * 40
+        for mode in (b"120000", b"160000"):
+            with self.subTest(mode=mode):
+                record = mode + b" " + oid + b" 0\tignored.txt\0"
+                with patch("codeguard.scanners.index_blobs._read_index_output",
+                           return_value=record):
+                    self.assertEqual(regular_index_blobs(context), ())
+
     def test_real_git_index_and_exact_limit(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
