@@ -35,6 +35,18 @@ class IndexReaderFailureTests(unittest.TestCase):
             with self.assertRaisesRegex(CodeGuardError, "Malformed local Git-index"):
                 regular_index_blobs(context)
 
+    def test_empty_path_fails_closed_even_for_skipped_stage(self):
+        context = ScanContext(root=Path("."), git_root=Path("."))
+        # An empty pathname is not a valid Git index entry. Do not silently
+        # discard malformed records just because their stage is non-zero.
+        for stage in (b"0", b"1"):
+            with self.subTest(stage=stage):
+                malformed = b"100644 " + b"a" * 40 + b" " + stage + b"\\t\\0"
+                with patch("codeguard.scanners.index_blobs._read_index_output",
+                           return_value=malformed):
+                    with self.assertRaisesRegex(CodeGuardError, "Malformed local Git-index"):
+                        regular_index_blobs(context)
+
     def test_real_git_index_and_exact_limit(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
