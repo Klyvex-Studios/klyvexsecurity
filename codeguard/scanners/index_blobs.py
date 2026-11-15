@@ -164,6 +164,10 @@ def regular_index_blobs(context: ScanContext, *, staged_only: bool = False) -> t
         # than silently omitting a potentially sensitive indexed path.
         if stage not in (b"0", b"1", b"2", b"3"):
             raise CodeGuardError("Malformed local Git-index object record.")
+        # Only Git index modes are valid. Unknown modes must fail closed,
+        # rather than silently skipping a potentially sensitive blob.
+        if mode not in (b"100644", b"100755", b"120000", b"160000"):
+            raise CodeGuardError("Malformed local Git-index object record.")
         if stage != b"0" or mode not in (b"100644", b"100755"):
             continue
         if selected is None or path in selected:
