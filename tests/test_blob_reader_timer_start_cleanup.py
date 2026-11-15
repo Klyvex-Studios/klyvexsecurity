@@ -52,6 +52,32 @@ class TimerStartupCleanupTests(unittest.TestCase):
         process.stdout.close.assert_called_once_with()
 
 
+    def test_timer_cancel_value_and_os_errors_do_not_skip_cleanup(self):
+        # Timer implementations may fail with non-RuntimeError exceptions.
+        # These errors must never leave the spawned Git process or pipe open.
+        for error_type in (ValueError, OSError):
+            with self.subTest(error=error_type.__name__):
+                process = Mock()
+                process.poll.return_value = None
+                process.stdout = Mock()
+                process.stdout.read.return_value = b"ok"
+                process.returncode = 0
+                timer = Mock()
+                timer.cancel.side_effect = error_type("private cancellation detail")
+                entry = SimpleNamespace(object_id="a" * 40)
+                context = SimpleNamespace(git_root=Path(tempfile.gettempdir()))
+                with (
+                    patch.object(blob_reader, "IndexBlob", SimpleNamespace),
+                    patch.object(blob_reader.subprocess, "Popen", return_value=process),
+                    patch.object(blob_reader.threading, "Timer", return_value=timer),
+                ):
+                    result = blob_reader.read_index_blob(context, entry)
+                self.assertEqual(result.content, b"ok")
+                timer.cancel.assert_called_once_with()
+                process.kill.assert_called_once_with()
+                process.wait.assert_called()
+                process.stdout.close.assert_called_once_with()
+
     def test_failed_timer_cancel_still_reaps_child_and_closes_stdout(self):
         process = Mock()
         process.poll.return_value = None
