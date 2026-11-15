@@ -20,6 +20,30 @@ class IndexReaderFailureTests(unittest.TestCase):
         self.assertEqual(str(caught.exception),
                          "Unable to enumerate local Git-index objects.")
 
+    def test_thread_start_argument_errors_are_sanitized_and_child_cleaned(self):
+        from unittest.mock import Mock
+
+        for failure in (ValueError("SYNTHETIC_PRIVATE_MARKER"),
+                        TypeError("SYNTHETIC_PRIVATE_MARKER")):
+            with self.subTest(failure=type(failure).__name__):
+                process = Mock()
+                process.pid = 12345
+                process.poll.return_value = None
+                process.stdout = Mock()
+                with patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                           return_value=process), \
+                     patch("codeguard.scanners.index_blobs.threading.Thread.start",
+                           side_effect=failure), \
+                     patch("codeguard.scanners.index_blobs.os.killpg"):
+                    with self.assertRaises(CodeGuardError) as caught:
+                        _read_index_output(".")
+                self.assertEqual(str(caught.exception),
+                                 "Unable to enumerate local Git-index objects.")
+                self.assertNotIn("SYNTHETIC_PRIVATE_MARKER", str(caught.exception))
+                process.kill.assert_called()
+                process.wait.assert_called()
+                process.stdout.close.assert_not_called()
+
     def test_missing_terminal_nul_fails_closed(self):
         context = ScanContext(root=Path("."), git_root=Path("."))
         with patch("codeguard.scanners.index_blobs._read_index_output",
