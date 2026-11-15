@@ -125,7 +125,12 @@ def _read_index_output(root) -> bytes:
             except (subprocess.TimeoutExpired, OSError):
                 pass
         if process.stdout is not None and finished.is_set():
-            process.stdout.close()
+            try:
+                process.stdout.close()
+            except (OSError, ValueError):
+                # A failing stream close must not expose OS error details or
+                # replace the sanitized failure from the protected body.
+                raise CodeGuardError("Unable to enumerate local Git-index objects.") from None
 
 
 def regular_index_blobs(context: ScanContext, *, staged_only: bool = False) -> tuple[IndexBlob, ...]:
