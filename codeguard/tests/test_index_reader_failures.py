@@ -47,6 +47,27 @@ class IndexReaderFailureTests(unittest.TestCase):
                     with self.assertRaisesRegex(CodeGuardError, "Malformed local Git-index"):
                         regular_index_blobs(context)
 
+    def test_malformed_stage_is_not_silently_skipped(self):
+        context = ScanContext(root=Path("."), git_root=Path("."))
+        oid = b"a" * 40
+        for stage in (b"", b"4", b"00", b"X", b"1 "):
+            with self.subTest(stage=stage):
+                record = b"100644 " + oid + b" " + stage + b"\tsecret.txt\0"
+                with patch("codeguard.scanners.index_blobs._read_index_output",
+                           return_value=record):
+                    with self.assertRaisesRegex(CodeGuardError, "Malformed local Git-index"):
+                        regular_index_blobs(context)
+
+    def test_valid_conflict_stages_are_still_skipped(self):
+        context = ScanContext(root=Path("."), git_root=Path("."))
+        oid = b"a" * 40
+        for stage in (b"1", b"2", b"3"):
+            with self.subTest(stage=stage):
+                record = b"100644 " + oid + b" " + stage + b"\tconflict.txt\0"
+                with patch("codeguard.scanners.index_blobs._read_index_output",
+                           return_value=record):
+                    self.assertEqual(regular_index_blobs(context), ())
+
     def test_real_git_index_and_exact_limit(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
