@@ -41,7 +41,7 @@ class IndexReaderFailureTests(unittest.TestCase):
         # discard malformed records just because their stage is non-zero.
         for stage in (b"0", b"1"):
             with self.subTest(stage=stage):
-                malformed = b"100644 " + b"a" * 40 + b" " + stage + b"\\t\\0"
+                malformed = b"100644 " + b"a" * 40 + b" " + stage + b"\t\0"
                 with patch("codeguard.scanners.index_blobs._read_index_output",
                            return_value=malformed):
                     with self.assertRaisesRegex(CodeGuardError, "Malformed local Git-index"):
