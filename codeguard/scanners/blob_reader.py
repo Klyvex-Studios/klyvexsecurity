@@ -76,7 +76,11 @@ def read_index_blob(
         raise CodeGuardError("Unable to read local Git-index blob.") from exc
     finally:
         if timer_started:
-            timer.cancel()
+            try:
+                timer.cancel()
+            except RuntimeError:
+                # A broken timer must not skip Git child reaping or pipe cleanup.
+                pass
         if process.poll() is None:
             try:
                 process.kill()
