@@ -12,6 +12,23 @@ from codeguard.scanners.index_blobs import _read_index_output, regular_index_blo
 
 
 class IndexReaderFailureTests(unittest.TestCase):
+    def test_event_initialization_failure_never_launches_git(self):
+        # Failure before the reader's cleanup scope must not leave a child
+        # running. Construct synchronization state before Popen.
+        from unittest.mock import Mock
+
+        launcher = Mock()
+        with patch("codeguard.scanners.index_blobs.threading.Event",
+                   side_effect=RuntimeError("SYNTHETIC_EVENT_SECRET")), \
+             patch("codeguard.scanners.index_blobs.subprocess.Popen", launcher):
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(".")
+        launcher.assert_not_called()
+        self.assertEqual(str(caught.exception),
+                         "Unable to enumerate local Git-index objects.")
+        self.assertIsNone(caught.exception.__cause__)
+        self.assertTrue(caught.exception.__suppress_context__)
+
     def test_unavailable_git_is_sanitized(self):
         with patch("codeguard.scanners.index_blobs.subprocess.Popen",
                    side_effect=OSError("SYNTHETIC_PRIVATE_MARKER")):
