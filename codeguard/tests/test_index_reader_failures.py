@@ -19,6 +19,8 @@ class IndexReaderFailureTests(unittest.TestCase):
                 _read_index_output(".")
         self.assertEqual(str(caught.exception),
                          "Unable to enumerate local Git-index objects.")
+        self.assertIsNone(caught.exception.__cause__)
+        self.assertTrue(caught.exception.__suppress_context__)
 
     def test_thread_start_argument_errors_are_sanitized_and_child_cleaned(self):
         from unittest.mock import Mock
@@ -40,6 +42,8 @@ class IndexReaderFailureTests(unittest.TestCase):
                 self.assertEqual(str(caught.exception),
                                  "Unable to enumerate local Git-index objects.")
                 self.assertNotIn("SYNTHETIC_PRIVATE_MARKER", str(caught.exception))
+                self.assertIsNone(caught.exception.__cause__)
+                self.assertTrue(caught.exception.__suppress_context__)
                 process.kill.assert_called()
                 process.wait.assert_called()
                 process.stdout.close.assert_not_called()
