@@ -132,12 +132,19 @@ def _read_index_output(root) -> bytes:
         # Even a successful direct child may leave a descendant alive after
         # closing its inherited stdout. On POSIX the leader is deliberately
         # kept unreaped until after this group signal, pinning its PGID.
-        if os.name == "posix" or process.poll() is None or not finished.is_set():
+        # Cleanup must not call untrusted process-state methods outside a
+        # guarded scope: synthetic processes and broken Popen implementations
+        # can raise after the protected body has already failed.
+        try:
+            still_running = process.poll() is None
+        except (OSError, ValueError, RuntimeError, TypeError):
+            still_running = True
+        if os.name == "posix" or still_running or not finished.is_set():
             terminate()
-        if process.poll() is None:
+        if still_running:
             try:
                 process.wait(timeout=1)
-            except (subprocess.TimeoutExpired, OSError):
+            except (subprocess.TimeoutExpired, OSError, ValueError, RuntimeError, TypeError):
                 pass
         if process.stdout is not None and finished.is_set():
             try:
