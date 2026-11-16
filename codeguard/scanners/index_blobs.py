@@ -137,17 +137,28 @@ def _read_index_output(root) -> bytes:
         # Cleanup must not call untrusted process-state methods outside a
         # guarded scope: synthetic processes and broken Popen implementations
         # can raise after the protected body has already failed.
-        try:
-            still_running = process.poll() is None
-        except (OSError, ValueError, RuntimeError, TypeError):
-            still_running = True
-        if os.name == "posix" or still_running or not finished.is_set():
-            terminate()
-        if still_running:
+        if os.name == "posix":
+            # Never poll() before killpg(): poll() can reap the leader,
+            # allowing its PGID to be recycled while descendants remain.
+            # Signal the isolated group first, then reap the direct child.
+            terminate_group = isinstance(process.pid, int)
+            if terminate_group:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except (OSError, ValueError, RuntimeError, TypeError):
+                    pass
             try:
-                process.wait(timeout=1)
-            except (subprocess.TimeoutExpired, OSError, ValueError, RuntimeError, TypeError):
+                process.kill()
+            except (OSError, ValueError, RuntimeError, TypeError):
                 pass
+        else:
+            terminate()
+        # Reap even an already-exited POSIX group leader. The previous
+        # still_running-only wait left successful children as zombies.
+        try:
+            process.wait(timeout=1)
+        except (subprocess.TimeoutExpired, OSError, ValueError, RuntimeError, TypeError):
+            pass
         if process.stdout is not None and finished.is_set():
             try:
                 process.stdout.close()
