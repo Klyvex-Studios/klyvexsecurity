@@ -46,7 +46,7 @@ class IndexReaderFailureTests(unittest.TestCase):
                 self.assertTrue(caught.exception.__suppress_context__)
                 process.kill.assert_called()
                 process.wait.assert_called()
-                process.stdout.close.assert_not_called()
+                process.stdout.close.assert_called_once()
 
     def test_missing_terminal_nul_fails_closed(self):
         context = ScanContext(root=Path("."), git_root=Path("."))
