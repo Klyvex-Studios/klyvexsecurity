@@ -33,7 +33,9 @@ def _read_index_output(root) -> bytes:
             stderr=subprocess.DEVNULL,
             start_new_session=(os.name == "posix"),
         )
-    except OSError as exc:
+    except (OSError, ValueError, TypeError, RuntimeError):
+        # Invalid subprocess arguments or launcher state must not expose
+        # local paths or runtime details in diagnostic tracebacks.
         raise CodeGuardError("Unable to enumerate local Git-index objects.") from None
 
     # One monotonic deadline covers both stdout reading and child exit.
