@@ -113,7 +113,7 @@ def _read_index_output(root) -> bytes:
         # Thread startup or process APIs can raise argument/state errors;
         # suppress exception chaining to avoid leaking local OS details in
         # traceback output while the finally block terminates the Git child.
-        raise CodeGuardError("Unable to enumerate local Git-index objects.") from exc
+        raise CodeGuardError("Unable to enumerate local Git-index objects.") from None
     finally:
         # Always terminate the isolated process group, including pipe-holding
         # descendants, without an unbounded wait or a blocking close().
