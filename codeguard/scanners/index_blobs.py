@@ -134,7 +134,7 @@ def _read_index_output(root) -> bytes:
         if process.stdout is not None and finished.is_set():
             try:
                 process.stdout.close()
-            except (OSError, ValueError):
+            except (OSError, ValueError, RuntimeError, TypeError):
                 # A failing stream close must not expose OS error details or
                 # replace the sanitized failure from the protected body.
                 raise CodeGuardError("Unable to enumerate local Git-index objects.") from None
