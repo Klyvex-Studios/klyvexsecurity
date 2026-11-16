@@ -48,7 +48,9 @@ def _read_index_output(root) -> bytes:
         if os.name == "posix" and isinstance(process.pid, int):
             try:
                 os.killpg(process.pid, signal.SIGKILL)
-            except OSError:
+            except (OSError, ValueError, RuntimeError, TypeError):
+                # Broken process-group APIs must not override a sanitized
+                # reader failure or prevent direct-child cleanup.
                 pass
         try:
             running = process.poll() is None
