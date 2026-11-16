@@ -34,6 +34,12 @@ def read_index_blob(
         raise CodeGuardError("Invalid local Git-index object identifier.")
     if type(max_bytes) is not int or not 0 < max_bytes <= MAX_BLOB_BYTES:
         raise CodeGuardError("Invalid Git-index blob read limit.")
+    # Allocate watchdog state before spawning Git: initialization failures must
+    # never leave a child process outside the cleanup scope.
+    try:
+        expired = threading.Event()
+    except (OSError, ValueError, TypeError, RuntimeError):
+        raise CodeGuardError("Unable to read local Git-index blob.") from None
     try:
         process = subprocess.Popen(
             ["git", "-C", str(context.git_root), "cat-file", "blob", entry.object_id],
@@ -43,8 +49,6 @@ def read_index_blob(
         )
     except (OSError, ValueError, TypeError, RuntimeError):
         raise CodeGuardError("Unable to read local Git-index blob.") from None
-
-    expired = threading.Event()
 
     def on_timeout() -> None:
         if process.poll() is None:
