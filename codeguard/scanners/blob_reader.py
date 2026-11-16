@@ -51,11 +51,18 @@ def read_index_blob(
         raise CodeGuardError("Unable to read local Git-index blob.") from None
 
     def on_timeout() -> None:
-        if process.poll() is None:
-            expired.set()
+        # The deadline is authoritative even if process-state inspection fails.
+        # A failed poll must not terminate the watchdog thread without trying
+        # to stop the child, leaving the main thread blocked in stdout.read().
+        expired.set()
+        try:
+            running = process.poll() is None
+        except (OSError, ValueError, TypeError, RuntimeError):
+            running = True
+        if running:
             try:
                 process.kill()
-            except OSError:
+            except (OSError, ValueError, TypeError, RuntimeError):
                 pass
 
     timer = None
