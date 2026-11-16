@@ -43,6 +43,7 @@ def _read_index_output(root) -> bytes:
     # A descendant can inherit stdout after Git exits: never block indefinitely.
     finished = threading.Event()
     output_or_error = []
+    reader_started = False
 
     def terminate():
         if os.name == "posix" and isinstance(process.pid, int):
@@ -77,6 +78,7 @@ def _read_index_output(root) -> bytes:
     try:
         # Thread startup can fail after Popen; keep it inside cleanup scope.
         threading.Thread(target=read_output, daemon=True).start()
+        reader_started = True
         if not finished.wait(max(0.0, deadline - time.monotonic())):
             raise CodeGuardError("Unable to enumerate local Git-index objects.")
         if not output_or_error or isinstance(output_or_error[0], Exception):
@@ -159,7 +161,10 @@ def _read_index_output(root) -> bytes:
             process.wait(timeout=1)
         except (subprocess.TimeoutExpired, OSError, ValueError, RuntimeError, TypeError):
             pass
-        if process.stdout is not None and finished.is_set():
+        # A failed Thread.start() leaves no reader to signal finished; close
+        # its pipe anyway so repeated launch failures do not leak descriptors.
+        # Never close a pipe while a successfully started reader is active.
+        if process.stdout is not None and (finished.is_set() or not reader_started):
             try:
                 process.stdout.close()
             except (OSError, ValueError, RuntimeError, TypeError):
