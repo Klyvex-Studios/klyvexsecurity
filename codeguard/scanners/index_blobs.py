@@ -25,6 +25,15 @@ class IndexBlob:
 
 def _read_index_output(root) -> bytes:
     """Bound the Git-index subprocess output in memory and execution time."""
+    # Initialize bookkeeping before spawning Git: Event construction can fail,
+    # and a post-spawn failure here would otherwise leak the child process.
+    try:
+        finished = threading.Event()
+        output_or_error = []
+        reader_started = False
+    except (OSError, ValueError, TypeError, RuntimeError):
+        raise CodeGuardError("Unable to enumerate local Git-index objects.") from None
+
     try:
         process = subprocess.Popen(
             ["git", "-C", str(root), "ls-files", "--stage", "-z"],
@@ -40,10 +49,6 @@ def _read_index_output(root) -> bytes:
 
     # One monotonic deadline covers both stdout reading and child exit.
     # A descendant can inherit stdout after Git exits: never block indefinitely.
-    finished = threading.Event()
-    output_or_error = []
-    reader_started = False
-
     def terminate():
         if os.name == "posix" and isinstance(process.pid, int):
             try:
