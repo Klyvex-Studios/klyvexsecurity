@@ -39,7 +39,6 @@ def _read_index_output(root) -> bytes:
         raise CodeGuardError("Unable to enumerate local Git-index objects.") from None
 
     # One monotonic deadline covers both stdout reading and child exit.
-    deadline = time.monotonic() + GIT_TIMEOUT_SECONDS
     # A descendant can inherit stdout after Git exits: never block indefinitely.
     finished = threading.Event()
     output_or_error = []
@@ -76,6 +75,8 @@ def _read_index_output(root) -> bytes:
             finished.set()
 
     try:
+        # Clock failures after Popen must enter the same subprocess cleanup path.
+        deadline = time.monotonic() + GIT_TIMEOUT_SECONDS
         # Thread startup can fail after Popen; keep it inside cleanup scope.
         threading.Thread(target=read_output, daemon=True).start()
         reader_started = True

@@ -68,6 +68,25 @@ class IndexReaderFailureTests(unittest.TestCase):
         process.wait.assert_called()
         process.stdout.close.assert_called_once()
 
+    def test_monotonic_clock_failure_reaps_child_and_sanitizes_error(self):
+        from unittest.mock import Mock
+
+        process = Mock()
+        process.pid = 12345
+        with patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                   return_value=process), \
+             patch("codeguard.scanners.index_blobs.time.monotonic",
+                   side_effect=RuntimeError("SYNTHETIC_CLOCK_SECRET")), \
+             patch("codeguard.scanners.index_blobs.os.killpg"):
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(".")
+        self.assertEqual(str(caught.exception),
+                         "Unable to enumerate local Git-index objects.")
+        self.assertNotIn("SYNTHETIC_CLOCK_SECRET", str(caught.exception))
+        self.assertIsNone(caught.exception.__cause__)
+        process.wait.assert_called()
+        process.stdout.close.assert_called_once()
+
     def test_missing_terminal_nul_fails_closed(self):
         context = ScanContext(root=Path("."), git_root=Path("."))
         with patch("codeguard.scanners.index_blobs._read_index_output",
