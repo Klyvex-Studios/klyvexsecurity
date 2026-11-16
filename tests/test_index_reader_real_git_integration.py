@@ -5,7 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from codeguard.scanners.index_blobs import _read_index_output
+from codeguard.core import ScanContext
+from codeguard.scanners.index_blobs import _read_index_output, regular_index_blobs
 
 
 @unittest.skipUnless(subprocess.run(["git", "--version"], capture_output=True).returncode == 0, "git required")
@@ -38,6 +39,33 @@ class IndexReaderRealGitTests(unittest.TestCase):
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             for _ in range(8):
                 self.assertEqual(_read_index_output(Path(directory)), b"")
+
+
+    @unittest.skipUnless(os.name == "posix", "symlink fixture requires POSIX")
+    def test_real_git_staged_selection_excludes_symlinks_and_preserves_raw_names(self):
+        # Regression: staged filtering must compare exact path bytes and must
+        # never expose a symlink object as a regular indexed blob.
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            subprocess.run(["git", "init", "-q", directory], check=True,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            names = ("normal.txt", "tab\\tname.txt", "line\\nname.txt")
+            for name in names:
+                (root / name).write_bytes(b"fixture")
+            (root / "link.txt").symlink_to("normal.txt")
+            subprocess.run(["git", "-C", directory, "add", "--", "."], check=True,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            context = ScanContext(root=root, git_root=root,
+                                  staged_paths=("tab\\tname.txt", "link.txt"))
+            staged = regular_index_blobs(context, staged_only=True)
+            self.assertEqual([item.path for item in staged], [b"tab\\tname.txt"])
+            self.assertRegex(staged[0].object_id, r"^[0-9a-f]{40}$|^[0-9a-f]{64}$")
+            all_blobs = regular_index_blobs(context)
+            self.assertEqual(
+                [item.path for item in all_blobs],
+                sorted(name.encode() for name in names),
+            )
+            self.assertNotIn(b"link.txt", [item.path for item in all_blobs])
 
 
 if __name__ == "__main__":
