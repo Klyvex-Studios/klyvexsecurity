@@ -50,10 +50,14 @@ def _read_index_output(root) -> bytes:
                 os.killpg(process.pid, signal.SIGKILL)
             except OSError:
                 pass
-        if process.poll() is None:
+        try:
+            running = process.poll() is None
+        except (OSError, ValueError, RuntimeError, TypeError):
+            running = True
+        if running:
             try:
                 process.kill()
-            except OSError:
+            except (OSError, ValueError, RuntimeError, TypeError):
                 pass
 
     def read_output():
