@@ -100,6 +100,34 @@ class BlobReaderBoundaryTests(unittest.TestCase):
                     read_index_blob(self.context, self.entry, max_bytes=2)
         proc.kill.assert_called()
 
+    def test_watchdog_poll_failure_still_kills_and_fails_closed(self):
+        # A broken process handle must not crash the timer thread and leave
+        # a blocking stdout read without any attempt to terminate Git.
+        proc = fake_process(b"synthetic-private-data", running=True)
+        proc.poll.side_effect = RuntimeError("PRIVATE_WATCHDOG_POLL")
+
+        class ImmediateTimer:
+            daemon = True
+
+            def __init__(self, delay, callback):
+                self.callback = callback
+
+            def start(self):
+                self.callback()
+
+            def cancel(self):
+                pass
+
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc):
+            with patch("codeguard.scanners.blob_reader.threading.Timer", ImmediateTimer):
+                with self.assertRaises(CodeGuardError) as caught:
+                    read_index_blob(self.context, self.entry)
+        self.assertEqual(str(caught.exception), "Unable to read local Git-index blob.")
+        self.assertNotIn("PRIVATE_WATCHDOG_POLL", str(caught.exception))
+        proc.kill.assert_called()
+        proc.wait.assert_called_with(timeout=10)
+        self.assertTrue(proc.stdout.closed)
+
     def test_event_initialization_failure_never_spawns_git(self):
         # Watchdog setup must happen before Popen, not after child creation.
         with patch("codeguard.scanners.blob_reader.threading.Event",
