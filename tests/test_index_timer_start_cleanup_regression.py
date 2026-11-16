@@ -1,5 +1,6 @@
 """Failure injection: reader thread startup must not leak a Git child."""
 import unittest
+import traceback
 from unittest.mock import Mock, patch
 
 from codeguard.core import CodeGuardError
@@ -23,6 +24,9 @@ class ReaderThreadStartupCleanupTests(unittest.TestCase):
                 _read_index_output("/synthetic/repository")
         self.assertEqual(str(caught.exception),
                          "Unable to enumerate local Git-index objects.")
+        self.assertTrue(caught.exception.__suppress_context__)
+        self.assertIsNone(caught.exception.__cause__)
+        self.assertNotIn("SYNTHETIC_PRIVATE_MARKER", "".join(traceback.format_exception(caught.exception)))
         process.kill.assert_called_once()
         process.wait.assert_called_once()
         # The worker never started, so closing its pipe cannot race a reader.
