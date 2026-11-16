@@ -168,9 +168,10 @@ def _read_index_output(root) -> bytes:
             try:
                 process.stdout.close()
             except (OSError, ValueError, RuntimeError, TypeError):
-                # A failing stream close must not expose OS error details or
-                # replace the sanitized failure from the protected body.
-                raise CodeGuardError("Unable to enumerate local Git-index objects.") from None
+                # Cleanup is best effort: a broken close must not mask an
+                # earlier sanitized error or turn a successful bounded read
+                # into a false scanner failure. The child has been reaped.
+                pass
 
 
 def regular_index_blobs(context: ScanContext, *, staged_only: bool = False) -> tuple[IndexBlob, ...]:
