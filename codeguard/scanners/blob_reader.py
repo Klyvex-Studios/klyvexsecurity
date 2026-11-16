@@ -41,8 +41,8 @@ def read_index_blob(
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
         )
-    except OSError as exc:
-        raise CodeGuardError("Unable to read local Git-index blob.") from exc
+    except (OSError, ValueError, TypeError, RuntimeError):
+        raise CodeGuardError("Unable to read local Git-index blob.") from None
 
     expired = threading.Event()
 
@@ -64,6 +64,9 @@ def read_index_blob(
         if process.stdout is None:
             raise CodeGuardError("Unable to read local Git-index blob.")
         output = process.stdout.read(max_bytes + 1)
+        # A synthetic or broken stdout stream must not be accepted as blob bytes.
+        if not isinstance(output, bytes):
+            raise CodeGuardError("Unable to read local Git-index blob.")
         if len(output) > max_bytes:
             if expired.is_set():
                 raise CodeGuardError("Unable to read local Git-index blob.")
@@ -72,8 +75,8 @@ def read_index_blob(
         if expired.is_set() or process.returncode != 0:
             raise CodeGuardError("Unable to read local Git-index blob.")
         return BlobRead(status="read", content=output)
-    except (OSError, ValueError, TypeError, RuntimeError, subprocess.TimeoutExpired) as exc:
-        raise CodeGuardError("Unable to read local Git-index blob.") from exc
+    except (OSError, ValueError, TypeError, RuntimeError, subprocess.TimeoutExpired):
+        raise CodeGuardError("Unable to read local Git-index blob.") from None
     finally:
         if timer_started:
             try:
