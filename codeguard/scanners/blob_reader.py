@@ -85,15 +85,25 @@ def read_index_blob(
                 # Timer cancellation is best-effort: never skip Git child
                 # termination, bounded reaping, or pipe cleanup on failure.
                 pass
-        if process.poll() is None:
+        # Cleanup APIs can themselves fail on broken process handles. Never
+        # replace the sanitized scanner failure with an internal exception.
+        try:
+            running = process.poll() is None
+        except (OSError, ValueError, TypeError, RuntimeError):
+            running = True
+        if running:
             try:
                 process.kill()
-            except OSError:
+            except (OSError, ValueError, TypeError, RuntimeError):
                 pass
-            try:
-                process.wait(timeout=GIT_TIMEOUT_SECONDS)
-            except (subprocess.TimeoutExpired, OSError):
-                # A failed kill must not leave the scanner waiting forever.
-                pass
+        # Reap exited children too: poll() is not guaranteed to have reaped
+        # synthetic process handles, and a bounded wait avoids zombie leaks.
+        try:
+            process.wait(timeout=GIT_TIMEOUT_SECONDS)
+        except (subprocess.TimeoutExpired, OSError, ValueError, TypeError, RuntimeError):
+            pass
         if process.stdout is not None:
-            process.stdout.close()
+            try:
+                process.stdout.close()
+            except (OSError, ValueError, TypeError, RuntimeError):
+                pass
