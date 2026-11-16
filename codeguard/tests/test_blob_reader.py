@@ -116,6 +116,24 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         self.assertTrue(proc.stdout.closed)
         timer.return_value.cancel.assert_not_called()
 
+    def test_cleanup_poll_and_close_failures_preserve_sanitized_error(self):
+        # An already-failing read must not expose private process diagnostics
+        # if both poll() and stdout.close() also fail during cleanup.
+        proc = fake_process(b"", running=True)
+        proc.stdout = Mock()
+        proc.stdout.read.side_effect = OSError("PRIVATE_READ_MARKER")
+        proc.stdout.close.side_effect = RuntimeError("PRIVATE_CLOSE_MARKER")
+        proc.poll.side_effect = ValueError("PRIVATE_POLL_MARKER")
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc):
+            with self.assertRaises(CodeGuardError) as caught:
+                read_index_blob(self.context, self.entry)
+        self.assertEqual(str(caught.exception), "Unable to read local Git-index blob.")
+        self.assertIsNone(caught.exception.__cause__)
+        self.assertTrue(caught.exception.__suppress_context__)
+        proc.kill.assert_called()
+        proc.wait.assert_called_with(timeout=10)
+        proc.stdout.close.assert_called_once()
+
     def test_read_failure_is_sanitized_and_reaped(self):
         proc = fake_process(b"", running=True)
         proc.stdout = Mock()
