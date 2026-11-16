@@ -48,6 +48,26 @@ class IndexReaderFailureTests(unittest.TestCase):
                 process.wait.assert_called()
                 process.stdout.close.assert_called_once()
 
+    def test_pipe_close_failure_does_not_mask_thread_start_error(self):
+        from unittest.mock import Mock
+
+        process = Mock()
+        process.pid = 12345
+        process.stdout.close.side_effect = OSError("SYNTHETIC_CLOSE_SECRET")
+        with patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                   return_value=process), \
+             patch("codeguard.scanners.index_blobs.threading.Thread.start",
+                   side_effect=RuntimeError("SYNTHETIC_START_SECRET")), \
+             patch("codeguard.scanners.index_blobs.os.killpg"):
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(".")
+        self.assertEqual(str(caught.exception),
+                         "Unable to enumerate local Git-index objects.")
+        self.assertIsNone(caught.exception.__cause__)
+        self.assertTrue(caught.exception.__suppress_context__)
+        process.wait.assert_called()
+        process.stdout.close.assert_called_once()
+
     def test_missing_terminal_nul_fails_closed(self):
         context = ScanContext(root=Path("."), git_root=Path("."))
         with patch("codeguard.scanners.index_blobs._read_index_output",
