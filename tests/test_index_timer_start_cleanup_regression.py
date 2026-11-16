@@ -61,5 +61,33 @@ class ReaderThreadStartupCleanupTests(unittest.TestCase):
         process.stdout.close.assert_called_once()
 
 
+    def test_non_binary_stdout_fails_closed_and_cleans_up(self):
+        for invalid in ("not bytes", None, bytearray(b"")):
+            with self.subTest(output_type=type(invalid).__name__):
+                process = Mock()
+                process.pid = None
+                process.returncode = 0
+                process.poll.return_value = 0
+                process.stdout.read.return_value = invalid
+
+                class ImmediateWorker:
+                    def __init__(self, target, daemon):
+                        self.target = target
+
+                    def start(self):
+                        self.target()
+
+                with patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                           return_value=process), \
+                     patch("codeguard.scanners.index_blobs.threading.Thread",
+                           side_effect=ImmediateWorker):
+                    with self.assertRaisesRegex(
+                        CodeGuardError, "Unable to enumerate local Git-index objects"
+                    ):
+                        _read_index_output("/synthetic/repository")
+                process.stdout.close.assert_called_once()
+                process.wait.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
