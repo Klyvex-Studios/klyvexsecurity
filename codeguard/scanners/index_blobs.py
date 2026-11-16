@@ -34,7 +34,7 @@ def _read_index_output(root) -> bytes:
             start_new_session=(os.name == "posix"),
         )
     except OSError as exc:
-        raise CodeGuardError("Unable to enumerate local Git-index objects.") from exc
+        raise CodeGuardError("Unable to enumerate local Git-index objects.") from None
 
     # One monotonic deadline covers both stdout reading and child exit.
     deadline = time.monotonic() + GIT_TIMEOUT_SECONDS
@@ -111,7 +111,8 @@ def _read_index_output(root) -> bytes:
         return output
     except (RuntimeError, OSError, ValueError, TypeError) as exc:
         # Thread startup or process APIs can raise argument/state errors;
-        # sanitize them while the finally block terminates the Git child.
+        # suppress exception chaining to avoid leaking local OS details in
+        # traceback output while the finally block terminates the Git child.
         raise CodeGuardError("Unable to enumerate local Git-index objects.") from exc
     finally:
         # Always terminate the isolated process group, including pipe-holding
