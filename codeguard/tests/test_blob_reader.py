@@ -42,6 +42,16 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         self.assertEqual(kwargs["stdin"], subprocess.DEVNULL)
         self.assertEqual(kwargs["stderr"], subprocess.DEVNULL)
 
+    def test_successful_read_uses_boolean_timeout_flag(self):
+        # Regression: timed_out is a bool, not an Event. A normal Git exit
+        # must not raise AttributeError from calling timed_out.is_set().
+        proc = fake_process(b"safe-content", code=0)
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc):
+            result = read_index_blob(self.context, self.entry)
+        self.assertEqual((result.status, result.content), ("read", b"safe-content"))
+        proc.wait.assert_called()
+        self.assertTrue(proc.stdout.closed)
+
     def test_oversize_skips_without_retaining_prefix(self):
         proc = fake_process(b"synthetic-fixture", running=True)
         with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc):
