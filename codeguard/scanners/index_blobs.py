@@ -149,10 +149,13 @@ def _read_index_output(root) -> bytes:
             # Never poll() before killpg(): poll() can reap the leader,
             # allowing its PGID to be recycled while descendants remain.
             # Signal the isolated group first, then reap the direct child.
-            terminate_group = isinstance(process.pid, int)
-            if terminate_group:
+            try:
+                child_pid = process.pid
+            except (OSError, ValueError, RuntimeError, TypeError, subprocess.SubprocessError):
+                child_pid = None
+            if isinstance(child_pid, int) and child_pid > 0:
                 try:
-                    os.killpg(process.pid, signal.SIGKILL)
+                    os.killpg(child_pid, signal.SIGKILL)
                 except (OSError, ValueError, RuntimeError, TypeError):
                     pass
             try:
