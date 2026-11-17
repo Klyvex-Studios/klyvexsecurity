@@ -129,7 +129,10 @@ def _read_index_output(root) -> bytes:
                 except (OSError, ChildProcessError):
                     raise CodeGuardError("Unable to enumerate local Git-index objects.") from None
                 if result is not None:
-                    if result.si_code != os.CLD_EXITED or result.si_status != 0:
+                    # Malformed or partial waitid results must fail closed.
+                    # Do not leak an AttributeError from an unexpected OS adapter.
+                    if (getattr(result, "si_code", None) != os.CLD_EXITED
+                            or getattr(result, "si_status", None) != 0):
                         raise CodeGuardError("Unable to enumerate local Git-index objects.")
                     break
                 remaining = deadline - time.monotonic()
