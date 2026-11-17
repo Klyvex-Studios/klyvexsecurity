@@ -64,7 +64,7 @@ def _read_index_output(root) -> bytes:
         if running:
             try:
                 process.kill()
-            except (OSError, ValueError, RuntimeError, TypeError):
+            except (OSError, ValueError, RuntimeError, TypeError, subprocess.SubprocessError):
                 pass
 
     def read_output():
@@ -173,7 +173,7 @@ def _read_index_output(root) -> bytes:
                     pass
             try:
                 process.kill()
-            except (OSError, ValueError, RuntimeError, TypeError):
+            except (OSError, ValueError, RuntimeError, TypeError, subprocess.SubprocessError):
                 pass
         else:
             terminate()
