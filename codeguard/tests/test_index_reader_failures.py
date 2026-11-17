@@ -29,6 +29,41 @@ class IndexReaderFailureTests(unittest.TestCase):
         self.assertIsNone(caught.exception.__cause__)
         self.assertTrue(caught.exception.__suppress_context__)
 
+    def test_reader_event_signal_failure_is_contained(self):
+        # Run the reader synchronously to deterministically exercise the
+        # worker's finally block without racing a real background thread.
+        from unittest.mock import Mock
+
+        process = Mock()
+        process.pid = 12345
+        process.stdout.read.return_value = b""
+        event = Mock()
+        event.set.side_effect = RuntimeError("PRIVATE_EVENT_SIGNAL")
+        event.wait.return_value = False
+
+        class InlineThread:
+            def __init__(self, *, target, daemon):
+                self.target = target
+
+            def start(self):
+                self.target()
+
+        with patch("codeguard.scanners.index_blobs.threading.Event",
+                   return_value=event), \
+             patch("codeguard.scanners.index_blobs.threading.Thread",
+                   InlineThread), \
+             patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                   return_value=process), \
+             patch("codeguard.scanners.index_blobs.os.killpg"):
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(".")
+        self.assertEqual(str(caught.exception),
+                         "Unable to enumerate local Git-index objects.")
+        self.assertNotIn("PRIVATE_EVENT_SIGNAL", str(caught.exception))
+        self.assertIsNone(caught.exception.__cause__)
+        event.set.assert_called_once()
+        process.wait.assert_called()
+
     def test_unavailable_git_is_sanitized(self):
         with patch("codeguard.scanners.index_blobs.subprocess.Popen",
                    side_effect=OSError("SYNTHETIC_PRIVATE_MARKER")):
