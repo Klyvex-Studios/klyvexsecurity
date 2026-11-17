@@ -78,8 +78,9 @@ def read_index_blob(
     try:
         timer = threading.Timer(GIT_TIMEOUT_SECONDS, on_timeout)
         timer.daemon = True
-        timer.start()
+        # A partially started timer may raise after scheduling its callback.
         timer_started = True
+        timer.start()
         if process.stdout is None:
             raise CodeGuardError("Unable to read local Git-index blob.")
         output = process.stdout.read(max_bytes + 1)
