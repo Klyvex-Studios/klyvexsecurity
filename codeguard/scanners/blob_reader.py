@@ -54,7 +54,11 @@ def read_index_blob(
         # The deadline is authoritative even if process-state inspection fails.
         # A failed poll must not terminate the watchdog thread without trying
         # to stop the child, leaving the main thread blocked in stdout.read().
-        expired.set()
+        try:
+            expired.set()
+        except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+            # A broken event must not prevent watchdog child termination.
+            pass
         try:
             running = process.poll() is None
         except (OSError, ValueError, TypeError, RuntimeError):
