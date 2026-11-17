@@ -74,6 +74,25 @@ class IndexReaderFailureTests(unittest.TestCase):
         process.wait.assert_called()
         process.stdout.close.assert_called_once()
 
+    def test_subprocess_stream_failure_is_sanitized_and_reaped(self):
+        from unittest.mock import Mock
+
+        process = Mock()
+        process.pid = 12345
+        process.stdout.read.side_effect = subprocess.SubprocessError(
+            "SYNTHETIC_STREAM_SECRET"
+        )
+        with patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                   return_value=process), \
+             patch("codeguard.scanners.index_blobs.os.killpg"):
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(".")
+        self.assertEqual(str(caught.exception),
+                         "Unable to enumerate local Git-index objects.")
+        self.assertNotIn("SYNTHETIC_STREAM_SECRET", str(caught.exception))
+        self.assertIsNone(caught.exception.__cause__)
+        process.wait.assert_called()
+
     def test_thread_start_argument_errors_are_sanitized_and_child_cleaned(self):
         from unittest.mock import Mock
 
