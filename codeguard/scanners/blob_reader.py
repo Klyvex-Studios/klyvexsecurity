@@ -50,13 +50,14 @@ def read_index_blob(
     except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
         raise CodeGuardError("Unable to read local Git-index blob.") from None
 
-    timed_out = threading.Event()
+    timed_out = False
 
     def on_timeout() -> None:
+        nonlocal timed_out
         # The deadline is authoritative even if process-state inspection fails.
         # A failed poll must not terminate the watchdog thread without trying
         # to stop the child, leaving the main thread blocked in stdout.read().
-        timed_out.set()
+        timed_out = True
         try:
             expired.set()
         except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
@@ -86,7 +87,7 @@ def read_index_blob(
         if not isinstance(output, bytes):
             raise CodeGuardError("Unable to read local Git-index blob.")
         if len(output) > max_bytes:
-            if timed_out.is_set() or expired.is_set():
+            if timed_out or expired.is_set():
                 raise CodeGuardError("Unable to read local Git-index blob.")
             return BlobRead(status="oversize", content=None)
         process.wait(timeout=GIT_TIMEOUT_SECONDS)
