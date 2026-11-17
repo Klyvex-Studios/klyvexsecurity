@@ -85,9 +85,9 @@ class IndexReaderFailureTests(unittest.TestCase):
         type(process).pid = PropertyMock(side_effect=OSError("SYNTHETIC_PID_SECRET"))
         try:
             with patch("codeguard.scanners.index_blobs.subprocess.Popen",
-                       return_value=process), \\
+                       return_value=process), \
                  patch("codeguard.scanners.index_blobs.threading.Thread.start",
-                       side_effect=RuntimeError("SYNTHETIC_START_SECRET")), \\
+                       side_effect=RuntimeError("SYNTHETIC_START_SECRET")), \
                  patch("codeguard.scanners.index_blobs.os.killpg") as kill_group:
                 with self.assertRaises(CodeGuardError) as caught:
                     _read_index_output(".")
