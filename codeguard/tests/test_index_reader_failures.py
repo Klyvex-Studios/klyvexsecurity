@@ -295,6 +295,32 @@ class IndexReaderFailureTests(unittest.TestCase):
                          "Unable to enumerate local Git-index objects.")
         process.wait.assert_called()
 
+    def test_waitid_child_disappears_fails_closed_and_reaps(self):
+        # A competing reaper or damaged waitid adapter may report ECHILD.
+        # Never interpret that as a successful Git exit or expose OS details.
+        from unittest.mock import Mock
+
+        process = Mock()
+        process.pid = 12345
+        process.returncode = None
+        process.stdout.read.return_value = b""
+        with patch("codeguard.scanners.index_blobs.os.name", "posix"), \
+             patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                   return_value=process), \
+             patch("codeguard.scanners.index_blobs.os.waitid",
+                   side_effect=ChildProcessError("PRIVATE_CHILD_STATUS")), \
+             patch("codeguard.scanners.index_blobs.os.killpg") as kill_group:
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(".")
+        self.assertEqual(str(caught.exception),
+                         "Unable to enumerate local Git-index objects.")
+        self.assertNotIn("PRIVATE_CHILD_STATUS", str(caught.exception))
+        self.assertIsNone(caught.exception.__cause__)
+        self.assertTrue(caught.exception.__suppress_context__)
+        kill_group.assert_called()
+        process.wait.assert_called()
+        process.stdout.close.assert_called_once()
+
     def test_signaled_waitid_result_never_authorizes_success(self):
         # A signal termination with a zero synthetic status is not a clean
         # Git exit. Verify both fields, not si_status alone.
