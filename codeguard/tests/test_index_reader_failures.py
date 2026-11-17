@@ -98,6 +98,26 @@ class IndexReaderFailureTests(unittest.TestCase):
         process.wait.assert_called()
         process.stdout.close.assert_called_once()
 
+    def test_reap_subprocess_error_does_not_mask_sanitized_start_failure(self):
+        from unittest.mock import Mock
+
+        process = Mock()
+        process.pid = 12345
+        process.wait.side_effect = subprocess.SubprocessError("SYNTHETIC_REAP_SECRET")
+        with patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                   return_value=process), \
+             patch("codeguard.scanners.index_blobs.threading.Thread.start",
+                   side_effect=RuntimeError("SYNTHETIC_START_SECRET")), \
+             patch("codeguard.scanners.index_blobs.os.killpg"):
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(".")
+        self.assertEqual(str(caught.exception),
+                         "Unable to enumerate local Git-index objects.")
+        self.assertIsNone(caught.exception.__cause__)
+        self.assertTrue(caught.exception.__suppress_context__)
+        process.wait.assert_called()
+        process.stdout.close.assert_called_once()
+
     def test_monotonic_clock_failure_reaps_child_and_sanitizes_error(self):
         from unittest.mock import Mock
 
