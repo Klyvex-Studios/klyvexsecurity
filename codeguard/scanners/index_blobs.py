@@ -178,14 +178,18 @@ def _read_index_output(root) -> bytes:
             stdout = process.stdout
         except (OSError, ValueError, RuntimeError, TypeError, subprocess.SubprocessError):
             stdout = None
-        if stdout is not None and (finished.is_set() or not reader_started):
+        if stdout is not None:
+            # A broken synchronization primitive must not mask the original
+            # scanner failure during best-effort descriptor cleanup.
             try:
-                stdout.close()
-            except (OSError, ValueError, RuntimeError, TypeError, subprocess.SubprocessError):
-                # Cleanup is best effort: a broken close must not mask an
-                # earlier sanitized error or turn a successful bounded read
-                # into a false scanner failure. The child has been reaped.
-                pass
+                reader_finished = finished.is_set()
+            except (OSError, ValueError, RuntimeError, TypeError):
+                reader_finished = False
+            if reader_finished or not reader_started:
+                try:
+                    stdout.close()
+                except (OSError, ValueError, RuntimeError, TypeError, subprocess.SubprocessError):
+                    pass
 
 
 def regular_index_blobs(context: ScanContext, *, staged_only: bool = False) -> tuple[IndexBlob, ...]:
