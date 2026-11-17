@@ -273,6 +273,26 @@ class IndexReaderFailureTests(unittest.TestCase):
         kill_group.assert_not_called()
         process.wait.assert_called()
 
+    def test_incomplete_waitid_result_fails_closed_and_reaps(self):
+        # A partial OS waitid result must not leak AttributeError or
+        # accidentally authorize a successful inventory.
+        from unittest.mock import Mock
+
+        process = Mock()
+        process.pid = 12345
+        process.returncode = None
+        process.stdout.read.return_value = b""
+        with patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                   return_value=process), \
+             patch("codeguard.scanners.index_blobs.os.waitid",
+                   return_value=object()), \
+             patch("codeguard.scanners.index_blobs.os.killpg"):
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(".")
+        self.assertEqual(str(caught.exception),
+                         "Unable to enumerate local Git-index objects.")
+        process.wait.assert_called()
+
     def test_stdout_accessor_failure_does_not_mask_start_error(self):
         from unittest.mock import Mock, PropertyMock
 
