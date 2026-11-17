@@ -102,6 +102,30 @@ class IndexReaderFailureTests(unittest.TestCase):
         finally:
             del type(process).pid
 
+    def test_stdout_accessor_failure_does_not_mask_start_error(self):
+        from unittest.mock import Mock, PropertyMock
+
+        process = Mock()
+        process.pid = 12345
+        type(process).stdout = PropertyMock(
+            side_effect=OSError("SYNTHETIC_STDOUT_SECRET")
+        )
+        try:
+            with patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                       return_value=process), \
+                 patch("codeguard.scanners.index_blobs.threading.Thread.start",
+                       side_effect=RuntimeError("SYNTHETIC_START_SECRET")), \
+                 patch("codeguard.scanners.index_blobs.os.killpg"):
+                with self.assertRaises(CodeGuardError) as caught:
+                    _read_index_output(".")
+            self.assertEqual(str(caught.exception),
+                             "Unable to enumerate local Git-index objects.")
+            self.assertIsNone(caught.exception.__cause__)
+            self.assertTrue(caught.exception.__suppress_context__)
+            process.wait.assert_called()
+        finally:
+            del type(process).stdout
+
     def test_pipe_close_failure_does_not_mask_thread_start_error(self):
         from unittest.mock import Mock
 
