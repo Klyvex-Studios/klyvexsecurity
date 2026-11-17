@@ -12,6 +12,28 @@ from codeguard.scanners.index_blobs import _read_index_output, regular_index_blo
 
 
 class IndexReaderFailureTests(unittest.TestCase):
+    def test_non_posix_poll_subprocess_error_preserves_start_failure(self):
+        # On non-POSIX hosts, a broken poll() must not replace the original
+        # sanitized thread-start failure or prevent direct-child cleanup.
+        from unittest.mock import Mock
+
+        process = Mock()
+        process.poll.side_effect = subprocess.SubprocessError("PRIVATE_POLL_DETAIL")
+        with patch("codeguard.scanners.index_blobs.os.name", "nt"), \\
+             patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                   return_value=process), \\
+             patch("codeguard.scanners.index_blobs.threading.Thread.start",
+                   side_effect=RuntimeError("PRIVATE_START_DETAIL")):
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(".")
+        self.assertEqual(str(caught.exception),
+                         "Unable to enumerate local Git-index objects.")
+        self.assertIsNone(caught.exception.__cause__)
+        self.assertTrue(caught.exception.__suppress_context__)
+        process.kill.assert_called_once()
+        process.wait.assert_called()
+        process.stdout.close.assert_called_once()
+
     def test_subprocess_kill_failure_does_not_mask_original_error(self):
         from unittest.mock import Mock
 
