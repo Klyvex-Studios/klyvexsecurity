@@ -225,7 +225,8 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         proc.kill.assert_called_once_with()
         proc.wait.assert_called_once_with(timeout=10)
         self.assertTrue(proc.stdout.closed)
-        timer.return_value.cancel.assert_not_called()
+        # start() may have scheduled the callback before raising; cancel it.
+        timer.return_value.cancel.assert_called_once_with()
 
     def test_cleanup_poll_and_close_failures_preserve_sanitized_error(self):
         # An already-failing read must not expose private process diagnostics
