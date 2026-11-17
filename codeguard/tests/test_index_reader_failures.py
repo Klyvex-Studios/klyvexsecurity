@@ -82,6 +82,7 @@ class IndexReaderFailureTests(unittest.TestCase):
         event = Mock()
         event.set.side_effect = RuntimeError("PRIVATE_EVENT_SIGNAL")
         event.wait.return_value = False
+        event.is_set.return_value = False
 
         class InlineThread:
             def __init__(self, *, target, daemon):
@@ -105,6 +106,7 @@ class IndexReaderFailureTests(unittest.TestCase):
         self.assertIsNone(caught.exception.__cause__)
         event.set.assert_called_once()
         process.wait.assert_called()
+        process.stdout.close.assert_called_once()
 
     def test_unavailable_git_is_sanitized(self):
         with patch("codeguard.scanners.index_blobs.subprocess.Popen",
