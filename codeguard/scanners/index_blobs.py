@@ -153,7 +153,8 @@ def _read_index_output(root) -> bytes:
                 child_pid = process.pid
             except (OSError, ValueError, RuntimeError, TypeError, subprocess.SubprocessError):
                 child_pid = None
-            if isinstance(child_pid, int) and child_pid > 0:
+            # bool is an int subclass, but never a valid child process identifier.
+            if type(child_pid) is int and child_pid > 0:
                 try:
                     os.killpg(child_pid, signal.SIGKILL)
                 except (OSError, ValueError, RuntimeError, TypeError):
