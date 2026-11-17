@@ -59,7 +59,9 @@ def _read_index_output(root) -> bytes:
                 pass
         try:
             running = process.poll() is None
-        except (OSError, ValueError, RuntimeError, TypeError):
+        except (OSError, ValueError, RuntimeError, TypeError, subprocess.SubprocessError):
+            # A broken poll() must not mask the original scanner error.
+            # Assume the child may still be running and attempt termination.
             running = True
         if running:
             try:
