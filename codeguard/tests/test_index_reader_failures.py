@@ -39,6 +39,19 @@ class IndexReaderFailureTests(unittest.TestCase):
         self.assertIsNone(caught.exception.__cause__)
         self.assertTrue(caught.exception.__suppress_context__)
 
+    def test_subprocess_launcher_error_is_sanitized(self):
+        # Popen may raise a SubprocessError rather than OSError. Never leak
+        # launcher details or allow an unhandled traceback from the scanner.
+        with patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                   side_effect=subprocess.SubprocessError("SYNTHETIC_LAUNCH_SECRET")):
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(".")
+        self.assertEqual(str(caught.exception),
+                         "Unable to enumerate local Git-index objects.")
+        self.assertNotIn("SYNTHETIC_LAUNCH_SECRET", str(caught.exception))
+        self.assertIsNone(caught.exception.__cause__)
+        self.assertTrue(caught.exception.__suppress_context__)
+
     def test_thread_start_argument_errors_are_sanitized_and_child_cleaned(self):
         from unittest.mock import Mock
 
