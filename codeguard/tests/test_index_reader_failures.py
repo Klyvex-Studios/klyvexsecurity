@@ -195,6 +195,42 @@ class IndexReaderFailureTests(unittest.TestCase):
         process.kill.assert_called()
         process.wait.assert_called()
 
+    def test_invalid_pid_never_reaches_posix_waitid(self):
+        # A corrupt Popen handle must not allow waitid(P_PID, True) to
+        # inspect PID 1; the cleanup path already rejects boolean PGIDs.
+        from unittest.mock import Mock
+
+        process = Mock()
+        process.pid = True
+        process.returncode = None
+        process.stdout.read.return_value = b""
+        event = Mock()
+        event.wait.return_value = True
+
+        class InlineThread:
+            def __init__(self, *, target, daemon):
+                self.target = target
+
+            def start(self):
+                self.target()
+
+        with patch("codeguard.scanners.index_blobs.os.name", "posix"), \
+             patch("codeguard.scanners.index_blobs.threading.Event",
+                   return_value=event), \
+             patch("codeguard.scanners.index_blobs.threading.Thread",
+                   InlineThread), \
+             patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                   return_value=process), \
+             patch("codeguard.scanners.index_blobs.os.waitid") as waitid, \
+             patch("codeguard.scanners.index_blobs.os.killpg") as kill_group:
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(".")
+        self.assertEqual(str(caught.exception),
+                         "Unable to enumerate local Git-index objects.")
+        waitid.assert_not_called()
+        kill_group.assert_not_called()
+        process.wait.assert_called()
+
     def test_stdout_accessor_failure_does_not_mask_start_error(self):
         from unittest.mock import Mock, PropertyMock
 
