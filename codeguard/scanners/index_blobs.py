@@ -31,6 +31,7 @@ def _read_index_output(root) -> bytes:
         finished = threading.Event()
         output_or_error = []
         reader_started = False
+        reader_completed = False
     except (OSError, ValueError, TypeError, RuntimeError):
         raise CodeGuardError("Unable to enumerate local Git-index objects.") from None
 
@@ -70,6 +71,7 @@ def _read_index_output(root) -> bytes:
                 pass
 
     def read_output():
+        nonlocal reader_completed
         try:
             if process.stdout is None:
                 raise OSError("Missing subprocess stdout")
@@ -79,6 +81,9 @@ def _read_index_output(root) -> bytes:
             # errors; capture them instead of emitting an uncaught thread traceback.
             output_or_error.append(exc)
         finally:
+            # Record completion independently of a potentially broken Event.set().
+            # This lets cleanup close the pipe even if signaling fails.
+            reader_completed = True
             # A damaged synchronization primitive must not emit an unhandled
             # reader-thread traceback containing local implementation details.
             # The main thread's monotonic deadline still bounds the wait.
@@ -202,7 +207,7 @@ def _read_index_output(root) -> bytes:
                 reader_finished = finished.is_set()
             except (OSError, ValueError, RuntimeError, TypeError):
                 reader_finished = False
-            if reader_finished or not reader_started:
+            if reader_finished or reader_completed or not reader_started:
                 try:
                     stdout.close()
                 except (OSError, ValueError, RuntimeError, TypeError, subprocess.SubprocessError):
