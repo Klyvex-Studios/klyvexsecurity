@@ -228,6 +228,23 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         # start() may have scheduled the callback before raising; cancel it.
         timer.return_value.cancel.assert_called_once_with()
 
+    def test_timer_cancel_failure_still_reaps_child_and_closes_pipe(self):
+        # A broken timer cancellation must not interrupt process cleanup.
+        proc = fake_process(b"private-fixture", running=True)
+        proc.stdout = Mock()
+        proc.stdout.read.side_effect = OSError("PRIVATE_READ_MARKER")
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc):
+            with patch("codeguard.scanners.blob_reader.threading.Timer") as timer:
+                timer.return_value.cancel.side_effect = RuntimeError("PRIVATE_CANCEL_MARKER")
+                with self.assertRaises(CodeGuardError) as caught:
+                    read_index_blob(self.context, self.entry)
+        self.assertEqual(str(caught.exception), "Unable to read local Git-index blob.")
+        self.assertNotIn("PRIVATE_CANCEL_MARKER", str(caught.exception))
+        timer.return_value.cancel.assert_called_once()
+        proc.kill.assert_called_once()
+        proc.wait.assert_called_once_with(timeout=10)
+        proc.stdout.close.assert_called_once()
+
     def test_cleanup_poll_and_close_failures_preserve_sanitized_error(self):
         # An already-failing read must not expose private process diagnostics
         # if both poll() and stdout.close() also fail during cleanup.
