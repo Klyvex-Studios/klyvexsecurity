@@ -77,7 +77,13 @@ def _read_index_output(root) -> bytes:
             # errors; capture them instead of emitting an uncaught thread traceback.
             output_or_error.append(exc)
         finally:
-            finished.set()
+            # A damaged synchronization primitive must not emit an unhandled
+            # reader-thread traceback containing local implementation details.
+            # The main thread's monotonic deadline still bounds the wait.
+            try:
+                finished.set()
+            except (OSError, ValueError, RuntimeError, TypeError):
+                pass
 
     try:
         # Clock failures after Popen must enter the same subprocess cleanup path.
