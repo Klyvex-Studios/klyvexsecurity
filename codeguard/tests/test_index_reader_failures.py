@@ -295,6 +295,33 @@ class IndexReaderFailureTests(unittest.TestCase):
                          "Unable to enumerate local Git-index objects.")
         process.wait.assert_called()
 
+    def test_signaled_waitid_result_never_authorizes_success(self):
+        # A signal termination with a zero synthetic status is not a clean
+        # Git exit. Verify both fields, not si_status alone.
+        from unittest.mock import Mock
+
+        process = Mock()
+        process.pid = 12345
+        process.returncode = None
+        process.stdout.read.return_value = b""
+        status = Mock(si_code=1, si_status=0)
+        with patch("codeguard.scanners.index_blobs.os.name", "posix"), \
+             patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                   return_value=process), \
+             patch("codeguard.scanners.index_blobs.os.waitid",
+                   return_value=status), \
+             patch("codeguard.scanners.index_blobs.os.killpg"):
+            # Use the actual platform constant rather than assuming numeric
+            # CLD_EXITED values are portable.
+            with patch("codeguard.scanners.index_blobs.os.CLD_EXITED", 99):
+                with self.assertRaises(CodeGuardError) as caught:
+                    _read_index_output(".")
+        self.assertEqual(str(caught.exception),
+                         "Unable to enumerate local Git-index objects.")
+        self.assertIsNone(caught.exception.__cause__)
+        process.wait.assert_called()
+        process.stdout.close.assert_called_once()
+
     def test_stdout_accessor_failure_does_not_mask_start_error(self):
         from unittest.mock import Mock, PropertyMock
 
