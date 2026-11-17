@@ -38,7 +38,7 @@ def read_index_blob(
     # never leave a child process outside the cleanup scope.
     try:
         expired = threading.Event()
-    except (OSError, ValueError, TypeError, RuntimeError):
+    except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
         raise CodeGuardError("Unable to read local Git-index blob.") from None
     try:
         process = subprocess.Popen(
@@ -47,7 +47,7 @@ def read_index_blob(
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
         )
-    except (OSError, ValueError, TypeError, RuntimeError):
+    except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
         raise CodeGuardError("Unable to read local Git-index blob.") from None
 
     def on_timeout() -> None:
@@ -61,12 +61,12 @@ def read_index_blob(
             pass
         try:
             running = process.poll() is None
-        except (OSError, ValueError, TypeError, RuntimeError):
+        except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
             running = True
         if running:
             try:
                 process.kill()
-            except (OSError, ValueError, TypeError, RuntimeError):
+            except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
                 pass
 
     timer = None
@@ -90,13 +90,13 @@ def read_index_blob(
         if expired.is_set() or process.returncode != 0:
             raise CodeGuardError("Unable to read local Git-index blob.")
         return BlobRead(status="read", content=output)
-    except (OSError, ValueError, TypeError, RuntimeError, subprocess.TimeoutExpired):
+    except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
         raise CodeGuardError("Unable to read local Git-index blob.") from None
     finally:
         if timer_started:
             try:
                 timer.cancel()
-            except (RuntimeError, ValueError, OSError):
+            except (RuntimeError, ValueError, OSError, subprocess.SubprocessError):
                 # Timer cancellation is best-effort: never skip Git child
                 # termination, bounded reaping, or pipe cleanup on failure.
                 pass
@@ -104,21 +104,21 @@ def read_index_blob(
         # replace the sanitized scanner failure with an internal exception.
         try:
             running = process.poll() is None
-        except (OSError, ValueError, TypeError, RuntimeError):
+        except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
             running = True
         if running:
             try:
                 process.kill()
-            except (OSError, ValueError, TypeError, RuntimeError):
+            except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
                 pass
         # Reap exited children too: poll() is not guaranteed to have reaped
         # synthetic process handles, and a bounded wait avoids zombie leaks.
         try:
             process.wait(timeout=GIT_TIMEOUT_SECONDS)
-        except (subprocess.TimeoutExpired, OSError, ValueError, TypeError, RuntimeError):
+        except (subprocess.SubprocessError, OSError, ValueError, TypeError, RuntimeError):
             pass
         if process.stdout is not None:
             try:
                 process.stdout.close()
-            except (OSError, ValueError, TypeError, RuntimeError):
+            except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
                 pass
