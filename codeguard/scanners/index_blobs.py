@@ -131,7 +131,7 @@ def _read_index_output(root) -> bytes:
             if process.returncode != 0:
                 raise CodeGuardError("Unable to enumerate local Git-index objects.")
         return output
-    except (RuntimeError, OSError, ValueError, TypeError) as exc:
+    except (RuntimeError, OSError, ValueError, TypeError, subprocess.SubprocessError) as exc:
         # Thread startup or process APIs can raise argument/state errors;
         # suppress exception chaining to avoid leaking local OS details in
         # traceback output while the finally block terminates the Git child.
