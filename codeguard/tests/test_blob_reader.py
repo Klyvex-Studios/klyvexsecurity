@@ -71,6 +71,13 @@ class BlobReaderBoundaryTests(unittest.TestCase):
                 read_index_blob(self.context, IndexBlob(b"x", "not-an-oid"))
             with self.assertRaises(CodeGuardError):
                 read_index_blob(self.context, IndexBlob(b"x", None))
+            # SHA-256 repositories use 64-character OIDs, but uppercase,
+            # shell metacharacters, and trailing newlines must be rejected
+            # before launching Git (never interpolate an untrusted OID).
+            for invalid_oid in ("A" * 40, "A" * 64, "a" * 39 + ";",
+                                "a" * 40 + "\n", "a" * 63 + "g"):
+                with self.subTest(oid=invalid_oid), self.assertRaises(CodeGuardError):
+                    read_index_blob(self.context, IndexBlob(b"x", invalid_oid))
             popen.assert_not_called()
 
     def test_non_git_context_fails_closed(self):
