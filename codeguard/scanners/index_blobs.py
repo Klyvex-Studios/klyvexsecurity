@@ -106,6 +106,12 @@ def _read_index_output(root) -> bytes:
         if remaining <= 0:
             raise CodeGuardError("Unable to enumerate local Git-index objects.")
         if os.name == "posix" and process.returncode is None:
+            # Reject invalid or synthetic PIDs before waitid(P_PID, ...).
+            # In particular bool is an int subclass, but True means PID 1.
+            # Never inspect a different child if the process handle is corrupt.
+            child_pid = process.pid
+            if type(child_pid) is not int or child_pid <= 0:
+                raise CodeGuardError("Unable to enumerate local Git-index objects.")
             # Do not reap the session/group leader before the finally block
             # signals its isolated process group. Otherwise the PGID can be
             # recycled and killpg() may target an unrelated process group.
@@ -116,7 +122,7 @@ def _read_index_output(root) -> bytes:
             while True:
                 try:
                     result = os.waitid(
-                        os.P_PID, process.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT
+                        os.P_PID, child_pid, os.WEXITED | os.WNOHANG | os.WNOWAIT
                     )
                 except (OSError, ChildProcessError):
                     raise CodeGuardError("Unable to enumerate local Git-index objects.") from None
