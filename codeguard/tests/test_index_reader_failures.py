@@ -19,9 +19,9 @@ class IndexReaderFailureTests(unittest.TestCase):
 
         process = Mock()
         process.poll.side_effect = subprocess.SubprocessError("PRIVATE_POLL_DETAIL")
-        with patch("codeguard.scanners.index_blobs.os.name", "nt"), \\
+        with patch("codeguard.scanners.index_blobs.os.name", "nt"), \
              patch("codeguard.scanners.index_blobs.subprocess.Popen",
-                   return_value=process), \\
+                   return_value=process), \
              patch("codeguard.scanners.index_blobs.threading.Thread.start",
                    side_effect=RuntimeError("PRIVATE_START_DETAIL")):
             with self.assertRaises(CodeGuardError) as caught:
