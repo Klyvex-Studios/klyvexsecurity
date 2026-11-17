@@ -216,6 +216,23 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         proc.kill.assert_called()
         proc.stdout.close.assert_called()
 
+    def test_subprocess_error_during_wait_and_cleanup_is_sanitized(self):
+        # SubprocessError is broader than TimeoutExpired; broken handles
+        # must never leak private details or skip bounded cleanup.
+        proc = fake_process(b"synthetic-private-content", running=True)
+        proc.wait.side_effect = subprocess.SubprocessError("PRIVATE_WAIT_MARKER")
+        proc.poll.side_effect = subprocess.SubprocessError("PRIVATE_POLL_MARKER")
+        proc.kill.side_effect = subprocess.SubprocessError("PRIVATE_KILL_MARKER")
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc):
+            with self.assertRaises(CodeGuardError) as caught:
+                read_index_blob(self.context, self.entry)
+        self.assertEqual(str(caught.exception), "Unable to read local Git-index blob.")
+        self.assertIsNone(caught.exception.__cause__)
+        self.assertTrue(caught.exception.__suppress_context__)
+        proc.kill.assert_called()
+        proc.wait.assert_called()
+        self.assertTrue(proc.stdout.closed)
+
     def test_failed_kill_does_not_allow_unbounded_reap(self):
         proc = fake_process(b"", running=True)
         proc.stdout = Mock()
