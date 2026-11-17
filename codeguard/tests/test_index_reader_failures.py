@@ -102,6 +102,23 @@ class IndexReaderFailureTests(unittest.TestCase):
         finally:
             del type(process).pid
 
+    def test_boolean_pid_never_targets_process_group(self):
+        # bool subclasses int; killpg(True, ...) could signal PGID 1.
+        from unittest.mock import Mock
+
+        process = Mock()
+        process.pid = True
+        with patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                   return_value=process), \
+             patch("codeguard.scanners.index_blobs.threading.Thread.start",
+                   side_effect=RuntimeError("SYNTHETIC_START_SECRET")), \
+             patch("codeguard.scanners.index_blobs.os.killpg") as kill_group:
+            with self.assertRaises(CodeGuardError):
+                _read_index_output(".")
+        kill_group.assert_not_called()
+        process.kill.assert_called()
+        process.wait.assert_called()
+
     def test_stdout_accessor_failure_does_not_mask_start_error(self):
         from unittest.mock import Mock, PropertyMock
 
