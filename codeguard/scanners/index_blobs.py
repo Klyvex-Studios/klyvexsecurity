@@ -173,10 +173,14 @@ def _read_index_output(root) -> bytes:
         # A failed Thread.start() leaves no reader to signal finished; close
         # its pipe anyway so repeated launch failures do not leak descriptors.
         # Never close a pipe while a successfully started reader is active.
-        if process.stdout is not None and (finished.is_set() or not reader_started):
+        try:
+            stdout = process.stdout
+        except (OSError, ValueError, RuntimeError, TypeError, subprocess.SubprocessError):
+            stdout = None
+        if stdout is not None and (finished.is_set() or not reader_started):
             try:
-                process.stdout.close()
-            except (OSError, ValueError, RuntimeError, TypeError):
+                stdout.close()
+            except (OSError, ValueError, RuntimeError, TypeError, subprocess.SubprocessError):
                 # Cleanup is best effort: a broken close must not mask an
                 # earlier sanitized error or turn a successful bounded read
                 # into a false scanner failure. The child has been reaped.
