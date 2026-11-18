@@ -22,9 +22,9 @@ class IndexReaderFailureTests(unittest.TestCase):
             side_effect=OSError("PRIVATE_PID_DETAIL")
         )
         try:
-            with patch("codeguard.scanners.index_blobs.os.name", "nt"), \\
+            with patch("codeguard.scanners.index_blobs.os.name", "nt"), \
                  patch("codeguard.scanners.index_blobs.subprocess.Popen",
-                       return_value=process), \\
+                       return_value=process), \
                  patch("codeguard.scanners.index_blobs.threading.Thread.start",
                        side_effect=RuntimeError("PRIVATE_START_DETAIL")):
                 with self.assertRaises(CodeGuardError) as caught:
