@@ -52,7 +52,6 @@ def read_index_blob(
         raise CodeGuardError("Unable to read local Git-index blob.") from None
 
     # A delayed watchdog callback must never extend the read deadline.
-    deadline = time.monotonic() + GIT_TIMEOUT_SECONDS
     timed_out = False
 
     def on_timeout() -> None:
@@ -79,6 +78,8 @@ def read_index_blob(
     timer = None
     timer_started = False
     try:
+        # Clock failures after Popen must enter cleanup, not strand Git.
+        deadline = time.monotonic() + GIT_TIMEOUT_SECONDS
         timer = threading.Timer(GIT_TIMEOUT_SECONDS, on_timeout)
         timer.daemon = True
         # A partially started timer may raise after scheduling its callback.

@@ -364,6 +364,22 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         proc.kill.assert_called_once_with()
         self.assertTrue(proc.stdout.closed)
 
+    def test_clock_failure_after_spawn_reaps_child_and_sanitizes(self):
+        # A broken monotonic clock must not escape before the finally block.
+        proc = fake_process(b"", running=True)
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen",
+                   return_value=proc), \
+             patch("codeguard.scanners.blob_reader.time.monotonic",
+                   side_effect=RuntimeError("PRIVATE_CLOCK_DETAIL")):
+            with self.assertRaises(CodeGuardError) as caught:
+                read_index_blob(self.context, self.entry)
+        self.assertEqual(str(caught.exception),
+                         "Unable to read local Git-index blob.")
+        self.assertIsNone(caught.exception.__cause__)
+        proc.kill.assert_called()
+        proc.wait.assert_called()
+        proc.stdout.close.assert_called_once()
+
     def test_timeout_kills_and_fails_closed(self):
         proc = fake_process(b"", code=-9, running=True)
 
