@@ -181,6 +181,41 @@ class IndexReaderFailureTests(unittest.TestCase):
         self.assertIsNone(caught.exception.__cause__)
         self.assertTrue(caught.exception.__suppress_context__)
 
+    def test_event_set_attribute_error_is_contained(self):
+        # A broken completion signal must not emit a worker traceback or
+        # authorize an index result, even when the reader finishes inline.
+        from unittest.mock import Mock
+
+        process = Mock()
+        process.pid = 12345
+        process.stdout.read.return_value = b""
+        event = Mock()
+        event.set.side_effect = AttributeError("PRIVATE_EVENT_SET")
+        event.wait.return_value = False
+
+        class InlineThread:
+            def __init__(self, *, target, daemon):
+                self.target = target
+
+            def start(self):
+                self.target()
+
+        with patch("codeguard.scanners.index_blobs.threading.Event",
+                   return_value=event), \
+             patch("codeguard.scanners.index_blobs.threading.Thread",
+                   InlineThread), \
+             patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                   return_value=process), \
+             patch("codeguard.scanners.index_blobs.os.killpg"):
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(".")
+        self.assertEqual(str(caught.exception),
+                         "Unable to enumerate local Git-index objects.")
+        self.assertNotIn("PRIVATE_EVENT_SET", str(caught.exception))
+        self.assertIsNone(caught.exception.__cause__)
+        process.wait.assert_called()
+        process.stdout.close.assert_called_once()
+
     def test_reader_event_signal_failure_is_contained(self):
         # Run the reader synchronously to deterministically exercise the
         # worker's finally block without racing a real background thread.
