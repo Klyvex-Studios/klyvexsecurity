@@ -679,5 +679,28 @@ class IndexReaderFailureTests(unittest.TestCase):
         finally:
             del type(process).pid
 
+    def test_partially_started_reader_keeps_pipe_open(self):
+        # Thread.start may schedule the worker before raising. Do not close
+        # stdout while that worker could still be reading from the pipe.
+        from unittest.mock import Mock
+
+        process = Mock()
+        process.pid = 12345
+        worker = Mock()
+        worker.start.side_effect = RuntimeError("PRIVATE_PARTIAL_START")
+        worker.is_alive.return_value = True
+        with patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                   return_value=process), \
+             patch("codeguard.scanners.index_blobs.threading.Thread",
+                   return_value=worker), \
+             patch("codeguard.scanners.index_blobs.os.killpg"):
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(".")
+        self.assertEqual(str(caught.exception),
+                         "Unable to enumerate local Git-index objects.")
+        self.assertIsNone(caught.exception.__cause__)
+        process.wait.assert_called()
+        process.stdout.close.assert_not_called()
+
 if __name__ == "__main__":
     unittest.main()
