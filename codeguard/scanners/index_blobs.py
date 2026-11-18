@@ -106,7 +106,11 @@ def _read_index_output(root) -> bytes:
         reader_started = True
         if not finished.wait(max(0.0, deadline - time.monotonic())):
             raise CodeGuardError("Unable to enumerate local Git-index objects.")
-        # An Event can be spuriously signaled or replaced by a broken adapter.\n        # Only the reader itself may authorize consumption of its output.\n        if not reader_completed:\n            raise CodeGuardError("Unable to enumerate local Git-index objects.")\n        if not output_or_error or isinstance(output_or_error[0], Exception):
+        # An Event can be spuriously signaled or replaced by a broken adapter.
+        # Only the reader itself may authorize consumption of its output.
+        if not reader_completed:
+            raise CodeGuardError("Unable to enumerate local Git-index objects.")
+        if not output_or_error or isinstance(output_or_error[0], Exception):
             raise CodeGuardError("Unable to enumerate local Git-index objects.")
         output = output_or_error[0]
         # A pipe must yield bytes. Fail closed on an unexpected stream type
