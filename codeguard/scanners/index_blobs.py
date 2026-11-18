@@ -115,7 +115,13 @@ def _read_index_output(root) -> bytes:
             except (RuntimeError, OSError, ValueError, TypeError):
                 pass  # Unknown worker state: do not close a possibly live pipe.
             raise
-        if not finished.wait(max(0.0, deadline - time.monotonic())):
+        # A defective Event adapter can raise while waiting; fail closed and
+        # let the protected finally block terminate and reap the Git child.
+        try:
+            signaled = finished.wait(max(0.0, deadline - time.monotonic()))
+        except (AttributeError, OSError, ValueError, RuntimeError, TypeError):
+            raise CodeGuardError("Unable to enumerate local Git-index objects.") from None
+        if not signaled:
             raise CodeGuardError("Unable to enumerate local Git-index objects.")
         # An Event can be spuriously signaled or replaced by a broken adapter.
         # Only the reader itself may authorize consumption of its output.
