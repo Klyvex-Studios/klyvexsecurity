@@ -12,6 +12,39 @@ from codeguard.scanners.index_blobs import _read_index_output, regular_index_blo
 
 
 class IndexReaderFailureTests(unittest.TestCase):
+    def test_spurious_completion_signal_cannot_authorize_unread_output(self):
+        # A broken synchronization primitive can claim completion before
+        # the reader has run. Never return bytes that the reader did not finish.
+        from unittest.mock import Mock
+
+        process = Mock()
+        process.pid = 12345
+        process.returncode = 0
+        event = Mock()
+        event.wait.return_value = True
+        event.is_set.return_value = True
+
+        class NeverRunThread:
+            def __init__(self, *, target, daemon):
+                self.target = target
+
+            def start(self):
+                pass
+
+        with patch("codeguard.scanners.index_blobs.threading.Event",
+                   return_value=event), \
+             patch("codeguard.scanners.index_blobs.threading.Thread",
+                   NeverRunThread), \
+             patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                   return_value=process), \
+             patch("codeguard.scanners.index_blobs.os.killpg"):
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(".")
+        self.assertEqual(str(caught.exception),
+                         "Unable to enumerate local Git-index objects.")
+        self.assertIsNone(caught.exception.__cause__)
+        process.wait.assert_called()
+
     def test_non_posix_pid_accessor_failure_preserves_start_error(self):
         # A damaged Popen.pid property must not mask the original thread
         # startup failure or prevent direct-child termination and reaping.
