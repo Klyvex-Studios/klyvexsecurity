@@ -51,9 +51,15 @@ def _read_index_output(root) -> bytes:
     # One monotonic deadline covers both stdout reading and child exit.
     # A descendant can inherit stdout after Git exits: never block indefinitely.
     def terminate():
-        if os.name == "posix" and isinstance(process.pid, int):
+        # A damaged Popen adapter may raise while exposing pid. Cleanup must
+        # remain best-effort and never mask the original sanitized failure.
+        try:
+            child_pid = process.pid
+        except (OSError, ValueError, RuntimeError, TypeError, subprocess.SubprocessError):
+            child_pid = None
+        if os.name == "posix" and type(child_pid) is int and child_pid > 0:
             try:
-                os.killpg(process.pid, signal.SIGKILL)
+                os.killpg(child_pid, signal.SIGKILL)
             except (OSError, ValueError, RuntimeError, TypeError):
                 # Broken process-group APIs must not override a sanitized
                 # reader failure or prevent direct-child cleanup.
