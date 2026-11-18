@@ -95,7 +95,7 @@ def _read_index_output(root) -> bytes:
             # The main thread's monotonic deadline still bounds the wait.
             try:
                 finished.set()
-            except (OSError, ValueError, RuntimeError, TypeError):
+            except (AttributeError, OSError, ValueError, RuntimeError, TypeError, subprocess.SubprocessError):
                 pass
 
     try:
