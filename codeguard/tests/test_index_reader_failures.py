@@ -753,6 +753,32 @@ class IndexReaderFailureTests(unittest.TestCase):
         finally:
             del type(process).pid
 
+    def test_stdout_close_attribute_error_preserves_start_failure(self):
+        # A malformed close descriptor must not mask a sanitized failure
+        # after the child has already been terminated and reaped.
+        from unittest.mock import Mock, PropertyMock
+
+        process = Mock()
+        process.pid = 12345
+        type(process.stdout).close = PropertyMock(
+            side_effect=AttributeError("PRIVATE_CLOSE_DESCRIPTOR")
+        )
+        try:
+            with patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                       return_value=process), \
+                 patch("codeguard.scanners.index_blobs.threading.Thread.start",
+                       side_effect=RuntimeError("PRIVATE_THREAD_START")), \
+                 patch("codeguard.scanners.index_blobs.os.killpg"):
+                with self.assertRaises(CodeGuardError) as caught:
+                    _read_index_output(".")
+            self.assertEqual(str(caught.exception),
+                             "Unable to enumerate local Git-index objects.")
+            self.assertIsNone(caught.exception.__cause__)
+            self.assertTrue(caught.exception.__suppress_context__)
+            process.wait.assert_called()
+        finally:
+            del type(process.stdout).close
+
     def test_partially_started_reader_keeps_pipe_open(self):
         # Thread.start may schedule the worker before raising. Do not close
         # stdout while that worker could still be reading from the pipe.
