@@ -860,5 +860,17 @@ class IndexReaderFailureTests(unittest.TestCase):
         process.wait.assert_called()
         process.stdout.close.assert_not_called()
 
+    def test_excessive_index_records_rejected_before_split(self):
+        # A stream of tiny records must not allocate a list of more than
+        # MAX_INDEX_RECORDS elements before enforcing the record cap.
+        from codeguard.scanners import index_blobs
+        context = ScanContext(root=Path("."), git_root=Path("."))
+        oversized = b"x\\0" * 4
+        with patch.object(index_blobs, "MAX_INDEX_RECORDS", 3), \
+             patch.object(index_blobs, "_read_index_output",
+                          return_value=oversized):
+            with self.assertRaisesRegex(CodeGuardError, "supported record limit"):
+                regular_index_blobs(context)
+
 if __name__ == "__main__":
     unittest.main()
