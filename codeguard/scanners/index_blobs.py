@@ -247,7 +247,7 @@ def _read_index_output(root) -> bytes:
             if reader_completed or not reader_started:
                 try:
                     stdout.close()
-                except (OSError, ValueError, RuntimeError, TypeError, subprocess.SubprocessError):
+                except (AttributeError, OSError, ValueError, RuntimeError, TypeError, subprocess.SubprocessError):
                     pass
 
 
