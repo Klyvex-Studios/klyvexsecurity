@@ -122,8 +122,14 @@ def read_index_blob(
             process.wait(timeout=GIT_TIMEOUT_SECONDS)
         except (subprocess.SubprocessError, OSError, ValueError, TypeError, RuntimeError):
             pass
-        if process.stdout is not None:
+        # A broken Popen.stdout descriptor accessor must not mask the original
+        # sanitized read or timer failure during best-effort cleanup.
+        try:
+            stdout = process.stdout
+        except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+            stdout = None
+        if stdout is not None:
             try:
-                process.stdout.close()
+                stdout.close()
             except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
                 pass
