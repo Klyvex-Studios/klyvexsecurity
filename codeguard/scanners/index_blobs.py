@@ -236,7 +236,8 @@ def _read_index_output(root) -> bytes:
         # still_running-only wait left successful children as zombies.
         try:
             process.wait(timeout=1)
-        except (subprocess.SubprocessError, OSError, ValueError, RuntimeError, TypeError):
+        except (AttributeError, subprocess.SubprocessError, OSError, ValueError, RuntimeError, TypeError):
+            # A broken wait adapter must not mask an earlier sanitized failure.
             pass
         # A failed Thread.start() leaves no reader to signal finished; close
         # its pipe anyway so repeated launch failures do not leak descriptors.
