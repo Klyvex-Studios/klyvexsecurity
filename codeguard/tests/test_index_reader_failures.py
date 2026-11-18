@@ -12,6 +12,29 @@ from codeguard.scanners.index_blobs import _read_index_output, regular_index_blo
 
 
 class IndexReaderFailureTests(unittest.TestCase):
+    def test_completion_wait_attribute_error_is_sanitized_and_reaped(self):
+        # A damaged Event.wait() must not leak implementation details or
+        # bypass cleanup of the already spawned Git subprocess.
+        from unittest.mock import Mock
+
+        process = Mock()
+        process.pid = 12345
+        event = Mock()
+        event.wait.side_effect = AttributeError("PRIVATE_WAIT_ADAPTER")
+        with patch("codeguard.scanners.index_blobs.threading.Event",
+                   return_value=event), \
+             patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                   return_value=process), \
+             patch("codeguard.scanners.index_blobs.os.killpg"):
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(".")
+        self.assertEqual(str(caught.exception),
+                         "Unable to enumerate local Git-index objects.")
+        self.assertNotIn("PRIVATE_WAIT_ADAPTER", str(caught.exception))
+        self.assertIsNone(caught.exception.__cause__)
+        self.assertTrue(caught.exception.__suppress_context__)
+        process.wait.assert_called()
+
     def test_stdout_read_attribute_error_is_sanitized_and_reaped(self):
         # A broken stream adapter may expose read as a failing property.
         # The worker must capture the failure, not emit an uncaught traceback.
