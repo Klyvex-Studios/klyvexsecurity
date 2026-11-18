@@ -102,8 +102,19 @@ def _read_index_output(root) -> bytes:
         # Clock failures after Popen must enter the same subprocess cleanup path.
         deadline = time.monotonic() + GIT_TIMEOUT_SECONDS
         # Thread startup can fail after Popen; keep it inside cleanup scope.
-        threading.Thread(target=read_output, daemon=True).start()
+        reader = threading.Thread(target=read_output, daemon=True)
+        # Thread.start() can raise after the worker was scheduled. Treat the
+        # pipe as reader-owned until completion is proven, even on failure.
         reader_started = True
+        try:
+            reader.start()
+        except (RuntimeError, OSError, ValueError, TypeError):
+            try:
+                if not reader.is_alive():
+                    reader_started = False
+            except (RuntimeError, OSError, ValueError, TypeError):
+                pass  # Unknown worker state: do not close a possibly live pipe.
+            raise
         if not finished.wait(max(0.0, deadline - time.monotonic())):
             raise CodeGuardError("Unable to enumerate local Git-index objects.")
         # An Event can be spuriously signaled or replaced by a broken adapter.
