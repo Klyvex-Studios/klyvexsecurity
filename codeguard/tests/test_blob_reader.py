@@ -52,6 +52,22 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         proc.wait.assert_called()
         self.assertTrue(proc.stdout.closed)
 
+    def test_delayed_watchdog_cannot_extend_monotonic_deadline(self):
+        # Timer callbacks can be delayed under scheduler load. Even if the
+        # event has not fired, an expired deadline must reject blob bytes.
+        for data, limit in ((b"safe", 4), (b"oversize", 2)):
+            with self.subTest(data=data):
+                proc = fake_process(data, code=0)
+                with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc), \
+                     patch("codeguard.scanners.blob_reader.time.monotonic",
+                           side_effect=[100.0, 111.0]):
+                    with self.assertRaisesRegex(
+                        CodeGuardError, r"^Unable to read local Git-index blob\\.$"
+                    ):
+                        read_index_blob(self.context, self.entry, max_bytes=limit)
+                proc.wait.assert_called()
+                self.assertTrue(proc.stdout.closed)
+
     def test_oversize_skips_without_retaining_prefix(self):
         proc = fake_process(b"synthetic-fixture", running=True)
         with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc):
