@@ -608,5 +608,45 @@ class IndexReaderFailureTests(unittest.TestCase):
                              [b"sample.txt"])
 
 
+    def test_waitid_broken_status_property_fails_closed(self):
+        # A malformed waitid adapter must not leak an attribute-access error
+        # or treat a partially available status as a successful child exit.
+        from unittest.mock import Mock
+
+        class BrokenStatus:
+            si_code = 1
+
+            @property
+            def si_status(self):
+                raise AttributeError("PRIVATE_WAITID_STATUS")
+
+        process = Mock()
+        process.pid = 12345
+        process.returncode = None
+        process.stdout.read.return_value = b""
+
+        class InlineThread:
+            def __init__(self, *, target, daemon):
+                self.target = target
+
+            def start(self):
+                self.target()
+
+        with patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                   return_value=process), \
+             patch("codeguard.scanners.index_blobs.threading.Thread",
+                   InlineThread), \
+             patch("codeguard.scanners.index_blobs.os.waitid",
+                   return_value=BrokenStatus()), \
+             patch("codeguard.scanners.index_blobs.os.killpg"):
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(".")
+        self.assertEqual(str(caught.exception),
+                         "Unable to enumerate local Git-index objects.")
+        self.assertNotIn("PRIVATE_WAITID_STATUS", str(caught.exception))
+        process.wait.assert_called()
+        process.stdout.close.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()
