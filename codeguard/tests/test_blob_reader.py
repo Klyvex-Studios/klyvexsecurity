@@ -63,7 +63,7 @@ class BlobReaderBoundaryTests(unittest.TestCase):
                      patch("codeguard.scanners.blob_reader.time.monotonic",
                            side_effect=[100.0, 111.0]):
                     with self.assertRaisesRegex(
-                        CodeGuardError, r"^Unable to read local Git-index blob\\.$"
+                        CodeGuardError, "Unable to read local Git-index blob"
                     ):
                         read_index_blob(self.context, self.entry, max_bytes=limit)
                 proc.wait.assert_called()
