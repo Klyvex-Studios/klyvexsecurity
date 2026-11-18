@@ -218,6 +218,26 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         self.assertTrue(caught.exception.__suppress_context__)
         popen.assert_not_called()
 
+    def test_stdout_accessor_failure_cannot_mask_timer_start_error(self):
+        # The child exists but its stdout property raises during cleanup.
+        # Preserve the sanitized timer-start error and still reap the child.
+        from unittest.mock import PropertyMock
+
+        proc = fake_process(b"private-blob", running=True)
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc), \\
+             patch("codeguard.scanners.blob_reader.threading.Timer") as timer, \\
+             patch.object(type(proc), "stdout", new_callable=PropertyMock,
+                          create=True) as stdout:
+            timer.return_value.start.side_effect = RuntimeError("PRIVATE_TIMER_START")
+            stdout.side_effect = OSError("PRIVATE_STDOUT_ACCESS")
+            with self.assertRaises(CodeGuardError) as caught:
+                read_index_blob(self.context, self.entry)
+        self.assertEqual(str(caught.exception), "Unable to read local Git-index blob.")
+        self.assertIsNone(caught.exception.__cause__)
+        self.assertTrue(caught.exception.__suppress_context__)
+        proc.kill.assert_called()
+        proc.wait.assert_called()
+
     def test_timer_start_failure_reaps_child_and_sanitizes_error(self):
         # Popen succeeded, but starting the watchdog failed: never orphan Git.
         proc = fake_process(b"synthetic-private-data", running=True)
