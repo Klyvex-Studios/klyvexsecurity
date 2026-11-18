@@ -237,7 +237,7 @@ def _read_index_output(root) -> bytes:
         # Never close a pipe while a successfully started reader is active.
         try:
             stdout = process.stdout
-        except (OSError, ValueError, RuntimeError, TypeError, subprocess.SubprocessError):
+        except (AttributeError, OSError, ValueError, RuntimeError, TypeError, subprocess.SubprocessError):
             stdout = None
         if stdout is not None:
             # A broken synchronization primitive must not mask the original
