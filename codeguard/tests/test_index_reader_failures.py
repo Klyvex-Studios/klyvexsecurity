@@ -865,7 +865,7 @@ class IndexReaderFailureTests(unittest.TestCase):
         # MAX_INDEX_RECORDS elements before enforcing the record cap.
         from codeguard.scanners import index_blobs
         context = ScanContext(root=Path("."), git_root=Path("."))
-        oversized = b"x\\0" * 4
+        oversized = b"x\0" * 4
         with patch.object(index_blobs, "MAX_INDEX_RECORDS", 3), \
              patch.object(index_blobs, "_read_index_output",
                           return_value=oversized):
