@@ -12,6 +12,30 @@ from codeguard.scanners.index_blobs import _read_index_output, regular_index_blo
 
 
 class IndexReaderFailureTests(unittest.TestCase):
+    def test_stdout_read_attribute_error_is_sanitized_and_reaped(self):
+        # A broken stream adapter may expose read as a failing property.
+        # The worker must capture the failure, not emit an uncaught traceback.
+        from unittest.mock import Mock, PropertyMock
+
+        process = Mock()
+        process.pid = 12345
+        type(process.stdout).read = PropertyMock(
+            side_effect=AttributeError("PRIVATE_READ_PROPERTY")
+        )
+        try:
+            with patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                       return_value=process), \
+                 patch("codeguard.scanners.index_blobs.os.killpg"):
+                with self.assertRaises(CodeGuardError) as caught:
+                    _read_index_output(".")
+            self.assertEqual(str(caught.exception),
+                             "Unable to enumerate local Git-index objects.")
+            self.assertNotIn("PRIVATE_READ_PROPERTY", str(caught.exception))
+            process.wait.assert_called()
+            process.stdout.close.assert_called_once()
+        finally:
+            del type(process.stdout).read
+
     def test_spurious_completion_signal_cannot_authorize_unread_output(self):
         # A broken synchronization primitive can claim completion before
         # the reader has run. Never return bytes that the reader did not finish.
