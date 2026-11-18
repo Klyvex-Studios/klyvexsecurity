@@ -219,6 +219,32 @@ class IndexReaderFailureTests(unittest.TestCase):
         finally:
             del type(process).returncode
 
+    def test_cleanup_stdout_attribute_error_does_not_mask_start_failure(self):
+        # Accessing stdout during finally may itself raise AttributeError.
+        # Preserve the sanitized startup error and still reap the child.
+        from unittest.mock import Mock, PropertyMock
+
+        process = Mock()
+        process.pid = 12345
+        type(process).stdout = PropertyMock(
+            side_effect=AttributeError("PRIVATE_STDOUT_ACCESSOR")
+        )
+        try:
+            with patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                       return_value=process), \
+                 patch("codeguard.scanners.index_blobs.threading.Thread.start",
+                       side_effect=RuntimeError("PRIVATE_START_FAILURE")), \
+                 patch("codeguard.scanners.index_blobs.os.killpg"):
+                with self.assertRaises(CodeGuardError) as caught:
+                    _read_index_output(".")
+            self.assertEqual(str(caught.exception),
+                             "Unable to enumerate local Git-index objects.")
+            self.assertIsNone(caught.exception.__cause__)
+            self.assertTrue(caught.exception.__suppress_context__)
+            process.wait.assert_called()
+        finally:
+            del type(process).stdout
+
     def test_unavailable_git_is_sanitized(self):
         with patch("codeguard.scanners.index_blobs.subprocess.Popen",
                    side_effect=OSError("SYNTHETIC_PRIVATE_MARKER")):
