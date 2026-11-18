@@ -224,8 +224,8 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         from unittest.mock import PropertyMock
 
         proc = fake_process(b"private-blob", running=True)
-        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc), \\
-             patch("codeguard.scanners.blob_reader.threading.Timer") as timer, \\
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc), \
+             patch("codeguard.scanners.blob_reader.threading.Timer") as timer, \
              patch.object(type(proc), "stdout", new_callable=PropertyMock,
                           create=True) as stdout:
             timer.return_value.start.side_effect = RuntimeError("PRIVATE_TIMER_START")
