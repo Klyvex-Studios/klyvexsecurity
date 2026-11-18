@@ -55,7 +55,7 @@ def _read_index_output(root) -> bytes:
         # remain best-effort and never mask the original sanitized failure.
         try:
             child_pid = process.pid
-        except (OSError, ValueError, RuntimeError, TypeError, subprocess.SubprocessError):
+        except (AttributeError, OSError, ValueError, RuntimeError, TypeError, subprocess.SubprocessError):
             child_pid = None
         if os.name == "posix" and type(child_pid) is int and child_pid > 0:
             try:
@@ -126,7 +126,10 @@ def _read_index_output(root) -> bytes:
             # Reject invalid or synthetic PIDs before waitid(P_PID, ...).
             # In particular bool is an int subclass, but True means PID 1.
             # Never inspect a different child if the process handle is corrupt.
-            child_pid = process.pid
+            try:
+                child_pid = process.pid
+            except (AttributeError, OSError, ValueError, RuntimeError, TypeError, subprocess.SubprocessError):
+                raise CodeGuardError("Unable to enumerate local Git-index objects.") from None
             if type(child_pid) is not int or child_pid <= 0:
                 raise CodeGuardError("Unable to enumerate local Git-index objects.")
             # Do not reap the session/group leader before the finally block
@@ -189,7 +192,7 @@ def _read_index_output(root) -> bytes:
             # Signal the isolated group first, then reap the direct child.
             try:
                 child_pid = process.pid
-            except (OSError, ValueError, RuntimeError, TypeError, subprocess.SubprocessError):
+            except (AttributeError, OSError, ValueError, RuntimeError, TypeError, subprocess.SubprocessError):
                 child_pid = None
             # bool is an int subclass, but never a valid child process identifier.
             if type(child_pid) is int and child_pid > 0:
