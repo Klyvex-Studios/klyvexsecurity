@@ -12,6 +12,33 @@ from codeguard.scanners.index_blobs import _read_index_output, regular_index_blo
 
 
 class IndexReaderFailureTests(unittest.TestCase):
+    def test_non_posix_pid_accessor_failure_preserves_start_error(self):
+        # A damaged Popen.pid property must not mask the original thread
+        # startup failure or prevent direct-child termination and reaping.
+        from unittest.mock import Mock, PropertyMock
+
+        process = Mock()
+        type(process).pid = PropertyMock(
+            side_effect=OSError("PRIVATE_PID_DETAIL")
+        )
+        try:
+            with patch("codeguard.scanners.index_blobs.os.name", "nt"), \\
+                 patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                       return_value=process), \\
+                 patch("codeguard.scanners.index_blobs.threading.Thread.start",
+                       side_effect=RuntimeError("PRIVATE_START_DETAIL")):
+                with self.assertRaises(CodeGuardError) as caught:
+                    _read_index_output(".")
+            self.assertEqual(str(caught.exception),
+                             "Unable to enumerate local Git-index objects.")
+            self.assertIsNone(caught.exception.__cause__)
+            self.assertTrue(caught.exception.__suppress_context__)
+            process.kill.assert_called()
+            process.wait.assert_called()
+            process.stdout.close.assert_called_once()
+        finally:
+            del type(process).pid
+
     def test_non_posix_poll_subprocess_error_preserves_start_failure(self):
         # On non-POSIX hosts, a broken poll() must not replace the original
         # sanitized thread-start failure or prevent direct-child cleanup.
