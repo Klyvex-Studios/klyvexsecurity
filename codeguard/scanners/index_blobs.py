@@ -267,7 +267,7 @@ def regular_index_blobs(context: ScanContext, *, staged_only: bool = False) -> t
     # A truncated or doubled NUL record must never silently omit a sensitive path.
     if output and not output.endswith(b"\0"):
         raise CodeGuardError("Malformed local Git-index object stream.")
-    records = output.split(b"\0")[:-1] if output else []
+    # Reject excessive records before split() allocates a large list of\n    # per-record byte strings. The output byte cap alone does not bound\n    # record-object amplification for tiny NUL-delimited entries.\n    if output.count(b"\0") > MAX_INDEX_RECORDS:\n        raise CodeGuardError("Git-index inventory exceeds the supported record limit.")\n    records = output.split(b"\0")[:-1] if output else []
     if any(not record for record in records):
         raise CodeGuardError("Malformed local Git-index object stream.")
     entries = []
