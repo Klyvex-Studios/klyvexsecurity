@@ -59,6 +59,7 @@ class BlobReaderBoundaryTests(unittest.TestCase):
             with self.subTest(data=data):
                 proc = fake_process(data, code=0)
                 with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc), \
+                     patch("codeguard.scanners.blob_reader.threading.Timer"), \
                      patch("codeguard.scanners.blob_reader.time.monotonic",
                            side_effect=[100.0, 111.0]):
                     with self.assertRaisesRegex(
