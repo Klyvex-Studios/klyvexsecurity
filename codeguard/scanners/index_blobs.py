@@ -219,11 +219,9 @@ def _read_index_output(root) -> bytes:
         if stdout is not None:
             # A broken synchronization primitive must not mask the original
             # scanner failure during best-effort descriptor cleanup.
-            try:
-                reader_finished = finished.is_set()
-            except (OSError, ValueError, RuntimeError, TypeError):
-                reader_finished = False
-            if reader_finished or reader_completed or not reader_started:
+            # Event state is not proof that the reader has stopped. A spurious
+            # signal must never close stdout while a live reader owns it.
+            if reader_completed or not reader_started:
                 try:
                     stdout.close()
                 except (OSError, ValueError, RuntimeError, TypeError, subprocess.SubprocessError):
