@@ -860,6 +860,22 @@ class IndexReaderFailureTests(unittest.TestCase):
         process.wait.assert_called()
         process.stdout.close.assert_not_called()
 
+    def test_record_limit_boundary_accepts_valid_records(self):
+        # A valid inventory at the exact record limit must remain readable.
+        # Rejecting at >= instead of > would break legitimate large indexes.
+        from codeguard.scanners import index_blobs
+        context = ScanContext(root=Path("."), git_root=Path("."))
+        oid = b"a" * 40
+        output = (b"100644 " + oid + b" 0\tfirst.txt\0"
+                  + b"100644 " + oid + b" 0\tsecond.txt\0")
+        with patch.object(index_blobs, "MAX_INDEX_RECORDS", 2), \
+             patch.object(index_blobs, "_read_index_output",
+                          return_value=output):
+            self.assertEqual(
+                [entry.path for entry in regular_index_blobs(context)],
+                [b"first.txt", b"second.txt"],
+            )
+
     def test_excessive_index_records_rejected_before_split(self):
         # A stream of tiny records must not allocate a list of more than
         # MAX_INDEX_RECORDS elements before enforcing the record cap.
