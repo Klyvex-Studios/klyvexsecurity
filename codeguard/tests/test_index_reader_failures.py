@@ -171,6 +171,30 @@ class IndexReaderFailureTests(unittest.TestCase):
         process.wait.assert_called()
         process.stdout.close.assert_called_once()
 
+    def test_broken_returncode_accessor_fails_closed_and_reaps(self):
+        from unittest.mock import Mock, PropertyMock
+
+        process = Mock()
+        process.pid = 12345
+        process.stdout.read.return_value = b""
+        type(process).returncode = PropertyMock(
+            side_effect=RuntimeError("PRIVATE_RETURNCODE_MARKER")
+        )
+        try:
+            with patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                       return_value=process), \\
+                 patch("codeguard.scanners.index_blobs.os.killpg"):
+                with self.assertRaises(CodeGuardError) as caught:
+                    _read_index_output(".")
+            self.assertEqual(str(caught.exception),
+                             "Unable to enumerate local Git-index objects.")
+            self.assertNotIn("PRIVATE_RETURNCODE_MARKER", str(caught.exception))
+            self.assertIsNone(caught.exception.__cause__)
+            process.wait.assert_called()
+            process.stdout.close.assert_called_once()
+        finally:
+            del type(process).returncode
+
     def test_unavailable_git_is_sanitized(self):
         with patch("codeguard.scanners.index_blobs.subprocess.Popen",
                    side_effect=OSError("SYNTHETIC_PRIVATE_MARKER")):
