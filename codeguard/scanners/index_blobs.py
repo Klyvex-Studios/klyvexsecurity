@@ -82,7 +82,7 @@ def _read_index_output(root) -> bytes:
             if process.stdout is None:
                 raise OSError("Missing subprocess stdout")
             output_or_error.append(process.stdout.read(MAX_INDEX_OUTPUT_BYTES + 1))
-        except (OSError, ValueError, RuntimeError, TypeError, subprocess.SubprocessError) as exc:
+        except (AttributeError, OSError, ValueError, RuntimeError, TypeError, subprocess.SubprocessError) as exc:
             # Synthetic streams and broken file objects may raise state/type
             # errors; capture them instead of emitting an uncaught thread traceback.
             output_or_error.append(exc)
