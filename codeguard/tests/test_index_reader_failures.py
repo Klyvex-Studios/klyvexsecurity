@@ -182,7 +182,7 @@ class IndexReaderFailureTests(unittest.TestCase):
         )
         try:
             with patch("codeguard.scanners.index_blobs.subprocess.Popen",
-                       return_value=process), \\
+                       return_value=process), \
                  patch("codeguard.scanners.index_blobs.os.killpg"):
                 with self.assertRaises(CodeGuardError) as caught:
                     _read_index_output(".")
