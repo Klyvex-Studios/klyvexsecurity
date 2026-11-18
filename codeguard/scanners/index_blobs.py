@@ -133,7 +133,12 @@ def _read_index_output(root) -> bytes:
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise CodeGuardError("Unable to enumerate local Git-index objects.")
-        if os.name == "posix" and process.returncode is None:
+        # Broken subprocess adapters must not leak returncode accessor details.
+        try:
+            child_returncode = process.returncode
+        except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+            raise CodeGuardError("Unable to enumerate local Git-index objects.") from None
+        if os.name == "posix" and child_returncode is None:
             # Reject invalid or synthetic PIDs before waitid(P_PID, ...).
             # In particular bool is an int subclass, but True means PID 1.
             # Never inspect a different child if the process handle is corrupt.
@@ -180,7 +185,11 @@ def _read_index_output(root) -> bytes:
                 process.wait(timeout=remaining)
             except subprocess.TimeoutExpired:
                 raise CodeGuardError("Unable to enumerate local Git-index objects.") from None
-            if process.returncode != 0:
+            try:
+                child_returncode = process.returncode
+            except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+                raise CodeGuardError("Unable to enumerate local Git-index objects.") from None
+            if child_returncode != 0:
                 raise CodeGuardError("Unable to enumerate local Git-index objects.")
         return output
     except (RuntimeError, OSError, ValueError, TypeError, subprocess.SubprocessError) as exc:
