@@ -651,5 +651,33 @@ class IndexReaderFailureTests(unittest.TestCase):
         process.stdout.close.assert_called_once()
 
 
+
+    def test_missing_pid_attribute_does_not_mask_start_failure(self):
+        # A synthetic Popen without a pid attribute must not turn a
+        # sanitized startup failure into an AttributeError during cleanup.
+        from unittest.mock import Mock, PropertyMock
+
+        process = Mock()
+        type(process).pid = PropertyMock(
+            side_effect=AttributeError("PRIVATE_MISSING_PID")
+        )
+        try:
+            with patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                       return_value=process), \
+                 patch("codeguard.scanners.index_blobs.threading.Thread.start",
+                       side_effect=RuntimeError("PRIVATE_THREAD_START")), \
+                 patch("codeguard.scanners.index_blobs.os.killpg") as kill_group:
+                with self.assertRaises(CodeGuardError) as caught:
+                    _read_index_output(".")
+            self.assertEqual(str(caught.exception),
+                             "Unable to enumerate local Git-index objects.")
+            self.assertIsNone(caught.exception.__cause__)
+            self.assertTrue(caught.exception.__suppress_context__)
+            kill_group.assert_not_called()
+            process.wait.assert_called()
+            process.stdout.close.assert_called_once()
+        finally:
+            del type(process).pid
+
 if __name__ == "__main__":
     unittest.main()
