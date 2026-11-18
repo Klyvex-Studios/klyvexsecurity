@@ -146,8 +146,14 @@ def _read_index_output(root) -> bytes:
                 if result is not None:
                     # Malformed or partial waitid results must fail closed.
                     # Do not leak an AttributeError from an unexpected OS adapter.
-                    if (getattr(result, "si_code", None) != os.CLD_EXITED
-                            or getattr(result, "si_status", None) != 0):
+                    try:
+                        exited_normally = (getattr(result, "si_code", None) == os.CLD_EXITED
+                                           and getattr(result, "si_status", None) == 0)
+                    except (AttributeError, OSError, ValueError, TypeError, RuntimeError):
+                        # A malformed OS adapter must not leak attribute-access
+                        # diagnostics or authorize a successful index scan.
+                        exited_normally = False
+                    if not exited_normally:
                         raise CodeGuardError("Unable to enumerate local Git-index objects.")
                     break
                 remaining = deadline - time.monotonic()
