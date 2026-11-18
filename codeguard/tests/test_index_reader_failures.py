@@ -44,6 +44,9 @@ class IndexReaderFailureTests(unittest.TestCase):
                          "Unable to enumerate local Git-index objects.")
         self.assertIsNone(caught.exception.__cause__)
         process.wait.assert_called()
+        # A spurious Event.is_set() must not close a pipe owned by a reader
+        # whose completion has not been established.
+        process.stdout.close.assert_not_called()
 
     def test_non_posix_pid_accessor_failure_preserves_start_error(self):
         # A damaged Popen.pid property must not mask the original thread
