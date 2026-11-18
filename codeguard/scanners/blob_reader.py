@@ -5,6 +5,7 @@ Callers must not print or serialize returned bytes. This is not a detector.
 from __future__ import annotations
 
 import re
+import time
 import subprocess
 import threading
 from dataclasses import dataclass
@@ -50,6 +51,8 @@ def read_index_blob(
     except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
         raise CodeGuardError("Unable to read local Git-index blob.") from None
 
+    # A delayed watchdog callback must never extend the read deadline.
+    deadline = time.monotonic() + GIT_TIMEOUT_SECONDS
     timed_out = False
 
     def on_timeout() -> None:
@@ -88,11 +91,12 @@ def read_index_blob(
         if not isinstance(output, bytes):
             raise CodeGuardError("Unable to read local Git-index blob.")
         if len(output) > max_bytes:
-            if timed_out or expired.is_set():
+            if timed_out or expired.is_set() or time.monotonic() >= deadline:
                 raise CodeGuardError("Unable to read local Git-index blob.")
             return BlobRead(status="oversize", content=None)
         process.wait(timeout=GIT_TIMEOUT_SECONDS)
-        if timed_out or expired.is_set() or process.returncode != 0:
+        if (timed_out or expired.is_set() or time.monotonic() >= deadline
+                or process.returncode != 0):
             raise CodeGuardError("Unable to read local Git-index blob.")
         return BlobRead(status="read", content=output)
     except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
