@@ -876,6 +876,19 @@ class IndexReaderFailureTests(unittest.TestCase):
                 [b"first.txt", b"second.txt"],
             )
 
+    def test_record_limit_counts_skipped_conflict_stages(self):
+        # Non-zero conflict stages cannot bypass the inventory record cap.
+        # Enforce the cap before filtering stages or materializing records.
+        from codeguard.scanners import index_blobs
+        context = ScanContext(root=Path("."), git_root=Path("."))
+        oid = b"a" * 40
+        record = b"100644 " + oid + b" 1\tconflict.txt\0"
+        with patch.object(index_blobs, "MAX_INDEX_RECORDS", 2), \
+             patch.object(index_blobs, "_read_index_output",
+                          return_value=record * 3):
+            with self.assertRaisesRegex(CodeGuardError, "supported record limit"):
+                regular_index_blobs(context)
+
     def test_excessive_index_records_rejected_before_split(self):
         # A stream of tiny records must not allocate a list of more than
         # MAX_INDEX_RECORDS elements before enforcing the record cap.
