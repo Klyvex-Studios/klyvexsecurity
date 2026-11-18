@@ -108,7 +108,7 @@ def _read_index_output(root) -> bytes:
         reader_started = True
         try:
             reader.start()
-        except (RuntimeError, OSError, ValueError, TypeError):
+        except (RuntimeError, OSError, ValueError, TypeError, subprocess.SubprocessError):
             try:
                 if not reader.is_alive():
                     reader_started = False
