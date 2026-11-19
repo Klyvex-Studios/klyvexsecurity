@@ -1104,5 +1104,28 @@ class IndexReaderFailureTests(unittest.TestCase):
                 with self.assertRaisesRegex(CodeGuardError, "Malformed local Git-index"):
                     regular_index_blobs(context, staged_only=True)
 
+    def test_nonbytes_stdout_fails_closed_and_reaps(self):
+        # An unexpected stream adapter must not authorize parsing a textual
+        # or mutable response as a trusted Git-index byte inventory.
+        from unittest.mock import Mock
+
+        for malformed in ("100644 deadbeef 0\\tfile\\0", bytearray(b"")):
+            with self.subTest(stream_type=type(malformed).__name__):
+                process = Mock()
+                process.pid = 12345
+                process.stdout.read.return_value = malformed
+                with patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                           return_value=process), \\
+                     patch("codeguard.scanners.index_blobs.os.killpg"):
+                    with self.assertRaises(CodeGuardError) as caught:
+                        _read_index_output(".")
+                self.assertEqual(
+                    str(caught.exception),
+                    "Unable to enumerate local Git-index objects.",
+                )
+                self.assertIsNone(caught.exception.__cause__)
+                process.wait.assert_called()
+                process.stdout.close.assert_called_once()
+
 if __name__ == "__main__":
     unittest.main()
