@@ -4,7 +4,9 @@ Callers must not print or serialize returned bytes. This is not a detector.
 """
 from __future__ import annotations
 
+import os
 import re
+import signal
 import time
 import subprocess
 import threading
@@ -47,9 +49,30 @@ def read_index_blob(
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
+            start_new_session=(os.name == "posix"),
         )
     except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
         raise CodeGuardError("Unable to read local Git-index blob.") from None
+
+    def kill_child_group() -> None:
+        # A descendant can inherit Git's stdout after the leader exits.
+        # Signal the isolated group before reaping the leader.
+        if os.name == "posix":
+            try:
+                pid = process.pid
+            except (AttributeError, OSError, ValueError, TypeError, RuntimeError,
+                    subprocess.SubprocessError):
+                pid = None
+            if type(pid) is int and pid > 0:
+                try:
+                    os.killpg(pid, signal.SIGKILL)
+                except (OSError, ValueError, TypeError, RuntimeError):
+                    pass
+        try:
+            process.kill()
+        except (AttributeError, OSError, ValueError, TypeError, RuntimeError,
+                subprocess.SubprocessError):
+            pass
 
     # A delayed watchdog callback must never extend the read deadline.
     timed_out = False
@@ -65,15 +88,7 @@ def read_index_blob(
         except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
             # A broken event must not prevent watchdog child termination.
             pass
-        try:
-            running = process.poll() is None
-        except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
-            running = True
-        if running:
-            try:
-                process.kill()
-            except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
-                pass
+        kill_child_group()
 
     timer = None
     timer_started = False
@@ -117,15 +132,7 @@ def read_index_blob(
                 pass
         # Cleanup APIs can themselves fail on broken process handles. Never
         # replace the sanitized scanner failure with an internal exception.
-        try:
-            running = process.poll() is None
-        except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
-            running = True
-        if running:
-            try:
-                process.kill()
-            except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
-                pass
+        kill_child_group()
         # Reap exited children too: poll() is not guaranteed to have reaped
         # synthetic process handles, and a bounded wait avoids zombie leaks.
         try:
