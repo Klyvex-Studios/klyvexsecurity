@@ -12,6 +12,36 @@ from codeguard.scanners.index_blobs import _read_index_output, regular_index_blo
 
 
 class IndexReaderFailureTests(unittest.TestCase):
+    def test_waitid_wrong_pid_never_authorizes_success(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        from codeguard.scanners import index_blobs
+
+        process = Mock()
+        process.pid = 12345
+        process.returncode = None
+        process.stdout.read.return_value = b""
+        result = SimpleNamespace(si_pid=54321, si_code=1, si_status=0)
+
+        class InlineThread:
+            def __init__(self, *, target, daemon):
+                self.target = target
+
+            def start(self):
+                self.target()
+
+        with patch.object(index_blobs.threading, "Thread", InlineThread), \
+             patch.object(index_blobs.subprocess, "Popen", return_value=process), \
+             patch.object(index_blobs.os, "waitid", return_value=result, create=True), \
+             patch.object(index_blobs.os, "killpg"):
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(".")
+        self.assertEqual(str(caught.exception),
+                         "Unable to enumerate local Git-index objects.")
+        process.wait.assert_called()
+        process.stdout.close.assert_called_once()
+
+
     def test_thread_constructor_failure_reaps_spawned_git_child(self):
         # Thread construction happens after Popen. If it fails, cleanup must
         # still terminate and reap Git and close the unowned stdout pipe.
