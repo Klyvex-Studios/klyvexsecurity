@@ -173,7 +173,8 @@ def _read_index_output(root) -> bytes:
                     # Malformed or partial waitid results must fail closed.
                     # Do not leak an AttributeError from an unexpected OS adapter.
                     try:
-                        exited_normally = (getattr(result, "si_code", None) == os.CLD_EXITED
+                        exited_normally = (getattr(result, "si_pid", None) == child_pid
+                                           and getattr(result, "si_code", None) == os.CLD_EXITED
                                            and getattr(result, "si_status", None) == 0)
                     except (AttributeError, OSError, ValueError, TypeError, RuntimeError):
                         # A malformed OS adapter must not leak attribute-access
