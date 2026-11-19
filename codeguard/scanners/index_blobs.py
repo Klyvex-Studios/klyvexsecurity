@@ -167,7 +167,10 @@ def _read_index_output(root) -> bytes:
                     result = os.waitid(
                         os.P_PID, child_pid, os.WEXITED | os.WNOHANG | os.WNOWAIT
                     )
-                except (OSError, ChildProcessError):
+                except (OSError, ChildProcessError, ValueError, TypeError,
+                        RuntimeError, subprocess.SubprocessError):
+                    # Malformed waitid adapters must fail closed without leaking
+                    # implementation details or bypassing subprocess cleanup.
                     raise CodeGuardError("Unable to enumerate local Git-index objects.") from None
                 if result is not None:
                     # Malformed or partial waitid results must fail closed.
