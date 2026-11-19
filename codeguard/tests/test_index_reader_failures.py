@@ -938,8 +938,8 @@ class IndexReaderFailureTests(unittest.TestCase):
         # A corrupt inventory with two stage-zero entries for the same
         # pathname must not allow ambiguous object IDs into the scan.
         context = ScanContext(root=Path("."), git_root=Path("."))
-        first = b"100644 " + b"a" * 40 + b" 0\\tsecret.txt\\0"
-        second = b"100755 " + b"b" * 40 + b" 0\\tsecret.txt\\0"
+        first = b"100644 " + b"a" * 40 + b" 0\tsecret.txt\0"
+        second = b"100755 " + b"b" * 40 + b" 0\tsecret.txt\0"
         with patch("codeguard.scanners.index_blobs._read_index_output",
                    return_value=first + second):
             with self.assertRaisesRegex(CodeGuardError, "Malformed local Git-index"):
@@ -949,12 +949,27 @@ class IndexReaderFailureTests(unittest.TestCase):
         # Git legitimately represents conflicts with multiple nonzero stages.
         context = ScanContext(root=Path("."), git_root=Path("."))
         oid = b"a" * 40
-        output = (b"100644 " + oid + b" 1\\tconflict.txt\\0"
-                  + b"100644 " + oid + b" 2\\tconflict.txt\\0"
-                  + b"100644 " + oid + b" 3\\tconflict.txt\\0")
+        output = (b"100644 " + oid + b" 1\tconflict.txt\0"
+                  + b"100644 " + oid + b" 2\tconflict.txt\0"
+                  + b"100644 " + oid + b" 3\tconflict.txt\0")
         with patch("codeguard.scanners.index_blobs._read_index_output",
                    return_value=output):
             self.assertEqual(regular_index_blobs(context), ())
+
+    def test_mixed_resolved_and_conflict_stages_fail_closed(self):
+        # A stage-zero entry cannot coexist with unresolved conflict stages.
+        # Exercise both record orders to catch order-dependent acceptance.
+        context = ScanContext(root=Path("."), git_root=Path("."))
+        oid = b"a" * 40
+        resolved = b"100644 " + oid + b" 0\tsecret.txt\0"
+        conflict = b"100644 " + oid + b" 2\tsecret.txt\0"
+        for output in (resolved + conflict, conflict + resolved):
+            with self.subTest(output=output), patch(
+                "codeguard.scanners.index_blobs._read_index_output",
+                return_value=output,
+            ):
+                with self.assertRaisesRegex(CodeGuardError, "Malformed local Git-index"):
+                    regular_index_blobs(context)
 
     def test_record_limit_boundary_accepts_valid_records(self):
         # A valid inventory at the exact record limit must remain readable.
