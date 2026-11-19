@@ -189,7 +189,10 @@ def _read_index_output(root) -> bytes:
             # Windows and synthetic test doubles have no POSIX process group.
             try:
                 process.wait(timeout=remaining)
-            except subprocess.TimeoutExpired:
+            except (subprocess.TimeoutExpired, AttributeError, OSError,
+                    ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+                # A malformed process adapter must not expose its internals
+                # or skip the finally block's child and pipe cleanup.
                 raise CodeGuardError("Unable to enumerate local Git-index objects.") from None
             try:
                 child_returncode = process.returncode
