@@ -23,7 +23,7 @@ class IndexReaderFailureTests(unittest.TestCase):
         process.pid = 12345
         process.returncode = None
         process.stdout.read.return_value = b""
-        result = SimpleNamespace(si_pid=54321, si_code=1, si_status=0)
+        result = SimpleNamespace(si_pid=54321, si_code=os.CLD_EXITED, si_status=0)
 
         class InlineThread:
             def __init__(self, *, target, daemon):
