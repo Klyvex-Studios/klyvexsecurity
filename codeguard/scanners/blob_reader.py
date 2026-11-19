@@ -48,7 +48,7 @@ def read_index_blob(
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
         )
-    except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+    except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
         raise CodeGuardError("Unable to read local Git-index blob.") from None
 
     # A delayed watchdog callback must never extend the read deadline.
@@ -62,17 +62,17 @@ def read_index_blob(
         timed_out = True
         try:
             expired.set()
-        except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+        except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
             # A broken event must not prevent watchdog child termination.
             pass
         try:
             running = process.poll() is None
-        except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+        except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
             running = True
         if running:
             try:
                 process.kill()
-            except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+            except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
                 pass
 
     timer = None
@@ -105,13 +105,13 @@ def read_index_blob(
                 or process.returncode != 0):
             raise CodeGuardError("Unable to read local Git-index blob.")
         return BlobRead(status="read", content=output)
-    except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+    except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
         raise CodeGuardError("Unable to read local Git-index blob.") from None
     finally:
         if timer_started:
             try:
                 timer.cancel()
-            except (RuntimeError, ValueError, OSError, subprocess.SubprocessError):
+            except (AttributeError, RuntimeError, ValueError, OSError, subprocess.SubprocessError):
                 # Timer cancellation is best-effort: never skip Git child
                 # termination, bounded reaping, or pipe cleanup on failure.
                 pass
@@ -119,27 +119,27 @@ def read_index_blob(
         # replace the sanitized scanner failure with an internal exception.
         try:
             running = process.poll() is None
-        except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+        except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
             running = True
         if running:
             try:
                 process.kill()
-            except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+            except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
                 pass
         # Reap exited children too: poll() is not guaranteed to have reaped
         # synthetic process handles, and a bounded wait avoids zombie leaks.
         try:
             process.wait(timeout=GIT_TIMEOUT_SECONDS)
-        except (subprocess.SubprocessError, OSError, ValueError, TypeError, RuntimeError):
+        except (AttributeError, subprocess.SubprocessError, OSError, ValueError, TypeError, RuntimeError):
             pass
         # A broken Popen.stdout descriptor accessor must not mask the original
         # sanitized read or timer failure during best-effort cleanup.
         try:
             stdout = process.stdout
-        except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+        except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
             stdout = None
         if stdout is not None:
             try:
                 stdout.close()
-            except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+            except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
                 pass
