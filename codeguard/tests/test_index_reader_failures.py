@@ -769,8 +769,8 @@ class IndexReaderFailureTests(unittest.TestCase):
         oid_b = b"b" * 40
         for stage in (b"1", b"2", b"3"):
             with self.subTest(stage=stage):
-                first = b"100644 " + oid_a + b" " + stage + b"\\tconflict.txt\\0"
-                second = b"100644 " + oid_b + b" " + stage + b"\\tconflict.txt\\0"
+                first = b"100644 " + oid_a + b" " + stage + b"\tconflict.txt\0"
+                second = b"100644 " + oid_b + b" " + stage + b"\tconflict.txt\0"
                 with patch("codeguard.scanners.index_blobs._read_index_output",
                            return_value=first + second):
                     with self.assertRaisesRegex(CodeGuardError, "Malformed local Git-index"):
