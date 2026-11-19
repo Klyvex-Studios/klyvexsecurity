@@ -212,7 +212,9 @@ def _read_index_output(root) -> bytes:
                 child_returncode = process.returncode
             except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
                 raise CodeGuardError("Unable to enumerate local Git-index objects.") from None
-            if child_returncode != 0:
+            # A malformed Popen adapter must not turn False or 0.0 into
+            # successful exit evidence through Python's numeric equality.
+            if type(child_returncode) is not int or child_returncode != 0:
                 raise CodeGuardError("Unable to enumerate local Git-index objects.")
         return output
     except (AttributeError, RuntimeError, OSError, ValueError, TypeError, subprocess.SubprocessError):
