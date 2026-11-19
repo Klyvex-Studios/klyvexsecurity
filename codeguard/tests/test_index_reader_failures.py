@@ -1054,9 +1054,9 @@ class IndexReaderFailureTests(unittest.TestCase):
             staged_paths=frozenset({"selected.txt"}),
         )
         oid = b"a" * 40
-        selected = b"100644 " + oid + b" 0\\tselected.txt\\0"
-        unrelated = b"100644 " + oid + b" 2\\tunselected.txt\\0"
-        duplicate = b"100755 " + oid + b" 2\\tunselected.txt\\0"
+        selected = b"100644 " + oid + b" 0\tselected.txt\0"
+        unrelated = b"100644 " + oid + b" 2\tunselected.txt\0"
+        duplicate = b"100755 " + oid + b" 2\tunselected.txt\0"
         for output in (selected + unrelated + duplicate,
                        unrelated + selected + duplicate):
             with self.subTest(output=output), patch(
