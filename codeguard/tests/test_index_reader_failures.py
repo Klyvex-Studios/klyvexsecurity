@@ -1075,9 +1075,9 @@ class IndexReaderFailureTests(unittest.TestCase):
             staged_paths=frozenset({"selected.txt"}),
         )
         oid = b"a" * 40
-        selected = b"100644 " + oid + b" 0\\tselected.txt\\0"
-        resolved = b"100644 " + oid + b" 0\\tunselected.txt\\0"
-        conflict = b"100644 " + oid + b" 2\\tunselected.txt\\0"
+        selected = b"100644 " + oid + b" 0\tselected.txt\0"
+        resolved = b"100644 " + oid + b" 0\tunselected.txt\0"
+        conflict = b"100644 " + oid + b" 2\tunselected.txt\0"
         for output in (selected + resolved + conflict,
                        conflict + selected + resolved):
             with self.subTest(output=output), patch(
