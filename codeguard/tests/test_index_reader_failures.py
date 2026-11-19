@@ -1045,5 +1045,26 @@ class IndexReaderFailureTests(unittest.TestCase):
                 with self.assertRaisesRegex(CodeGuardError, "Malformed local Git-index"):
                     regular_index_blobs(context)
 
+    def test_staged_filter_does_not_hide_malformed_unselected_records(self):
+        # A staged-only scan must validate the entire Git-index inventory,
+        # including entries outside the selected paths. Otherwise a corrupt
+        # unselected record could silently bypass the fail-closed boundary.
+        context = ScanContext(
+            root=Path("."), git_root=Path("."),
+            staged_paths=frozenset({"selected.txt"}),
+        )
+        oid = b"a" * 40
+        selected = b"100644 " + oid + b" 0\\tselected.txt\\0"
+        unrelated = b"100644 " + oid + b" 2\\tunselected.txt\\0"
+        duplicate = b"100755 " + oid + b" 2\\tunselected.txt\\0"
+        for output in (selected + unrelated + duplicate,
+                       unrelated + selected + duplicate):
+            with self.subTest(output=output), patch(
+                "codeguard.scanners.index_blobs._read_index_output",
+                return_value=output,
+            ):
+                with self.assertRaisesRegex(CodeGuardError, "Malformed local Git-index"):
+                    regular_index_blobs(context, staged_only=True)
+
 if __name__ == "__main__":
     unittest.main()
