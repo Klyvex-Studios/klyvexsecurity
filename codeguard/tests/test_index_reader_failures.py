@@ -49,6 +49,44 @@ class IndexReaderFailureTests(unittest.TestCase):
                 process.stdout.close.assert_called_once()
 
     @unittest.skipUnless(os.name == "posix", "requires POSIX waitid")
+    def test_waitid_noninteger_success_fields_fail_closed(self):
+        # Python equality considers False == 0 and True == 1. A malformed
+        # OS adapter must not turn those values into trusted exit evidence.
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        from codeguard.scanners import index_blobs
+
+        class InlineThread:
+            def __init__(self, *, target, daemon):
+                self.target = target
+
+            def start(self):
+                self.target()
+
+        for fields in (
+            dict(si_pid=12345, si_code=os.CLD_EXITED, si_status=False),
+            dict(si_pid=12345, si_code=os.CLD_EXITED, si_status=0.0),
+            dict(si_pid=12345.0, si_code=os.CLD_EXITED, si_status=0),
+            dict(si_pid=12345, si_code=float(os.CLD_EXITED), si_status=0),
+        ):
+            with self.subTest(fields=fields):
+                process = Mock()
+                process.pid = 12345
+                process.returncode = None
+                process.stdout.read.return_value = b""
+                with patch.object(index_blobs.threading, "Thread", InlineThread), \
+                     patch.object(index_blobs.subprocess, "Popen", return_value=process), \
+                     patch.object(index_blobs.os, "waitid",
+                                  return_value=SimpleNamespace(**fields)), \
+                     patch.object(index_blobs.os, "killpg"):
+                    with self.assertRaises(CodeGuardError) as caught:
+                        _read_index_output(".")
+                self.assertEqual(str(caught.exception),
+                                 "Unable to enumerate local Git-index objects.")
+                process.wait.assert_called()
+                process.stdout.close.assert_called_once()
+
+    @unittest.skipUnless(os.name == "posix", "requires POSIX waitid")
     def test_waitid_wrong_pid_never_authorizes_success(self):
         from types import SimpleNamespace
         from unittest.mock import Mock
