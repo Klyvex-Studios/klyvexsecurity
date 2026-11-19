@@ -165,5 +165,33 @@ class TimerStartupCleanupTests(unittest.TestCase):
         self.assertTrue(raised.exception.__suppress_context__)
         popen.assert_not_called()
 
+    def test_posix_timer_failure_kills_isolated_child_group_before_reap(self):
+        # A Git descendant may retain stdout after its parent exits.
+        # A failed watchdog must signal the entire isolated group.
+        import signal
+
+        process = Mock()
+        process.pid = 43210
+        timer = Mock()
+        timer.start.side_effect = RuntimeError("PRIVATE_TIMER_START")
+        entry = SimpleNamespace(object_id="a" * 40)
+        context = SimpleNamespace(git_root=Path(tempfile.gettempdir()))
+        with (
+            patch.object(blob_reader, "IndexBlob", SimpleNamespace),
+            patch.object(blob_reader.os, "name", "posix"),
+            patch.object(blob_reader.os, "killpg") as killpg,
+            patch.object(blob_reader.subprocess, "Popen", return_value=process) as popen,
+            patch.object(blob_reader.threading, "Timer", return_value=timer),
+        ):
+            with self.assertRaises(CodeGuardError) as raised:
+                blob_reader.read_index_blob(context, entry)
+        self.assertEqual(str(raised.exception), "Unable to read local Git-index blob.")
+        self.assertNotIn("PRIVATE_TIMER_START", str(raised.exception))
+        self.assertTrue(popen.call_args.kwargs["start_new_session"])
+        killpg.assert_called_once_with(43210, signal.SIGKILL)
+        process.wait.assert_called_once()
+        process.stdout.close.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()
