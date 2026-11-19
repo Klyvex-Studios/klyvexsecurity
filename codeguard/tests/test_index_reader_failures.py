@@ -761,6 +761,21 @@ class IndexReaderFailureTests(unittest.TestCase):
                     with self.assertRaisesRegex(CodeGuardError, "Malformed local Git-index"):
                         regular_index_blobs(context)
 
+    def test_duplicate_conflict_stage_for_same_path_fails_closed(self):
+        # A real Git index can hold distinct stages 1/2/3 for a path,
+        # but duplicate stage/path records are ambiguous and must fail.
+        context = ScanContext(root=Path("."), git_root=Path("."))
+        oid_a = b"a" * 40
+        oid_b = b"b" * 40
+        for stage in (b"1", b"2", b"3"):
+            with self.subTest(stage=stage):
+                first = b"100644 " + oid_a + b" " + stage + b"\\tconflict.txt\\0"
+                second = b"100644 " + oid_b + b" " + stage + b"\\tconflict.txt\\0"
+                with patch("codeguard.scanners.index_blobs._read_index_output",
+                           return_value=first + second):
+                    with self.assertRaisesRegex(CodeGuardError, "Malformed local Git-index"):
+                        regular_index_blobs(context)
+
     def test_valid_conflict_stages_are_still_skipped(self):
         context = ScanContext(root=Path("."), git_root=Path("."))
         oid = b"a" * 40
