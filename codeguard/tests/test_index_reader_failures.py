@@ -12,6 +12,32 @@ from codeguard.scanners.index_blobs import _read_index_output, regular_index_blo
 
 
 class IndexReaderFailureTests(unittest.TestCase):
+    def test_thread_constructor_failure_reaps_spawned_git_child(self):
+        # Thread construction happens after Popen. If it fails, cleanup must
+        # still terminate and reap Git and close the unowned stdout pipe.
+        from unittest.mock import Mock
+
+        for failure in (RuntimeError("PRIVATE_THREAD_CONSTRUCTOR"),
+                        subprocess.SubprocessError("PRIVATE_THREAD_CONSTRUCTOR")):
+            with self.subTest(failure=type(failure).__name__):
+                process = Mock()
+                process.pid = 12345
+                with patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                           return_value=process), \
+                     patch("codeguard.scanners.index_blobs.threading.Thread",
+                           side_effect=failure), \
+                     patch("codeguard.scanners.index_blobs.os.killpg"):
+                    with self.assertRaises(CodeGuardError) as caught:
+                        _read_index_output(".")
+                self.assertEqual(
+                    str(caught.exception),
+                    "Unable to enumerate local Git-index objects.",
+                )
+                self.assertIsNone(caught.exception.__cause__)
+                self.assertTrue(caught.exception.__suppress_context__)
+                process.wait.assert_called()
+                process.stdout.close.assert_called_once()
+
     def test_thread_start_attribute_error_is_sanitized_and_reaped(self):
         # A malformed Thread.start accessor must not escape the scanner's
         # error boundary or prevent cleanup of an already launched Git child.
