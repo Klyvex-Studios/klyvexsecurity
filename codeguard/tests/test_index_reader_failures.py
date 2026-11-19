@@ -12,6 +12,27 @@ from codeguard.scanners.index_blobs import _read_index_output, regular_index_blo
 
 
 class IndexReaderFailureTests(unittest.TestCase):
+    def test_thread_start_attribute_error_is_sanitized_and_reaped(self):
+        # A malformed Thread.start accessor must not escape the scanner's
+        # error boundary or prevent cleanup of an already launched Git child.
+        from unittest.mock import Mock
+
+        process = Mock()
+        process.pid = 12345
+        with patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                   return_value=process), \
+             patch("codeguard.scanners.index_blobs.threading.Thread.start",
+                   side_effect=AttributeError("PRIVATE_THREAD_START")), \
+             patch("codeguard.scanners.index_blobs.os.killpg"):
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(".")
+        self.assertEqual(str(caught.exception),
+                         "Unable to enumerate local Git-index objects.")
+        self.assertIsNone(caught.exception.__cause__)
+        self.assertTrue(caught.exception.__suppress_context__)
+        process.wait.assert_called()
+        process.stdout.close.assert_called_once()
+
     def test_nonposix_wait_attribute_error_is_sanitized_and_reaped(self):
         # Synthetic Windows process handles can expose a broken wait method.
         # The failure must remain sanitized and cleanup must still run.
