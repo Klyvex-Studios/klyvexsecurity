@@ -95,7 +95,12 @@ def read_index_blob(
             if timed_out or expired.is_set() or time.monotonic() >= deadline:
                 raise CodeGuardError("Unable to read local Git-index blob.")
             return BlobRead(status="oversize", content=None)
-        process.wait(timeout=GIT_TIMEOUT_SECONDS)
+        # Reading stdout consumes the same deadline as child exit; never
+        # grant a fresh full timeout after a slow or blocked stream read.
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise CodeGuardError("Unable to read local Git-index blob.")
+        process.wait(timeout=remaining)
         if (timed_out or expired.is_set() or time.monotonic() >= deadline
                 or process.returncode != 0):
             raise CodeGuardError("Unable to read local Git-index blob.")
