@@ -10,6 +10,30 @@ from codeguard.scanners import blob_reader
 
 
 class TimerStartupCleanupTests(unittest.TestCase):
+    def test_child_wait_uses_remaining_read_deadline(self):
+        # A slow stdout reader must not receive a fresh full Git timeout
+        # when waiting for the child to exit.
+        process = Mock()
+        process.poll.return_value = None
+        process.stdout.read.return_value = b"ok"
+        process.returncode = 0
+        timer = Mock()
+        entry = SimpleNamespace(object_id="a" * 40)
+        context = SimpleNamespace(git_root=Path(tempfile.gettempdir()))
+        with (
+            patch.object(blob_reader, "IndexBlob", SimpleNamespace),
+            patch.object(blob_reader.subprocess, "Popen", return_value=process),
+            patch.object(blob_reader.threading, "Timer", return_value=timer),
+            patch.object(blob_reader, "GIT_TIMEOUT_SECONDS", 1.0),
+            patch.object(blob_reader.time, "monotonic",
+                         side_effect=[100.0, 100.75, 100.75]),
+        ):
+            result = blob_reader.read_index_blob(context, entry)
+        self.assertEqual(result.content, b"ok")
+        # First wait is the read-path wait; cleanup may wait again.
+        self.assertAlmostEqual(process.wait.call_args_list[0].kwargs["timeout"], 0.25)
+        process.stdout.close.assert_called_once_with()
+
     def test_failed_timer_start_reaps_child_and_closes_stdout(self):
         process = Mock()
         process.poll.return_value = None
