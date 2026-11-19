@@ -242,6 +242,23 @@ class IndexReaderFailureTests(unittest.TestCase):
         process.kill.assert_called()
         process.wait.assert_called()
 
+    def test_event_subprocess_error_is_sanitized_before_spawn(self):
+        # A damaged synchronization adapter may raise a subprocess-specific
+        # exception even before the Git subprocess is launched.
+        from unittest.mock import Mock
+
+        launcher = Mock()
+        with patch("codeguard.scanners.index_blobs.threading.Event",
+                   side_effect=subprocess.SubprocessError("PRIVATE_EVENT_STATE")), \
+             patch("codeguard.scanners.index_blobs.subprocess.Popen", launcher):
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(".")
+        launcher.assert_not_called()
+        self.assertEqual(str(caught.exception),
+                         "Unable to enumerate local Git-index objects.")
+        self.assertIsNone(caught.exception.__cause__)
+        self.assertTrue(caught.exception.__suppress_context__)
+
     def test_missing_event_constructor_is_sanitized_before_spawn(self):
         # A damaged synchronization adapter may raise AttributeError while
         # constructing the event. Git must never be launched in that case.
