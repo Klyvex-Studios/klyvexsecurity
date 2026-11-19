@@ -12,6 +12,37 @@ from codeguard.scanners.index_blobs import _read_index_output, regular_index_blo
 
 
 class IndexReaderFailureTests(unittest.TestCase):
+    def test_nonposix_wait_attribute_error_is_sanitized_and_reaped(self):
+        # Synthetic Windows process handles can expose a broken wait method.
+        # The failure must remain sanitized and cleanup must still run.
+        from unittest.mock import Mock
+
+        process = Mock()
+        process.stdout.read.return_value = b""
+        process.returncode = 0
+        process.wait.side_effect = AttributeError("PRIVATE_WAIT_ADAPTER")
+
+        class InlineThread:
+            def __init__(self, *, target, daemon):
+                self.target = target
+
+            def start(self):
+                self.target()
+
+        with patch("codeguard.scanners.index_blobs.os.name", "nt"), \
+             patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                   return_value=process), \
+             patch("codeguard.scanners.index_blobs.threading.Thread",
+                   InlineThread):
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(".")
+        self.assertEqual(str(caught.exception),
+                         "Unable to enumerate local Git-index objects.")
+        self.assertNotIn("PRIVATE_WAIT_ADAPTER", str(caught.exception))
+        self.assertIsNone(caught.exception.__cause__)
+        process.wait.assert_called()
+        process.stdout.close.assert_called_once()
+
     def test_completion_wait_attribute_error_is_sanitized_and_reaped(self):
         # A damaged Event.wait() must not leak implementation details or
         # bypass cleanup of the already spawned Git subprocess.
