@@ -14,6 +14,41 @@ from codeguard.scanners.index_blobs import _read_index_output, regular_index_blo
 
 class IndexReaderFailureTests(unittest.TestCase):
     @unittest.skipUnless(os.name == "posix", "requires POSIX waitid")
+    def test_waitid_adapter_argument_failure_fails_closed_and_reaps(self):
+        from unittest.mock import Mock
+        from codeguard.scanners import index_blobs
+
+        class InlineThread:
+            def __init__(self, *, target, daemon):
+                self.target = target
+
+            def start(self):
+                self.target()
+
+        for error in (ValueError("PRIVATE_WAITID_VALUE"),
+                      TypeError("PRIVATE_WAITID_TYPE"),
+                      RuntimeError("PRIVATE_WAITID_STATE"),
+                      subprocess.SubprocessError("PRIVATE_WAITID_SUBPROCESS")):
+            with self.subTest(error=type(error).__name__):
+                process = Mock()
+                process.pid = 12345
+                process.returncode = None
+                process.stdout.read.return_value = b""
+                with patch.object(index_blobs.threading, "Thread", InlineThread), \
+                     patch.object(index_blobs.subprocess, "Popen", return_value=process), \
+                     patch.object(index_blobs.os, "waitid", side_effect=error), \
+                     patch.object(index_blobs.os, "killpg") as kill_group:
+                    with self.assertRaises(CodeGuardError) as caught:
+                        _read_index_output(".")
+                self.assertEqual(str(caught.exception),
+                                 "Unable to enumerate local Git-index objects.")
+                self.assertIsNone(caught.exception.__cause__)
+                self.assertTrue(caught.exception.__suppress_context__)
+                kill_group.assert_called()
+                process.wait.assert_called()
+                process.stdout.close.assert_called_once()
+
+    @unittest.skipUnless(os.name == "posix", "requires POSIX waitid")
     def test_waitid_wrong_pid_never_authorizes_success(self):
         from types import SimpleNamespace
         from unittest.mock import Mock
