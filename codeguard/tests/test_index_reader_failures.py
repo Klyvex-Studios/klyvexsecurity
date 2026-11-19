@@ -913,6 +913,28 @@ class IndexReaderFailureTests(unittest.TestCase):
         process.wait.assert_called()
         process.stdout.close.assert_not_called()
 
+    def test_duplicate_stage_zero_path_fails_closed(self):
+        # A corrupt inventory with two stage-zero entries for the same
+        # pathname must not allow ambiguous object IDs into the scan.
+        context = ScanContext(root=Path("."), git_root=Path("."))
+        first = b"100644 " + b"a" * 40 + b" 0\\tsecret.txt\\0"
+        second = b"100755 " + b"b" * 40 + b" 0\\tsecret.txt\\0"
+        with patch("codeguard.scanners.index_blobs._read_index_output",
+                   return_value=first + second):
+            with self.assertRaisesRegex(CodeGuardError, "Malformed local Git-index"):
+                regular_index_blobs(context)
+
+    def test_same_path_in_conflict_stages_is_not_duplicate_stage_zero(self):
+        # Git legitimately represents conflicts with multiple nonzero stages.
+        context = ScanContext(root=Path("."), git_root=Path("."))
+        oid = b"a" * 40
+        output = (b"100644 " + oid + b" 1\\tconflict.txt\\0"
+                  + b"100644 " + oid + b" 2\\tconflict.txt\\0"
+                  + b"100644 " + oid + b" 3\\tconflict.txt\\0")
+        with patch("codeguard.scanners.index_blobs._read_index_output",
+                   return_value=output):
+            self.assertEqual(regular_index_blobs(context), ())
+
     def test_record_limit_boundary_accepts_valid_records(self):
         # A valid inventory at the exact record limit must remain readable.
         # Rejecting at >= instead of > would break legitimate large indexes.
