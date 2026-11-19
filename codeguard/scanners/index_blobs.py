@@ -176,9 +176,18 @@ def _read_index_output(root) -> bytes:
                     # Malformed or partial waitid results must fail closed.
                     # Do not leak an AttributeError from an unexpected OS adapter.
                     try:
-                        exited_normally = (getattr(result, "si_pid", None) == child_pid
-                                           and getattr(result, "si_code", None) == os.CLD_EXITED
-                                           and getattr(result, "si_status", None) == 0)
+                        reported_pid = getattr(result, "si_pid", None)
+                        reported_code = getattr(result, "si_code", None)
+                        reported_status = getattr(result, "si_status", None)
+                        # bool compares equal to 0/1, and float 0.0 compares
+                        # equal to 0. Only native integer wait status fields
+                        # can authorize a successful Git-index inventory.
+                        exited_normally = (type(reported_pid) is int
+                                           and reported_pid == child_pid
+                                           and type(reported_code) is int
+                                           and reported_code == os.CLD_EXITED
+                                           and type(reported_status) is int
+                                           and reported_status == 0)
                     except (AttributeError, OSError, ValueError, TypeError, RuntimeError):
                         # A malformed OS adapter must not leak attribute-access
                         # diagnostics or authorize a successful index scan.
