@@ -52,7 +52,7 @@ class TimerStartupCleanupTests(unittest.TestCase):
         process.kill.assert_called_once_with()
         process.wait.assert_called_once_with(timeout=blob_reader.GIT_TIMEOUT_SECONDS)
         process.stdout.close.assert_called_once_with()
-        timer.cancel.assert_not_called()
+        # A failed start may have scheduled its callback before raising.\n        # Cancellation is required even when start() does not return.\n        timer.cancel.assert_called_once_with()
 
     def test_failed_timer_construction_reaps_child_and_closes_stdout(self):
         process = Mock()
