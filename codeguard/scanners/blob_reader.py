@@ -39,7 +39,7 @@ def read_index_blob(
     # never leave a child process outside the cleanup scope.
     try:
         expired = threading.Event()
-    except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+    except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
         raise CodeGuardError("Unable to read local Git-index blob.") from None
     try:
         process = subprocess.Popen(
