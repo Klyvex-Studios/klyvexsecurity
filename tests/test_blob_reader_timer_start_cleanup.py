@@ -124,5 +124,23 @@ class TimerStartupCleanupTests(unittest.TestCase):
         process.wait.assert_called()
         process.stdout.close.assert_called_once_with()
 
+    def test_missing_event_constructor_fails_closed_without_spawning_git(self):
+        # A damaged threading adapter can raise AttributeError before Popen.
+        # Never expose its private details or start a child without a watchdog.
+        entry = SimpleNamespace(object_id="a" * 40)
+        context = SimpleNamespace(git_root=Path(tempfile.gettempdir()))
+        with (
+            patch.object(blob_reader, "IndexBlob", SimpleNamespace),
+            patch.object(blob_reader.threading, "Event",
+                         side_effect=AttributeError("PRIVATE_EVENT_CONSTRUCTOR")),
+            patch.object(blob_reader.subprocess, "Popen") as popen,
+        ):
+            with self.assertRaises(CodeGuardError) as raised:
+                blob_reader.read_index_blob(context, entry)
+        self.assertEqual(str(raised.exception), "Unable to read local Git-index blob.")
+        self.assertIsNone(raised.exception.__cause__)
+        self.assertTrue(raised.exception.__suppress_context__)
+        popen.assert_not_called()
+
 if __name__ == "__main__":
     unittest.main()
