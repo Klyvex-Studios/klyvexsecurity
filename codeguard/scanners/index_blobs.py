@@ -32,7 +32,7 @@ def _read_index_output(root) -> bytes:
         output_or_error = []
         reader_started = False
         reader_completed = False
-    except (OSError, ValueError, TypeError, RuntimeError):
+    except (AttributeError, OSError, ValueError, TypeError, RuntimeError):
         raise CodeGuardError("Unable to enumerate local Git-index objects.") from None
 
     try:
