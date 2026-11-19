@@ -108,11 +108,11 @@ def _read_index_output(root) -> bytes:
         reader_started = True
         try:
             reader.start()
-        except (RuntimeError, OSError, ValueError, TypeError, subprocess.SubprocessError):
+        except (AttributeError, RuntimeError, OSError, ValueError, TypeError, subprocess.SubprocessError):
             try:
                 if not reader.is_alive():
                     reader_started = False
-            except (RuntimeError, OSError, ValueError, TypeError):
+            except (AttributeError, RuntimeError, OSError, ValueError, TypeError):
                 pass  # Unknown worker state: do not close a possibly live pipe.
             raise
         # A defective Event adapter can raise while waiting; fail closed and
@@ -201,7 +201,7 @@ def _read_index_output(root) -> bytes:
             if child_returncode != 0:
                 raise CodeGuardError("Unable to enumerate local Git-index objects.")
         return output
-    except (RuntimeError, OSError, ValueError, TypeError, subprocess.SubprocessError) as exc:
+    except (AttributeError, RuntimeError, OSError, ValueError, TypeError, subprocess.SubprocessError):
         # Thread startup or process APIs can raise argument/state errors;
         # suppress exception chaining to avoid leaking local OS details in
         # traceback output while the finally block terminates the Git child.
