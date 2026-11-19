@@ -13,6 +13,35 @@ from codeguard.scanners.index_blobs import _read_index_output, regular_index_blo
 
 
 class IndexReaderFailureTests(unittest.TestCase):
+    def test_nonposix_noninteger_returncode_cannot_authorize_success(self):
+        # bool and float compare equal to zero, but neither is a valid
+        # subprocess exit status. Exercise the non-POSIX wait path directly.
+        from unittest.mock import Mock
+        from codeguard.scanners import index_blobs
+
+        class InlineThread:
+            def __init__(self, *, target, daemon):
+                self.target = target
+
+            def start(self):
+                self.target()
+
+        for invalid in (False, 0.0):
+            with self.subTest(returncode=repr(invalid)):
+                process = Mock()
+                process.stdout.read.return_value = b""
+                process.returncode = invalid
+                with patch.object(index_blobs.os, "name", "nt"), \
+                     patch.object(index_blobs.subprocess, "Popen",
+                                  return_value=process), \
+                     patch.object(index_blobs.threading, "Thread", InlineThread):
+                    with self.assertRaises(CodeGuardError) as caught:
+                        _read_index_output(".")
+                self.assertEqual(str(caught.exception),
+                                 "Unable to enumerate local Git-index objects.")
+                process.wait.assert_called()
+                process.stdout.close.assert_called_once()
+
     @unittest.skipUnless(os.name == "posix", "requires POSIX waitid")
     def test_waitid_adapter_argument_failure_fails_closed_and_reaps(self):
         from unittest.mock import Mock
