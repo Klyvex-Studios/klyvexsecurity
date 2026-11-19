@@ -1033,9 +1033,9 @@ class IndexReaderFailureTests(unittest.TestCase):
         # pair must be unique regardless of object ID or record order.
         context = ScanContext(root=Path("."), git_root=Path("."))
         oid_a, oid_b = b"a" * 40, b"b" * 40
-        first = b"100644 " + oid_a + b" 2\\tconflict.txt\\0"
-        duplicate = b"100755 " + oid_b + b" 2\\tconflict.txt\\0"
-        other = b"100644 " + oid_a + b" 1\\tconflict.txt\\0"
+        first = b"100644 " + oid_a + b" 2\tconflict.txt\0"
+        duplicate = b"100755 " + oid_b + b" 2\tconflict.txt\0"
+        other = b"100644 " + oid_a + b" 1\tconflict.txt\0"
         for output in (first + duplicate, duplicate + first,
                        other + first + duplicate):
             with self.subTest(output=output), patch(
