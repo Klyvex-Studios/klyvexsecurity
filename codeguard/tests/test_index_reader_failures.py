@@ -1,6 +1,7 @@
 """Regression coverage for the hardened, deadline-bounded Git index reader."""
 from __future__ import annotations
 
+import os
 import subprocess
 import tempfile
 import unittest
@@ -12,6 +13,7 @@ from codeguard.scanners.index_blobs import _read_index_output, regular_index_blo
 
 
 class IndexReaderFailureTests(unittest.TestCase):
+    @unittest.skipUnless(os.name == "posix", "requires POSIX waitid")
     def test_waitid_wrong_pid_never_authorizes_success(self):
         from types import SimpleNamespace
         from unittest.mock import Mock
