@@ -284,6 +284,9 @@ def regular_index_blobs(context: ScanContext, *, staged_only: bool = False) -> t
     # ambiguous inventories rather than scanning conflicting object IDs.
     seen_stage_zero_paths = set()
     seen_conflict_paths = set()
+    # An unresolved path may have stages 1, 2 and 3, but never the
+    # same stage twice. Reject ambiguous duplicate conflict records.
+    seen_conflict_stage_paths = set()
     record_count = 0
     for record in records:
         record_count += 1
@@ -312,8 +315,9 @@ def regular_index_blobs(context: ScanContext, *, staged_only: bool = False) -> t
                 raise CodeGuardError("Malformed local Git-index object record.")
             seen_stage_zero_paths.add(path)
         else:
-            if path in seen_stage_zero_paths:
+            if path in seen_stage_zero_paths or (path, stage) in seen_conflict_stage_paths:
                 raise CodeGuardError("Malformed local Git-index object record.")
+            seen_conflict_stage_paths.add((path, stage))
             seen_conflict_paths.add(path)
         if stage != b"0" or mode not in (b"100644", b"100755"):
             continue
