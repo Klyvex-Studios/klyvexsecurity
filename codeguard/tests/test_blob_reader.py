@@ -30,6 +30,21 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         self.context = ScanContext(root=Path("."), git_root=Path("."))
         self.entry = IndexBlob(b"synthetic.txt", DUMMY_OID)
 
+    def test_noninteger_exit_status_fails_closed_and_cleans_up(self):
+        # bool and float compare equal to zero in Python but are not
+        # trustworthy native subprocess exit statuses.
+        for invalid in (False, 0.0, "0", None):
+            with self.subTest(returncode=repr(invalid)):
+                proc = fake_process(b"private-fixture", code=invalid)
+                with patch("codeguard.scanners.blob_reader.subprocess.Popen",
+                           return_value=proc):
+                    with self.assertRaises(CodeGuardError) as caught:
+                        read_index_blob(self.context, self.entry)
+                self.assertEqual(str(caught.exception),
+                                 "Unable to read local Git-index blob.")
+                proc.wait.assert_called()
+                self.assertTrue(proc.stdout.closed)
+
     def test_exact_limit_and_binary_bytes(self):
         proc = fake_process(b"\x00\xffok")
         with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc) as popen:
