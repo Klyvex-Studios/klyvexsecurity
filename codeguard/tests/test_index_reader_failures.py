@@ -17,7 +17,7 @@ class IndexReaderFailureTests(unittest.TestCase):
         from unittest.mock import Mock
         from codeguard.scanners import index_blobs
 
-        for invalid_path in ("bad\ud800path", None, 42):
+        for invalid_path in ("bad\ud800path", None, 42, "secret\x00.txt", "\x00"):
             with self.subTest(path=repr(invalid_path)):
                 context = Mock()
                 context.git_root = Path(".")
