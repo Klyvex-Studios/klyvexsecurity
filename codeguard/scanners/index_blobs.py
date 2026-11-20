@@ -285,8 +285,13 @@ def _read_index_output(root) -> bytes:
 def regular_index_blobs(context: ScanContext, *, staged_only: bool = False) -> tuple[IndexBlob, ...]:
     if context.git_root is None or (staged_only and not context.staged_paths):
         return ()
-    selected = ({p.encode("utf-8", "surrogateescape") for p in context.staged_paths}
-                if staged_only else None)
+    # Malformed staged-path adapters must fail closed rather than escape as
+    # UnicodeEncodeError/AttributeError or silently skip an indexed secret.
+    try:
+        selected = ({p.encode("utf-8", "surrogateescape") for p in context.staged_paths}
+                    if staged_only else None)
+    except (UnicodeError, AttributeError, TypeError, ValueError):
+        raise CodeGuardError("Invalid local staged Git-index path.") from None
     output = _read_index_output(context.git_root)
     # Preserve main's fail-closed framing check while bounding subprocess memory.
     # A truncated or doubled NUL record must never silently omit a sensitive path.
