@@ -13,6 +13,54 @@ from codeguard.scanners.index_blobs import _read_index_output, regular_index_blo
 
 
 class IndexReaderFailureTests(unittest.TestCase):
+    def test_short_reads_continue_to_eof_without_truncating_inventory(self):
+        from unittest.mock import Mock
+        from codeguard.scanners import index_blobs
+
+        class InlineThread:
+            def __init__(self, *, target, daemon):
+                self.target = target
+
+            def start(self):
+                self.target()
+
+        process = Mock()
+        process.returncode = 0
+        process.stdout.read.side_effect = [b"first", b"second", b""]
+        with patch.object(index_blobs.os, "name", "nt"), \\
+             patch.object(index_blobs.subprocess, "Popen", return_value=process), \\
+             patch.object(index_blobs.threading, "Thread", InlineThread):
+            self.assertEqual(_read_index_output("."), b"firstsecond")
+        self.assertEqual(process.stdout.read.call_count, 3)
+        process.wait.assert_called()
+        process.stdout.close.assert_called_once()
+
+    def test_short_reads_cannot_bypass_total_byte_limit(self):
+        from unittest.mock import Mock
+        from codeguard.scanners import index_blobs
+
+        class InlineThread:
+            def __init__(self, *, target, daemon):
+                self.target = target
+
+            def start(self):
+                self.target()
+
+        process = Mock()
+        process.returncode = 0
+        process.stdout.read.side_effect = [b"abc", b"def"]
+        with patch.object(index_blobs.os, "name", "nt"), \\
+             patch.object(index_blobs, "MAX_INDEX_OUTPUT_BYTES", 5), \\
+             patch.object(index_blobs.subprocess, "Popen", return_value=process), \\
+             patch.object(index_blobs.threading, "Thread", InlineThread):
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(".")
+        self.assertEqual(str(caught.exception),
+                         "Git-index inventory exceeds the supported output limit.")
+        process.wait.assert_called()
+        process.stdout.close.assert_called_once()
+
+
     def test_malformed_staged_path_fails_closed_before_git_spawn(self):
         from unittest.mock import Mock
         from codeguard.scanners import index_blobs
