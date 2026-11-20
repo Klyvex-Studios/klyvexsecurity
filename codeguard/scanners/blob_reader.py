@@ -117,7 +117,7 @@ def read_index_blob(
             raise CodeGuardError("Unable to read local Git-index blob.")
         process.wait(timeout=remaining)
         if (timed_out or expired.is_set() or time.monotonic() >= deadline
-                or process.returncode != 0):
+                or type(process.returncode) is not int or process.returncode != 0):
             raise CodeGuardError("Unable to read local Git-index blob.")
         return BlobRead(status="read", content=output)
     except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
