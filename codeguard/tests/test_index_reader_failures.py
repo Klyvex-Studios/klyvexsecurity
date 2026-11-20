@@ -27,8 +27,8 @@ class IndexReaderFailureTests(unittest.TestCase):
         process = Mock()
         process.returncode = 0
         process.stdout.read.side_effect = [b"first", b"second", b""]
-        with patch.object(index_blobs.os, "name", "nt"), \\
-             patch.object(index_blobs.subprocess, "Popen", return_value=process), \\
+        with patch.object(index_blobs.os, "name", "nt"), \
+             patch.object(index_blobs.subprocess, "Popen", return_value=process), \
              patch.object(index_blobs.threading, "Thread", InlineThread):
             self.assertEqual(_read_index_output("."), b"firstsecond")
         self.assertEqual(process.stdout.read.call_count, 3)
@@ -49,9 +49,9 @@ class IndexReaderFailureTests(unittest.TestCase):
         process = Mock()
         process.returncode = 0
         process.stdout.read.side_effect = [b"abc", b"def"]
-        with patch.object(index_blobs.os, "name", "nt"), \\
-             patch.object(index_blobs, "MAX_INDEX_OUTPUT_BYTES", 5), \\
-             patch.object(index_blobs.subprocess, "Popen", return_value=process), \\
+        with patch.object(index_blobs.os, "name", "nt"), \
+             patch.object(index_blobs, "MAX_INDEX_OUTPUT_BYTES", 5), \
+             patch.object(index_blobs.subprocess, "Popen", return_value=process), \
              patch.object(index_blobs.threading, "Thread", InlineThread):
             with self.assertRaises(CodeGuardError) as caught:
                 _read_index_output(".")
