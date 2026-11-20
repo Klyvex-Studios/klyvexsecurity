@@ -145,7 +145,12 @@ def _read_index_output(root) -> bytes:
             child_returncode = process.returncode
         except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
             raise CodeGuardError("Unable to enumerate local Git-index objects.") from None
-        if os.name == "posix" and child_returncode is None:
+        # A freshly spawned POSIX child must remain unreaped until waitid()
+        # observes its exit. A synthetic pre-populated returncode must not
+        # bypass PID/status validation and authorize unverified Git output.
+        if os.name == "posix" and child_returncode is not None:
+            raise CodeGuardError("Unable to enumerate local Git-index objects.")
+        if os.name == "posix":
             # Reject invalid or synthetic PIDs before waitid(P_PID, ...).
             # In particular bool is an int subclass, but True means PID 1.
             # Never inspect a different child if the process handle is corrupt.
