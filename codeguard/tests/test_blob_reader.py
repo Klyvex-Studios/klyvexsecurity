@@ -285,6 +285,32 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         proc.wait.assert_called_once_with(timeout=10)
         self.assertTrue(proc.stdout.closed)
 
+    def test_timer_daemon_configuration_failure_reaps_child(self):
+        # A watchdog setup failure after Popen must reap Git and close stdout.
+        proc = fake_process(b"PRIVATE_BLOB_BYTES", running=True)
+
+        class BrokenTimer:
+            def __init__(self, delay, callback):
+                pass
+
+            @property
+            def daemon(self):
+                return False
+
+            @daemon.setter
+            def daemon(self, value):
+                raise RuntimeError("PRIVATE_DAEMON_CONFIG")
+
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc), \
+             patch("codeguard.scanners.blob_reader.threading.Timer", BrokenTimer):
+            with self.assertRaises(CodeGuardError) as caught:
+                read_index_blob(self.context, self.entry)
+        self.assertEqual(str(caught.exception), "Unable to read local Git-index blob.")
+        self.assertNotIn("PRIVATE_DAEMON_CONFIG", str(caught.exception))
+        proc.kill.assert_called_once_with()
+        proc.wait.assert_called_once_with(timeout=10)
+        self.assertTrue(proc.stdout.closed)
+
     def test_timer_start_failure_reaps_child_and_sanitizes_error(self):
         # Popen succeeded, but starting the watchdog failed: never orphan Git.
         proc = fake_process(b"synthetic-private-data", running=True)
