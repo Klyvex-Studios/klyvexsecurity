@@ -1304,5 +1304,38 @@ class IndexReaderFailureTests(unittest.TestCase):
                 process.wait.assert_called()
                 process.stdout.close.assert_called_once()
 
+    @unittest.skipUnless(os.name == "posix", "POSIX waitid validation only")
+    def test_prepopulated_posix_returncode_cannot_bypass_waitid(self):
+        # A malformed subprocess adapter must not authorize output merely
+        # by claiming exit code zero before waitid verifies PID and status.
+        from unittest.mock import Mock
+
+        process = Mock()
+        process.pid = 12345
+        process.returncode = 0
+        process.stdout.read.return_value = b""
+
+        class InlineThread:
+            def __init__(self, *, target, daemon):
+                self.target = target
+
+            def start(self):
+                self.target()
+
+        with patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                   return_value=process), \
+             patch("codeguard.scanners.index_blobs.threading.Thread",
+                   InlineThread), \
+             patch("codeguard.scanners.index_blobs.os.waitid") as waitid, \
+             patch("codeguard.scanners.index_blobs.os.killpg"):
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(".")
+        self.assertEqual(str(caught.exception),
+                         "Unable to enumerate local Git-index objects.")
+        waitid.assert_not_called()
+        process.wait.assert_called()
+        process.stdout.close.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()
