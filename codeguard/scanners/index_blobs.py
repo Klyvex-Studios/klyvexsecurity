@@ -82,7 +82,21 @@ def _read_index_output(root) -> bytes:
         try:
             if process.stdout is None:
                 raise OSError("Missing subprocess stdout")
-            output_or_error.append(process.stdout.read(MAX_INDEX_OUTPUT_BYTES + 1))
+            # Buffered and synthetic streams may return short reads before EOF.
+            # Continue until EOF, while retaining the original byte ceiling.
+            chunks = []
+            total = 0
+            while True:
+                chunk = process.stdout.read(min(65536, MAX_INDEX_OUTPUT_BYTES + 1 - total))
+                if not isinstance(chunk, bytes):
+                    raise TypeError("Invalid Git-index stream chunk")
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                total += len(chunk)
+                if total > MAX_INDEX_OUTPUT_BYTES:
+                    break
+            output_or_error.append(b"".join(chunks))
         except (AttributeError, OSError, ValueError, RuntimeError, TypeError, subprocess.SubprocessError) as exc:
             # Synthetic streams and broken file objects may raise state/type
             # errors; capture them instead of emitting an uncaught thread traceback.
