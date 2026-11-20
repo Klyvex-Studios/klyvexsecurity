@@ -290,6 +290,10 @@ def regular_index_blobs(context: ScanContext, *, staged_only: bool = False) -> t
     try:
         selected = ({p.encode("utf-8", "surrogateescape") for p in context.staged_paths}
                     if staged_only else None)
+        # Git paths cannot contain NUL. Reject invalid staged-path adapters
+        # before reading the index, rather than silently scanning no matches.
+        if selected is not None and any(b"\0" in path for path in selected):
+            raise CodeGuardError("Invalid local staged Git-index path.")
     except (UnicodeError, AttributeError, TypeError, ValueError):
         raise CodeGuardError("Invalid local staged Git-index path.") from None
     output = _read_index_output(context.git_root)
