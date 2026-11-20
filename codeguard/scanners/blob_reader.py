@@ -115,6 +115,8 @@ def read_index_blob(
                 break
             total += len(chunk)
             if total > max_bytes:
+                if timed_out or expired.is_set() or time.monotonic() >= deadline:
+                    raise CodeGuardError("Unable to read local Git-index blob.")
                 return BlobRead(status="oversize", content=None)
             chunks.append(chunk)
         output = b"".join(chunks)
