@@ -13,6 +13,23 @@ from codeguard.scanners.index_blobs import _read_index_output, regular_index_blo
 
 
 class IndexReaderFailureTests(unittest.TestCase):
+    def test_malformed_staged_path_fails_closed_before_git_spawn(self):
+        from unittest.mock import Mock
+        from codeguard.scanners import index_blobs
+
+        for invalid_path in ("bad\ud800path", None, 42):
+            with self.subTest(path=repr(invalid_path)):
+                context = Mock()
+                context.git_root = Path(".")
+                context.staged_paths = (invalid_path,)
+                with patch.object(index_blobs, "_read_index_output") as read:
+                    with self.assertRaises(CodeGuardError) as caught:
+                        regular_index_blobs(context, staged_only=True)
+                self.assertEqual(str(caught.exception),
+                                 "Invalid local staged Git-index path.")
+                self.assertIsNone(caught.exception.__cause__)
+                read.assert_not_called()
+
     def test_nonposix_noninteger_returncode_cannot_authorize_success(self):
         # bool and float compare equal to zero, but neither is a valid
         # subprocess exit status. Exercise the non-POSIX wait path directly.
