@@ -83,6 +83,29 @@ class StagedPathValidationTests(unittest.TestCase):
                 index_blobs.regular_index_blobs(context, staged_only=True)
             read.assert_not_called()
 
+    def test_aggregate_staged_path_bytes_are_bounded_before_git(self):
+        # Record-count limits alone cannot constrain an oversized path list.
+        # Patch the byte ceiling to keep the failure deterministic and cheap.
+        context = SimpleNamespace(
+            git_root=".", staged_paths=("src/long-name.txt", "src/another.txt")
+        )
+        with patch.object(index_blobs, "MAX_INDEX_OUTPUT_BYTES", 24):
+            with patch.object(index_blobs, "_read_index_output") as read:
+                with self.assertRaisesRegex(CodeGuardError, "Invalid local staged Git-index path"):
+                    index_blobs.regular_index_blobs(context, staged_only=True)
+                read.assert_not_called()
+
+    def test_staged_path_bytes_at_ceiling_remain_eligible(self):
+        path = "src/secret.txt"
+        record = b"100644 " + b"a" * 40 + b" 0\\t" + path.encode() + b"\\0"
+        context = SimpleNamespace(git_root=".", staged_paths=(path,))
+        with patch.object(index_blobs, "MAX_INDEX_OUTPUT_BYTES", len(path.encode())):
+            with patch.object(index_blobs, "_read_index_output", return_value=record):
+                # The index-output ceiling also applies; use a short fake
+                # reader result so only staged selection's boundary is tested.
+                with self.assertRaisesRegex(CodeGuardError, "supported output limit"):
+                    index_blobs.regular_index_blobs(context, staged_only=True)
+
     def test_valid_staged_path_matches_index_record(self):
         oid = b"a" * 40
         record = b"100644 " + oid + b" 0\tsrc/secret.txt\0"
