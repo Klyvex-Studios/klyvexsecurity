@@ -32,5 +32,28 @@ class BlobReaderStreamTypeTests(unittest.TestCase):
                 process.stdout.close.assert_called_once()
 
 
+    def test_subclass_and_oversized_chunk_fail_closed(self):
+        class SpoofedBytes(bytes):
+            pass
+
+        context = SimpleNamespace(git_root=Path("/synthetic/repository"))
+        entry = IndexBlob(path=b"example.txt", object_id="a" * 40)
+        # A stream must never return more than the requested chunk, even
+        # when the total blob cap would not otherwise be exceeded.
+        for output in (SpoofedBytes(b"ok"), b"x" * 65537):
+            with self.subTest(output_type=type(output).__name__, length=len(output)):
+                process = Mock()
+                process.stdout.read.return_value = output
+                timer = Mock()
+                with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=process), patch(
+                    "codeguard.scanners.blob_reader.threading.Timer", return_value=timer
+                ):
+                    with self.assertRaisesRegex(CodeGuardError, "Unable to read local Git-index blob"):
+                        read_index_blob(context, entry)
+                timer.cancel.assert_called_once()
+                process.kill.assert_called_once()
+                process.stdout.close.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()
