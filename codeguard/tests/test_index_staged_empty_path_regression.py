@@ -73,6 +73,16 @@ class StagedPathValidationTests(unittest.TestCase):
                 read.assert_called_once_with(".")
                 self.assertEqual([entry.path for entry in entries], [b"src/secret.txt"])
 
+    def test_oversized_staged_inventory_fails_before_git_invocation(self):
+        # Git-index records are capped at MAX_INDEX_RECORDS; an untrusted
+        # staged inventory must not allocate a larger encoded selection.
+        paths = ["src/secret.txt"] * (index_blobs.MAX_INDEX_RECORDS + 1)
+        context = SimpleNamespace(git_root=".", staged_paths=paths)
+        with patch.object(index_blobs, "_read_index_output") as read:
+            with self.assertRaisesRegex(CodeGuardError, "Invalid local staged Git-index path"):
+                index_blobs.regular_index_blobs(context, staged_only=True)
+            read.assert_not_called()
+
     def test_valid_staged_path_matches_index_record(self):
         oid = b"a" * 40
         record = b"100644 " + oid + b" 0\tsrc/secret.txt\0"
