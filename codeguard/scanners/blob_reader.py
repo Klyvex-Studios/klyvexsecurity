@@ -148,9 +148,10 @@ def read_index_blob(
         # replace the sanitized scanner failure with an internal exception.
         kill_child_group()
         # Reap exited children too: poll() is not guaranteed to have reaped
-        # synthetic process handles, and a bounded wait avoids zombie leaks.
+        # synthetic process handles. Cleanup must not add a second full Git
+        # timeout after the shared deadline has already expired.
         try:
-            process.wait(timeout=GIT_TIMEOUT_SECONDS)
+            process.wait(timeout=1)
         except (AttributeError, subprocess.SubprocessError, OSError, ValueError, TypeError, RuntimeError):
             pass
         # A broken Popen.stdout descriptor accessor must not mask the original
