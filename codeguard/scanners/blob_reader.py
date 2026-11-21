@@ -108,8 +108,11 @@ def read_index_blob(
         while True:
             if timed_out or time.monotonic() >= deadline:
                 raise CodeGuardError("Unable to read local Git-index blob.")
-            chunk = process.stdout.read(min(65536, max_bytes + 1 - total))
-            if not isinstance(chunk, bytes):
+            requested = min(65536, max_bytes + 1 - total)
+            chunk = process.stdout.read(requested)
+            # Enforce the read bound even for malformed/synthetic stream adapters.
+            # Accept only native bytes, not subclasses with overridden behavior.
+            if type(chunk) is not bytes or len(chunk) > requested:
                 raise CodeGuardError("Unable to read local Git-index blob.")
             if not chunk:
                 break
