@@ -46,6 +46,19 @@ class StagedPathValidationTests(unittest.TestCase):
             self.assertEqual(index_blobs.regular_index_blobs(context, staged_only=True), ())
             read.assert_not_called()
 
+    def test_invalid_staged_inventory_containers_fail_before_git_invocation(self):
+        # A string is iterable, but its characters are not staged filenames.
+        # Mappings and generators must not be accepted as path inventories.
+        invalid = ("src/secret.txt", {"src/secret.txt": True},
+                   (p for p in ("src/secret.txt",)), 42)
+        for staged_paths in invalid:
+            with self.subTest(container_type=type(staged_paths).__name__):
+                context = SimpleNamespace(git_root=".", staged_paths=staged_paths)
+                with patch.object(index_blobs, "_read_index_output") as read:
+                    with self.assertRaisesRegex(CodeGuardError, "Invalid local staged Git-index path"):
+                        index_blobs.regular_index_blobs(context, staged_only=True)
+                    read.assert_not_called()
+
     def test_valid_staged_path_matches_index_record(self):
         oid = b"a" * 40
         record = b"100644 " + oid + b" 0\tsrc/secret.txt\0"
