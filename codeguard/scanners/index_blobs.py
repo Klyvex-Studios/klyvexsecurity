@@ -309,6 +309,8 @@ def regular_index_blobs(context: ScanContext, *, staged_only: bool = False) -> t
             raise CodeGuardError("Invalid local staged Git-index path.")
         if type(context.staged_paths) not in (tuple, list, set, frozenset):
             raise CodeGuardError("Invalid local staged Git-index path.")
+        if len(context.staged_paths) > MAX_INDEX_RECORDS:
+            raise CodeGuardError("Invalid local staged Git-index path.")
         if not context.staged_paths:
             return ()
     # Malformed staged-path adapters must fail closed rather than escape as
