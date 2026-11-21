@@ -311,6 +311,10 @@ def regular_index_blobs(context: ScanContext, *, staged_only: bool = False) -> t
     except (UnicodeError, AttributeError, TypeError, ValueError):
         raise CodeGuardError("Invalid local staged Git-index path.") from None
     output = _read_index_output(context.git_root)
+    # Reject malformed reader adapters before any framing or record parsing.
+    # In particular, bytearray and str must not be treated as trusted Git output.
+    if type(output) is not bytes:
+        raise CodeGuardError("Malformed local Git-index object stream.")
     # Preserve main's fail-closed framing check while bounding subprocess memory.
     # A truncated or doubled NUL record must never silently omit a sensitive path.
     if output and not output.endswith(b"\0"):
