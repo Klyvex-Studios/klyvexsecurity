@@ -150,7 +150,7 @@ def _read_index_output(root) -> bytes:
         output = output_or_error[0]
         # A pipe must yield bytes. Fail closed on an unexpected stream type
         # before length checks or downstream binary Git-index parsing.
-        if not isinstance(output, bytes):
+        if type(output) is not bytes:
             raise CodeGuardError("Unable to enumerate local Git-index objects.")
         if len(output) > MAX_INDEX_OUTPUT_BYTES:
             raise CodeGuardError("Git-index inventory exceeds the supported output limit.")
