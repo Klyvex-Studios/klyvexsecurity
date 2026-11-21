@@ -314,8 +314,14 @@ def regular_index_blobs(context: ScanContext, *, staged_only: bool = False) -> t
     # Malformed staged-path adapters must fail closed rather than escape as
     # UnicodeEncodeError/AttributeError or silently skip an indexed secret.
     try:
-        selected = ({p.encode("utf-8", "surrogateescape") for p in context.staged_paths}
-                    if staged_only else None)
+        selected = None
+        if staged_only:
+            # Do not trust overridden encode() methods on str subclasses: a
+            # malformed adapter could produce arbitrary bytes or non-byte keys
+            # and silently exclude indexed secrets from the selection.
+            if any(type(p) is not str for p in context.staged_paths):
+                raise CodeGuardError("Invalid local staged Git-index path.")
+            selected = {p.encode("utf-8", "surrogateescape") for p in context.staged_paths}
         # Git paths cannot be empty or contain NUL. Reject invalid staged-path adapters
         # before reading the index, rather than silently scanning no matches.
         if selected is not None and any(not path or b"\0" in path for path in selected):
