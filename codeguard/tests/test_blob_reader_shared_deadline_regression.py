@@ -18,7 +18,7 @@ class BlobDeadlineTests(unittest.TestCase):
         entry = IndexBlob(b"fixture", "a" * 40)
         # First call establishes deadline; next checks allow the read;
         # final clock reading expires the deadline before process.wait.
-        ticks = iter([100.0, 100.0, 100.0, 100.0, 100.0, 1000.0])
+        ticks = iter([100.0, 100.0, 100.0, 1000.0])
         with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc), \
              patch("codeguard.scanners.blob_reader.time.monotonic", side_effect=ticks), \
              patch("codeguard.scanners.blob_reader.threading.Timer") as timer:
