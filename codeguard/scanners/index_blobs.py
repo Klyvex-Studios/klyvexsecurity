@@ -87,8 +87,11 @@ def _read_index_output(root) -> bytes:
             chunks = []
             total = 0
             while True:
-                chunk = process.stdout.read(min(65536, MAX_INDEX_OUTPUT_BYTES + 1 - total))
-                if not isinstance(chunk, bytes):
+                requested = min(65536, MAX_INDEX_OUTPUT_BYTES + 1 - total)
+                chunk = process.stdout.read(requested)
+                # A broken stream adapter must not bypass the requested read
+                # bound or inject an oversized chunk into the accumulator.
+                if type(chunk) is not bytes or len(chunk) > requested:
                     raise TypeError("Invalid Git-index stream chunk")
                 if not chunk:
                     break
