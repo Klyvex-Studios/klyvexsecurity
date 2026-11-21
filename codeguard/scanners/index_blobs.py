@@ -300,8 +300,17 @@ def _read_index_output(root) -> bytes:
 
 
 def regular_index_blobs(context: ScanContext, *, staged_only: bool = False) -> tuple[IndexBlob, ...]:
-    if context.git_root is None or (staged_only and not context.staged_paths):
+    if context.git_root is None:
         return ()
+    # An explicitly empty staged selection is valid, but a missing/malformed
+    # staged-path inventory must not silently suppress scanning of secrets.
+    if staged_only:
+        if context.staged_paths is None:
+            raise CodeGuardError("Invalid local staged Git-index path.")
+        if type(context.staged_paths) not in (tuple, list, set, frozenset):
+            raise CodeGuardError("Invalid local staged Git-index path.")
+        if not context.staged_paths:
+            return ()
     # Malformed staged-path adapters must fail closed rather than escape as
     # UnicodeEncodeError/AttributeError or silently skip an indexed secret.
     try:
