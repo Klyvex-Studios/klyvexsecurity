@@ -318,6 +318,10 @@ def regular_index_blobs(context: ScanContext, *, staged_only: bool = False) -> t
     # In particular, bytearray and str must not be treated as trusted Git output.
     if type(output) is not bytes:
         raise CodeGuardError("Malformed local Git-index object stream.")
+    # Preserve the byte ceiling even if a substituted reader adapter returns
+    # a complete oversized inventory without using the bounded subprocess path.
+    if len(output) > MAX_INDEX_OUTPUT_BYTES:
+        raise CodeGuardError("Git-index inventory exceeds the supported output limit.")
     # Preserve main's fail-closed framing check while bounding subprocess memory.
     # A truncated or doubled NUL record must never silently omit a sensitive path.
     if output and not output.endswith(b"\0"):
