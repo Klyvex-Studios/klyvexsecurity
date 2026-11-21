@@ -29,6 +29,15 @@ class IndexParserByteLimitTests(unittest.TestCase):
                     with self.assertRaisesRegex(CodeGuardError, "Malformed local Git-index"):
                         index_blobs.regular_index_blobs(context)
 
+    def test_bytes_subclass_reader_result_fails_closed(self):
+        class SpoofedBytes(bytes):
+            pass
+
+        context = SimpleNamespace(git_root=".", staged_paths=())
+        with patch.object(index_blobs, "_read_index_output", return_value=SpoofedBytes(b"")):
+            with self.assertRaisesRegex(CodeGuardError, "Malformed local Git-index"):
+                index_blobs.regular_index_blobs(context)
+
     def test_exact_byte_limit_does_not_trigger_output_limit(self):
         context = SimpleNamespace(git_root=".", staged_paths=())
         # A full-size but malformed stream must be rejected by framing,
