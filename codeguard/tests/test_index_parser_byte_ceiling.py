@@ -21,6 +21,23 @@ class IndexParserByteLimitTests(unittest.TestCase):
         with patch.object(index_blobs, "_read_index_output", return_value=b""):
             self.assertEqual(index_blobs.regular_index_blobs(context), ())
 
+    def test_non_bytes_reader_results_fail_closed(self):
+        context = SimpleNamespace(git_root=".", staged_paths=())
+        for invalid in (None, "", bytearray(), memoryview(b""), 0):
+            with self.subTest(reader_type=type(invalid).__name__):
+                with patch.object(index_blobs, "_read_index_output", return_value=invalid):
+                    with self.assertRaisesRegex(CodeGuardError, "Malformed local Git-index"):
+                        index_blobs.regular_index_blobs(context)
+
+    def test_exact_byte_limit_does_not_trigger_output_limit(self):
+        context = SimpleNamespace(git_root=".", staged_paths=())
+        # A full-size but malformed stream must be rejected by framing,
+        # not by an off-by-one byte-ceiling check.
+        boundary = b"x" * index_blobs.MAX_INDEX_OUTPUT_BYTES
+        with patch.object(index_blobs, "_read_index_output", return_value=boundary):
+            with self.assertRaisesRegex(CodeGuardError, "Malformed local Git-index"):
+                index_blobs.regular_index_blobs(context)
+
 
 if __name__ == "__main__":
     unittest.main()
