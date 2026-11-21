@@ -59,6 +59,20 @@ class StagedPathValidationTests(unittest.TestCase):
                         index_blobs.regular_index_blobs(context, staged_only=True)
                     read.assert_not_called()
 
+    def test_supported_staged_inventory_containers_preserve_scan_coverage(self):
+        # Fail-closed validation must still scan valid list/set/frozenset inputs.
+        oid = b"a" * 40
+        record = b"100644 " + oid + b" 0\tsrc/secret.txt\0"
+        for factory in (list, tuple, set, frozenset):
+            with self.subTest(container=factory.__name__):
+                context = SimpleNamespace(
+                    git_root=".", staged_paths=factory(("src/secret.txt",))
+                )
+                with patch.object(index_blobs, "_read_index_output", return_value=record) as read:
+                    entries = index_blobs.regular_index_blobs(context, staged_only=True)
+                read.assert_called_once_with(".")
+                self.assertEqual([entry.path for entry in entries], [b"src/secret.txt"])
+
     def test_valid_staged_path_matches_index_record(self):
         oid = b"a" * 40
         record = b"100644 " + oid + b" 0\tsrc/secret.txt\0"
