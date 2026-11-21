@@ -58,9 +58,9 @@ class StagedPathValidationTests(unittest.TestCase):
     def test_non_utf8_git_path_round_trips_through_surrogateescape(self):
         # Git permits raw non-UTF8 path bytes. Staged selection must not
         # silently omit a sensitive file when its decoded path has surrogates.
-        raw_path = b"src/secret-\\xff.txt".replace(b"\\xff", bytes([255]))
+        raw_path = b"src/secret-" + bytes([255]) + b".txt"
         selected_path = raw_path.decode("utf-8", "surrogateescape")
-        record = b"100644 " + b"a" * 40 + b" 0\\t" + raw_path + b"\\0"
+        record = b"100644 " + b"a" * 40 + b" 0" + bytes([9]) + raw_path + bytes([0])
         context = SimpleNamespace(git_root=".", staged_paths=(selected_path,))
         with patch.object(index_blobs, "_read_index_output", return_value=record):
             entries = index_blobs.regular_index_blobs(context, staged_only=True)
