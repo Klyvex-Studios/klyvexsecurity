@@ -47,6 +47,23 @@ class IndexParserByteLimitTests(unittest.TestCase):
             with self.assertRaisesRegex(CodeGuardError, "Malformed local Git-index"):
                 index_blobs.regular_index_blobs(context)
 
+    def test_record_count_ceiling_rejects_tiny_record_amplification(self):
+        context = SimpleNamespace(git_root=".", staged_paths=())
+        # Each record is individually malformed, but the aggregate record
+        # ceiling must reject amplification before split() allocates objects.
+        many_records = b"x\0" * (index_blobs.MAX_INDEX_RECORDS + 1)
+        self.assertLess(len(many_records), index_blobs.MAX_INDEX_OUTPUT_BYTES)
+        with patch.object(index_blobs, "_read_index_output", return_value=many_records):
+            with self.assertRaisesRegex(CodeGuardError, "record limit"):
+                index_blobs.regular_index_blobs(context)
+
+    def test_exact_record_count_uses_framing_validation(self):
+        context = SimpleNamespace(git_root=".", staged_paths=())
+        boundary = b"x\0" * index_blobs.MAX_INDEX_RECORDS
+        with patch.object(index_blobs, "_read_index_output", return_value=boundary):
+            with self.assertRaisesRegex(CodeGuardError, "Malformed local Git-index"):
+                index_blobs.regular_index_blobs(context)
+
 
 if __name__ == "__main__":
     unittest.main()
