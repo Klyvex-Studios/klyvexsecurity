@@ -323,7 +323,17 @@ def regular_index_blobs(context: ScanContext, *, staged_only: bool = False) -> t
             # and silently exclude indexed secrets from the selection.
             if any(type(p) is not str for p in context.staged_paths):
                 raise CodeGuardError("Invalid local staged Git-index path.")
-            selected = {p.encode("utf-8", "surrogateescape") for p in context.staged_paths}
+            selected = set()
+            total_path_bytes = 0
+            for p in context.staged_paths:
+                encoded = p.encode("utf-8", "surrogateescape")
+                # Bound allocation for path inventories with a small record
+                # count but extremely large individual filenames. The Git
+                # index output itself has the same overall byte ceiling.
+                total_path_bytes += len(encoded)
+                if total_path_bytes > MAX_INDEX_OUTPUT_BYTES:
+                    raise CodeGuardError("Invalid local staged Git-index path.")
+                selected.add(encoded)
         # Git paths cannot be empty or contain NUL. Reject invalid staged-path adapters
         # before reading the index, rather than silently scanning no matches.
         if selected is not None and any(not path or b"\0" in path for path in selected):
