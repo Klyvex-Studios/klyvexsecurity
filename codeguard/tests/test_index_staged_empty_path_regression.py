@@ -96,15 +96,14 @@ class StagedPathValidationTests(unittest.TestCase):
                 read.assert_not_called()
 
     def test_staged_path_bytes_at_ceiling_remain_eligible(self):
+        # Exactly the selection byte ceiling is valid. Use an empty Git
+        # index to isolate selection validation from the output-size ceiling.
         path = "src/secret.txt"
-        record = b"100644 " + b"a" * 40 + b" 0\\t" + path.encode() + b"\\0"
         context = SimpleNamespace(git_root=".", staged_paths=(path,))
         with patch.object(index_blobs, "MAX_INDEX_OUTPUT_BYTES", len(path.encode())):
-            with patch.object(index_blobs, "_read_index_output", return_value=record):
-                # The index-output ceiling also applies; use a short fake
-                # reader result so only staged selection's boundary is tested.
-                with self.assertRaisesRegex(CodeGuardError, "supported output limit"):
-                    index_blobs.regular_index_blobs(context, staged_only=True)
+            with patch.object(index_blobs, "_read_index_output", return_value=b"") as read:
+                self.assertEqual(index_blobs.regular_index_blobs(context, staged_only=True), ())
+                read.assert_called_once_with(".")
 
     def test_valid_staged_path_matches_index_record(self):
         oid = b"a" * 40
