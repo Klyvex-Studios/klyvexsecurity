@@ -40,6 +40,26 @@ class RealGitIndexReaderBoundaryTests(unittest.TestCase):
         self.assertIn("supported output limit", str(caught.exception))
         self.assertNotIn("tracked.txt", str(caught.exception))
 
+    def test_exact_git_inventory_byte_boundary(self):
+        # Exercise the exact binary inventory size with a real Git child.
+        (self.root / "tracked.txt").write_text("fixture", encoding="utf-8")
+        subprocess.run(
+            ["git", "-C", str(self.root), "add", "--", "tracked.txt"],
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        expected = subprocess.check_output(
+            ["git", "-C", str(self.root), "ls-files", "--stage", "-z"],
+            stderr=subprocess.DEVNULL,
+        )
+        self.assertGreater(len(expected), 1)
+        with patch("codeguard.scanners.index_blobs.MAX_INDEX_OUTPUT_BYTES", len(expected)):
+            self.assertEqual(_read_index_output(self.root), expected)
+        with patch("codeguard.scanners.index_blobs.MAX_INDEX_OUTPUT_BYTES", len(expected) - 1):
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(self.root)
+        self.assertIn("supported output limit", str(caught.exception))
+        self.assertNotIn(str(self.root), str(caught.exception))
+
     def test_non_repository_error_is_sanitized(self):
         with self.assertRaises(CodeGuardError) as caught:
             _read_index_output(self.root / "not-a-repository")
