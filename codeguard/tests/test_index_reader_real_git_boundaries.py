@@ -1,0 +1,50 @@
+"""Integration regressions for the bounded Git-index reader with real Git children."""
+
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from codeguard.core import CodeGuardError
+from codeguard.scanners.index_blobs import _read_index_output
+
+
+@unittest.skipUnless(shutil.which("git"), "Git executable required")
+class RealGitIndexReaderBoundaryTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        subprocess.run(
+            ["git", "init", "-q", str(self.root)],
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+
+    def test_empty_index_succeeds_with_zero_byte_cap(self):
+        # A zero-byte Git index inventory must not be rejected as overflow.
+        with patch("codeguard.scanners.index_blobs.MAX_INDEX_OUTPUT_BYTES", 0):
+            self.assertEqual(_read_index_output(self.root), b"")
+
+    def test_one_index_record_fails_closed_with_zero_byte_cap(self):
+        # Use an actual index entry, not a mocked Popen status/pipe adapter.
+        (self.root / "tracked.txt").write_text("fixture", encoding="utf-8")
+        subprocess.run(
+            ["git", "-C", str(self.root), "add", "--", "tracked.txt"],
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        with patch("codeguard.scanners.index_blobs.MAX_INDEX_OUTPUT_BYTES", 0):
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(self.root)
+        self.assertIn("supported output limit", str(caught.exception))
+        self.assertNotIn("tracked.txt", str(caught.exception))
+
+    def test_non_repository_error_is_sanitized(self):
+        with self.assertRaises(CodeGuardError) as caught:
+            _read_index_output(self.root / "not-a-repository")
+        self.assertNotIn(str(self.root), str(caught.exception))
+
+
+if __name__ == "__main__":
+    unittest.main()
