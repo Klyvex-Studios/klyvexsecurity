@@ -121,7 +121,7 @@ class RealGitIndexReaderBoundaryTests(unittest.TestCase):
             stderr=subprocess.DEVNULL,
         )
         self.assertIn(filename.encode("utf-8"), expected)
-        self.assertEqual(expected.count(b"\\0"), 1)
+        self.assertEqual(expected.count(b"\0"), 1)
         with patch("codeguard.scanners.index_blobs.MAX_INDEX_OUTPUT_BYTES", len(expected)):
             self.assertEqual(_read_index_output(self.root), expected)
         with patch("codeguard.scanners.index_blobs.MAX_INDEX_OUTPUT_BYTES", len(expected) - 1):
