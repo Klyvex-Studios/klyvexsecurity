@@ -326,6 +326,11 @@ def regular_index_blobs(context: ScanContext, *, staged_only: bool = False) -> t
             selected = set()
             total_path_bytes = 0
             for p in context.staged_paths:
+                # Every Unicode code point occupies at least one UTF-8 byte.
+                # Reject an oversized single path before allocating its encoded
+                # representation (which may be several times larger).
+                if len(p) > MAX_INDEX_OUTPUT_BYTES - total_path_bytes:
+                    raise CodeGuardError("Invalid local staged Git-index path.")
                 encoded = p.encode("utf-8", "surrogateescape")
                 # Bound allocation for path inventories with a small record
                 # count but extremely large individual filenames. The Git
