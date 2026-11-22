@@ -25,7 +25,7 @@ class IndexBlob:
 
 def _read_index_output(root) -> bytes:
     """Bound the Git-index subprocess output in memory and execution time."""
-    # Initialize bookkeeping before spawning Git: Event construction can fail,
+    # A malformed byte ceiling must never reach read(-1), which would turn\n    # a bounded Git pipe read into an unbounded read. Fail before spawning.\n    if type(MAX_INDEX_OUTPUT_BYTES) is not int or MAX_INDEX_OUTPUT_BYTES < 0:\n        raise CodeGuardError("Unable to enumerate local Git-index objects.")\n\n    # Initialize bookkeeping before spawning Git: Event construction can fail,
     # and a post-spawn failure here would otherwise leak the child process.
     try:
         finished = threading.Event()
