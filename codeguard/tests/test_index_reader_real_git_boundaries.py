@@ -130,6 +130,35 @@ class RealGitIndexReaderBoundaryTests(unittest.TestCase):
         self.assertNotIn(filename, str(caught.exception))
         self.assertNotIn(str(self.root), str(caught.exception))
 
+    def test_multiple_records_enforce_aggregate_byte_ceiling(self):
+        # A limit large enough for either record individually must not
+        # authorize their combined output. This is a real Git subprocess.
+        filenames = ("first.txt", "second.txt")
+        for filename in filenames:
+            (self.root / filename).write_text("fixture", encoding="utf-8")
+            subprocess.run(
+                ["git", "-C", str(self.root), "add", "--", filename],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+        expected = subprocess.check_output(
+            ["git", "-C", str(self.root), "ls-files", "--stage", "-z"],
+            stderr=subprocess.DEVNULL,
+        )
+        records = expected.split(b"\0")
+        self.assertEqual(len(records), 3)
+        self.assertEqual(records[-1], b"")
+        one_record_limit = max(len(record) + 1 for record in records[:-1])
+        self.assertLess(one_record_limit, len(expected))
+        with patch("codeguard.scanners.index_blobs.MAX_INDEX_OUTPUT_BYTES", one_record_limit):
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(self.root)
+        self.assertIn("supported output limit", str(caught.exception))
+        for filename in filenames:
+            self.assertNotIn(filename, str(caught.exception))
+        self.assertNotIn(str(self.root), str(caught.exception))
+        with patch("codeguard.scanners.index_blobs.MAX_INDEX_OUTPUT_BYTES", len(expected)):
+            self.assertEqual(_read_index_output(self.root), expected)
+
     def test_non_repository_error_is_sanitized(self):
         with self.assertRaises(CodeGuardError) as caught:
             _read_index_output(self.root / "not-a-repository")
