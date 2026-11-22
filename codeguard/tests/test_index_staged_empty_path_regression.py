@@ -95,6 +95,26 @@ class StagedPathValidationTests(unittest.TestCase):
                     index_blobs.regular_index_blobs(context, staged_only=True)
                 read.assert_not_called()
 
+    def test_single_oversized_staged_path_rejected_before_git(self):
+        # A single path exceeding the byte ceiling cannot fit even when all
+        # characters are ASCII; no Git subprocess should be started.
+        context = SimpleNamespace(git_root=".", staged_paths=("abcdefghij",))
+        with patch.object(index_blobs, "MAX_INDEX_OUTPUT_BYTES", 9):
+            with patch.object(index_blobs, "_read_index_output") as read:
+                with self.assertRaisesRegex(CodeGuardError, "Invalid local staged Git-index path"):
+                    index_blobs.regular_index_blobs(context, staged_only=True)
+                read.assert_not_called()
+
+    def test_multibyte_staged_path_still_obeys_encoded_byte_ceiling(self):
+        # Code-point precheck is only a lower bound; the encoded-byte
+        # accounting must still reject multibyte UTF-8 overflows.
+        context = SimpleNamespace(git_root=".", staged_paths=("ééé",))
+        with patch.object(index_blobs, "MAX_INDEX_OUTPUT_BYTES", 5):
+            with patch.object(index_blobs, "_read_index_output") as read:
+                with self.assertRaisesRegex(CodeGuardError, "Invalid local staged Git-index path"):
+                    index_blobs.regular_index_blobs(context, staged_only=True)
+                read.assert_not_called()
+
     def test_staged_path_bytes_at_ceiling_remain_eligible(self):
         # Exactly the selection byte ceiling is valid. Use an empty Git
         # index to isolate selection validation from the output-size ceiling.
