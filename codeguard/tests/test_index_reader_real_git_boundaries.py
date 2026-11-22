@@ -107,6 +107,29 @@ class RealGitIndexReaderBoundaryTests(unittest.TestCase):
         self.assertNotIn(filename, str(caught.exception))
         self.assertNotIn(str(self.root), str(caught.exception))
 
+    def test_filename_with_leading_dash_and_backslash_is_byte_framed(self):
+        # Git -z must preserve raw filenames even when shell-like escaping
+        # or a leading option marker might otherwise confuse consumers.
+        filename = "-option\\literal.txt"
+        (self.root / filename).write_text("fixture", encoding="utf-8")
+        subprocess.run(
+            ["git", "-C", str(self.root), "add", "--", filename],
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        expected = subprocess.check_output(
+            ["git", "-C", str(self.root), "ls-files", "--stage", "-z"],
+            stderr=subprocess.DEVNULL,
+        )
+        self.assertIn(filename.encode("utf-8"), expected)
+        self.assertEqual(expected.count(b"\\0"), 1)
+        with patch("codeguard.scanners.index_blobs.MAX_INDEX_OUTPUT_BYTES", len(expected)):
+            self.assertEqual(_read_index_output(self.root), expected)
+        with patch("codeguard.scanners.index_blobs.MAX_INDEX_OUTPUT_BYTES", len(expected) - 1):
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(self.root)
+        self.assertNotIn(filename, str(caught.exception))
+        self.assertNotIn(str(self.root), str(caught.exception))
+
     def test_non_repository_error_is_sanitized(self):
         with self.assertRaises(CodeGuardError) as caught:
             _read_index_output(self.root / "not-a-repository")
