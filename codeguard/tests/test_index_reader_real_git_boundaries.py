@@ -86,7 +86,7 @@ class RealGitIndexReaderBoundaryTests(unittest.TestCase):
     def test_tab_and_newline_filename_binary_framing(self):
         # The first TAB separates Git's metadata from the filename; later
         # TAB and newline bytes belong to the filename, not record delimiters.
-        filename = "tab\\tnewline\\nsecret.txt"
+        filename = "tab\tnewline\nsecret.txt"
         (self.root / filename).write_text("fixture", encoding="utf-8")
         subprocess.run(
             ["git", "-C", str(self.root), "add", "--", filename],
