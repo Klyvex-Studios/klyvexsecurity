@@ -83,6 +83,30 @@ class RealGitIndexReaderBoundaryTests(unittest.TestCase):
         self.assertNotIn(filename, str(caught.exception))
         self.assertNotIn(str(self.root), str(caught.exception))
 
+    def test_tab_and_newline_filename_binary_framing(self):
+        # The first TAB separates Git's metadata from the filename; later
+        # TAB and newline bytes belong to the filename, not record delimiters.
+        filename = "tab\\tnewline\\nsecret.txt"
+        (self.root / filename).write_text("fixture", encoding="utf-8")
+        subprocess.run(
+            ["git", "-C", str(self.root), "add", "--", filename],
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        expected = subprocess.check_output(
+            ["git", "-C", str(self.root), "ls-files", "--stage", "-z"],
+            stderr=subprocess.DEVNULL,
+        )
+        self.assertIn(filename.encode("utf-8"), expected)
+        self.assertEqual(expected.count(b"\\0"), 1)
+        with patch("codeguard.scanners.index_blobs.MAX_INDEX_OUTPUT_BYTES", len(expected)):
+            self.assertEqual(_read_index_output(self.root), expected)
+        with patch("codeguard.scanners.index_blobs.MAX_INDEX_OUTPUT_BYTES", len(expected) - 1):
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(self.root)
+        self.assertIn("supported output limit", str(caught.exception))
+        self.assertNotIn(filename, str(caught.exception))
+        self.assertNotIn(str(self.root), str(caught.exception))
+
     def test_non_repository_error_is_sanitized(self):
         with self.assertRaises(CodeGuardError) as caught:
             _read_index_output(self.root / "not-a-repository")
