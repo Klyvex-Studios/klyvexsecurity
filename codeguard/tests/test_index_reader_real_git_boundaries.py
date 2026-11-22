@@ -170,6 +170,17 @@ class RealGitIndexReaderBoundaryTests(unittest.TestCase):
         with patch("codeguard.scanners.index_blobs.MAX_INDEX_OUTPUT_BYTES", len(expected)):
             self.assertEqual(_read_index_output(self.root), expected)
 
+    def test_false_and_additional_negative_caps_never_spawn_git(self):
+        # False is not a valid integer byte ceiling, even though False == 0.
+        for invalid in (-2, False):
+            with self.subTest(invalid=invalid):
+                with patch("codeguard.scanners.index_blobs.MAX_INDEX_OUTPUT_BYTES", invalid):
+                    with patch("codeguard.scanners.index_blobs.subprocess.Popen") as spawn:
+                        with self.assertRaises(CodeGuardError) as caught:
+                            _read_index_output(self.root)
+                        spawn.assert_not_called()
+                        self.assertNotIn(str(self.root), str(caught.exception))
+
     def test_non_repository_error_is_sanitized(self):
         with self.assertRaises(CodeGuardError) as caught:
             _read_index_output(self.root / "not-a-repository")
