@@ -120,6 +120,33 @@ def read_index_blob(
             if total > max_bytes:
                 if timed_out or expired.is_set() or time.monotonic() >= deadline:
                     raise CodeGuardError("Unable to read local Git-index blob.")
+                # An already-exited, failed Git process must not be reported
+                # as an ordinary oversized object. On POSIX, WNOWAIT keeps
+                # the group leader waitable for killpg() in finally.
+                if os.name == "posix":
+                    pid = process.pid
+                    if type(pid) is not int or pid <= 0 or not all(
+                        hasattr(os, attr) for attr in
+                        ("waitid", "P_PID", "WEXITED", "WNOHANG", "WNOWAIT", "CLD_EXITED")
+                    ):
+                        raise CodeGuardError("Unable to read local Git-index blob.")
+                    status = os.waitid(
+                        os.P_PID, pid, os.WEXITED | os.WNOHANG | os.WNOWAIT
+                    )
+                    if status is not None and (
+                        type(status.si_pid) is not int or status.si_pid != pid
+                        or type(status.si_code) is not int
+                        or status.si_code != os.CLD_EXITED
+                        or type(status.si_status) is not int
+                        or status.si_status != 0
+                    ):
+                        raise CodeGuardError("Unable to read local Git-index blob.")
+                else:
+                    exit_code = process.poll()
+                    if exit_code is not None and (
+                        type(exit_code) is not int or exit_code != 0
+                    ):
+                        raise CodeGuardError("Unable to read local Git-index blob.")
                 return BlobRead(status="oversize", content=None)
             chunks.append(chunk)
         output = b"".join(chunks)
