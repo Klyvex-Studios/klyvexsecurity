@@ -106,6 +106,29 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         proc.wait.assert_called()
         self.assertTrue(proc.stdout.closed)
 
+    def test_oversize_from_already_failed_git_is_not_a_skip(self):
+        # The subprocess can exit nonzero after writing more than the cap.
+        # A completed failure is not a benign oversized object.
+        proc = fake_process(b"PRIVATE_BLOB_OVER_LIMIT", code=1)
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen",
+                   return_value=proc):
+            if os.name == "posix":
+                failed = SimpleNamespace(si_pid=proc.pid, si_code=os.CLD_EXITED,
+                                         si_status=1)
+                with patch("codeguard.scanners.blob_reader.os.waitid",
+                           return_value=failed):
+                    with self.assertRaises(CodeGuardError) as caught:
+                        read_index_blob(self.context, self.entry, max_bytes=3)
+            else:
+                proc.poll.return_value = 1
+                with self.assertRaises(CodeGuardError) as caught:
+                    read_index_blob(self.context, self.entry, max_bytes=3)
+        self.assertEqual(str(caught.exception),
+                         "Unable to read local Git-index blob.")
+        self.assertNotIn("PRIVATE_BLOB", str(caught.exception))
+        proc.wait.assert_called()
+        self.assertTrue(proc.stdout.closed)
+
     def test_invalid_limit_or_oid_fails_before_process(self):
         with patch("codeguard.scanners.blob_reader.subprocess.Popen") as popen:
             for limit in (0, -1, MAX_BLOB_BYTES + 1, True, 1.5):
