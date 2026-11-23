@@ -132,9 +132,35 @@ def read_index_blob(
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise CodeGuardError("Unable to read local Git-index blob.")
-        process.wait(timeout=remaining)
-        if (timed_out or expired.is_set() or time.monotonic() >= deadline
-                or type(process.returncode) is not int or process.returncode != 0):
+        if os.name == "posix":
+            # Keep the session leader waitable until killpg() in finally.
+            # Reaping it here could recycle its PGID while a descendant
+            # still holds an inherited pipe or remains in the process group.
+            if not all(hasattr(os, attr) for attr in
+                       ("waitid", "P_PID", "WEXITED", "WNOHANG", "WNOWAIT", "CLD_EXITED")):
+                raise CodeGuardError("Unable to read local Git-index blob.")
+            pid = process.pid
+            if type(pid) is not int or pid <= 0 or process.returncode is not None:
+                raise CodeGuardError("Unable to read local Git-index blob.")
+            while True:
+                result = os.waitid(os.P_PID, pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
+                if result is not None:
+                    if (type(result.si_pid) is not int or result.si_pid != pid
+                            or type(result.si_code) is not int
+                            or result.si_code != os.CLD_EXITED
+                            or type(result.si_status) is not int
+                            or result.si_status != 0):
+                        raise CodeGuardError("Unable to read local Git-index blob.")
+                    break
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise CodeGuardError("Unable to read local Git-index blob.")
+                time.sleep(min(0.01, remaining))
+        else:
+            process.wait(timeout=remaining)
+            if type(process.returncode) is not int or process.returncode != 0:
+                raise CodeGuardError("Unable to read local Git-index blob.")
+        if timed_out or expired.is_set() or time.monotonic() >= deadline:
             raise CodeGuardError("Unable to read local Git-index blob.")
         return BlobRead(status="read", content=output)
     except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
