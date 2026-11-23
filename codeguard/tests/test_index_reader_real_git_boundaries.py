@@ -181,6 +181,33 @@ class RealGitIndexReaderBoundaryTests(unittest.TestCase):
                         spawn.assert_not_called()
                         self.assertNotIn(str(self.root), str(caught.exception))
 
+    def test_oversized_real_git_inventory_reaps_child(self):
+        # A real Git child that exceeds the inventory cap must be reaped
+        # even though the bounded reader rejects its output.
+        (self.root / "tracked.txt").write_text("fixture", encoding="utf-8")
+        subprocess.run(
+            ["git", "-C", str(self.root), "add", "--", "tracked.txt"],
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        original_popen = subprocess.Popen
+        launched = []
+
+        def capture_popen(*args, **kwargs):
+            child = original_popen(*args, **kwargs)
+            launched.append(child)
+            return child
+
+        with patch("codeguard.scanners.index_blobs.MAX_INDEX_OUTPUT_BYTES", 0):
+            with patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                       side_effect=capture_popen):
+                with self.assertRaises(CodeGuardError) as caught:
+                    _read_index_output(self.root)
+        self.assertIn("supported output limit", str(caught.exception))
+        self.assertNotIn(str(self.root), str(caught.exception))
+        self.assertEqual(len(launched), 1)
+        self.assertIsNotNone(launched[0].poll(), "oversized Git child was not reaped")
+        self.assertTrue(launched[0].stdout.closed)
+
     def test_git_spawn_failure_is_sanitized_without_retry(self):
         # A failed launcher must not disclose the repository path or attempt
         # a second child after a potentially unsafe subprocess failure.
