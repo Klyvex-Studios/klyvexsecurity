@@ -124,6 +124,10 @@ def read_index_blob(
                 # as an ordinary oversized object. On POSIX, WNOWAIT keeps
                 # the group leader waitable for killpg() in finally.
                 if os.name == "posix":
+                    # A pre-reaped or synthetic child cannot provide trusted
+                    # WNOWAIT exit evidence for an ordinary oversize result.
+                    if process.returncode is not None:
+                        raise CodeGuardError("Unable to read local Git-index blob.")
                     pid = process.pid
                     if type(pid) is not int or pid <= 0 or not all(
                         hasattr(os, attr) for attr in
