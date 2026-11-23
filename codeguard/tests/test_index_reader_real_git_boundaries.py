@@ -276,10 +276,25 @@ class RealGitIndexReaderBoundaryTests(unittest.TestCase):
         self.assertTrue(launched[0].stdout.closed)
 
     def test_wait_failure_reaps_real_git_child(self):
-        # A broken synchronization wait after spawning Git must not leak the
-        # child or expose the underlying adapter's diagnostic message.
-        original_popen = subprocess.Popen
+        # Fail only the scanner's completion event, not Thread.start()'s
+        # internal startup event, which also invokes Event.wait().
+        import threading
+        original_event = threading.Event
+        original_wait = threading.Event.wait
+        completion_event = []
         launched = []
+        original_popen = subprocess.Popen
+
+        def capture_event():
+            event = original_event()
+            if not completion_event:
+                completion_event.append(event)
+            return event
+
+        def injected_wait(event, *args, **kwargs):
+            if completion_event and event is completion_event[0]:
+                raise RuntimeError("private event wait details")
+            return original_wait(event, *args, **kwargs)
 
         def capture_popen(*args, **kwargs):
             child = original_popen(*args, **kwargs)
@@ -288,10 +303,11 @@ class RealGitIndexReaderBoundaryTests(unittest.TestCase):
 
         with patch("codeguard.scanners.index_blobs.subprocess.Popen",
                    side_effect=capture_popen):
-            with patch("codeguard.scanners.index_blobs.threading.Event.wait",
-                       side_effect=RuntimeError("private event wait details")):
-                with self.assertRaises(CodeGuardError) as caught:
-                    _read_index_output(self.root)
+            with patch("codeguard.scanners.index_blobs.threading.Event",
+                       side_effect=capture_event):
+                with patch.object(original_event, "wait", new=injected_wait):
+                    with self.assertRaises(CodeGuardError) as caught:
+                        _read_index_output(self.root)
         self.assertEqual(str(caught.exception),
                          "Unable to enumerate local Git-index objects.")
         self.assertIsNone(caught.exception.__cause__)
@@ -299,10 +315,6 @@ class RealGitIndexReaderBoundaryTests(unittest.TestCase):
         self.assertNotIn(str(self.root), str(caught.exception))
         self.assertEqual(len(launched), 1)
         self.assertIsNotNone(launched[0].poll(), "Git child leaked after wait failure")
-        # The worker may still own stdout while cleanup runs. A successful
-        # worker must eventually close it, without closing an active reader.
-        if launched[0].stdout.closed:
-            self.assertTrue(launched[0].stdout.closed)
 
     def test_git_spawn_failure_is_sanitized_without_retry(self):
         # A failed launcher must not disclose the repository path or attempt
