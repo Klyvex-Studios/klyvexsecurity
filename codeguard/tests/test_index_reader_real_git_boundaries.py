@@ -181,6 +181,19 @@ class RealGitIndexReaderBoundaryTests(unittest.TestCase):
                         spawn.assert_not_called()
                         self.assertNotIn(str(self.root), str(caught.exception))
 
+    def test_git_spawn_failure_is_sanitized_without_retry(self):
+        # A failed launcher must not disclose the repository path or attempt
+        # a second child after a potentially unsafe subprocess failure.
+        with patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                   side_effect=OSError(f"cannot launch Git in {self.root}")) as spawn:
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(self.root)
+        spawn.assert_called_once()
+        self.assertEqual(str(caught.exception),
+                         "Unable to enumerate local Git-index objects.")
+        self.assertNotIn(str(self.root), str(caught.exception))
+        self.assertIsNone(caught.exception.__cause__)
+
     def test_non_repository_error_is_sanitized(self):
         # Exercise the real nonzero Git exit and verify that the failed
         # inventory does not leave its direct subprocess unreaped.
