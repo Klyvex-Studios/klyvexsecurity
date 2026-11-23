@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import io
+import os
 import shutil
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from codeguard.core import CodeGuardError, ScanContext, create_context
@@ -19,7 +21,8 @@ DUMMY_OID = "a" * 40
 def fake_process(data: bytes, *, code: int = 0, running: bool = False):
     proc = Mock()
     proc.stdout = io.BytesIO(data)
-    proc.returncode = code
+    proc.returncode = None if type(code) is int and code == 0 else code
+    proc.pid = 12345
     proc.poll.return_value = None if running else code
     proc.wait.return_value = code
     return proc
@@ -29,6 +32,15 @@ class BlobReaderBoundaryTests(unittest.TestCase):
     def setUp(self):
         self.context = ScanContext(root=Path("."), git_root=Path("."))
         self.entry = IndexBlob(b"synthetic.txt", DUMMY_OID)
+        # POSIX uses waitid(WNOWAIT) before reaping the process-group leader.
+        # Give synthetic processes a deterministic, non-reaping exit status.
+        if os.name == "posix":
+            status = SimpleNamespace(si_pid=12345, si_code=os.CLD_EXITED,
+                                     si_status=0)
+            waiter = patch("codeguard.scanners.blob_reader.os.waitid",
+                           return_value=status)
+            waiter.start()
+            self.addCleanup(waiter.stop)
 
     def test_noninteger_exit_status_fails_closed_and_cleans_up(self):
         # bool and float compare equal to zero in Python but are not
