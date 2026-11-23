@@ -182,9 +182,22 @@ class RealGitIndexReaderBoundaryTests(unittest.TestCase):
                         self.assertNotIn(str(self.root), str(caught.exception))
 
     def test_non_repository_error_is_sanitized(self):
-        with self.assertRaises(CodeGuardError) as caught:
-            _read_index_output(self.root / "not-a-repository")
+        # Exercise the real nonzero Git exit and verify that the failed
+        # inventory does not leave its direct subprocess unreaped.
+        original_popen = subprocess.Popen
+        launched = []
+
+        def capture_popen(*args, **kwargs):
+            child = original_popen(*args, **kwargs)
+            launched.append(child)
+            return child
+
+        with patch("codeguard.scanners.index_blobs.subprocess.Popen", side_effect=capture_popen):
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(self.root / "not-a-repository")
         self.assertNotIn(str(self.root), str(caught.exception))
+        self.assertEqual(len(launched), 1)
+        self.assertIsNotNone(launched[0].poll(), "failed Git child was not reaped")
 
 
 if __name__ == "__main__":
