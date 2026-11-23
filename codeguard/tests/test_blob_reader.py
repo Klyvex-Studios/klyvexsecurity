@@ -129,6 +129,24 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         proc.wait.assert_called()
         self.assertTrue(proc.stdout.closed)
 
+    @unittest.skipUnless(os.name == "posix", "POSIX waitid guard")
+    def test_oversize_rejects_pre_reaped_child_even_with_success_waitid(self):
+        # A synthetic or prematurely reaped leader cannot authorize an
+        # ordinary oversize result merely because waitid reports success.
+        proc = fake_process(b"PRIVATE_OVERSIZE_BYTES", code=0)
+        proc.returncode = 0
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen",
+                   return_value=proc), \
+             patch("codeguard.scanners.blob_reader.os.waitid") as waitid:
+            with self.assertRaises(CodeGuardError) as caught:
+                read_index_blob(self.context, self.entry, max_bytes=3)
+        self.assertEqual(str(caught.exception),
+                         "Unable to read local Git-index blob.")
+        self.assertNotIn("PRIVATE_OVERSIZE", str(caught.exception))
+        waitid.assert_not_called()
+        proc.wait.assert_called()
+        self.assertTrue(proc.stdout.closed)
+
     def test_invalid_limit_or_oid_fails_before_process(self):
         with patch("codeguard.scanners.blob_reader.subprocess.Popen") as popen:
             for limit in (0, -1, MAX_BLOB_BYTES + 1, True, 1.5):
