@@ -33,6 +33,21 @@ class RealGitIndexReaderBoundaryTests(unittest.TestCase):
                         spawn.assert_not_called()
                         self.assertNotIn(str(self.root), str(caught.exception))
 
+    def test_event_constructor_failure_never_spawns_git(self):
+        # Synchronization setup precedes Popen. A failed Event allocation
+        # must fail closed without launching an unmanaged Git child.
+        with patch("codeguard.scanners.index_blobs.threading.Event",
+                   side_effect=RuntimeError("private synchronization details")):
+            with patch("codeguard.scanners.index_blobs.subprocess.Popen") as spawn:
+                with self.assertRaises(CodeGuardError) as caught:
+                    _read_index_output(self.root)
+        spawn.assert_not_called()
+        self.assertEqual(str(caught.exception),
+                         "Unable to enumerate local Git-index objects.")
+        self.assertIsNone(caught.exception.__cause__)
+        self.assertNotIn("private synchronization details", str(caught.exception))
+        self.assertNotIn(str(self.root), str(caught.exception))
+
     def test_empty_index_succeeds_with_zero_byte_cap(self):
         # A zero-byte Git index inventory must not be rejected as overflow.
         with patch("codeguard.scanners.index_blobs.MAX_INDEX_OUTPUT_BYTES", 0):
