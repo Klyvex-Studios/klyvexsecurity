@@ -448,6 +448,25 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         proc.wait.assert_called()
         proc.stdout.close.assert_called_once()
 
+    @unittest.skipUnless(os.name == "posix", "waitid is POSIX-only")
+    def test_waitid_nonzero_exit_fails_closed_and_reaps(self):
+        # A readable blob is not sufficient: Git must exit successfully.
+        # WNOWAIT must not turn an unsuccessful child into accepted bytes.
+        proc = fake_process(b"PRIVATE_BLOB_BYTES")
+        status = SimpleNamespace(si_pid=proc.pid, si_code=os.CLD_EXITED,
+                                 si_status=1)
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen",
+                   return_value=proc), \
+             patch("codeguard.scanners.blob_reader.os.waitid",
+                   return_value=status):
+            with self.assertRaises(CodeGuardError) as caught:
+                read_index_blob(self.context, self.entry)
+        self.assertEqual(str(caught.exception),
+                         "Unable to read local Git-index blob.")
+        self.assertNotIn("PRIVATE_BLOB_BYTES", str(caught.exception))
+        proc.wait.assert_called_once_with(timeout=1)
+        self.assertTrue(proc.stdout.closed)
+
     def test_timeout_kills_and_fails_closed(self):
         proc = fake_process(b"", code=-9, running=True)
 
