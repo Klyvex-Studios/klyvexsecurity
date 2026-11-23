@@ -208,6 +208,32 @@ class RealGitIndexReaderBoundaryTests(unittest.TestCase):
         self.assertIsNotNone(launched[0].poll(), "oversized Git child was not reaped")
         self.assertTrue(launched[0].stdout.closed)
 
+    def test_thread_start_failure_reaps_real_git_child(self):
+        # A failure after Popen but before the reader starts must still
+        # terminate/reap the actual child and close its unread stdout pipe.
+        original_popen = subprocess.Popen
+        launched = []
+
+        def capture_popen(*args, **kwargs):
+            child = original_popen(*args, **kwargs)
+            launched.append(child)
+            return child
+
+        with patch("codeguard.scanners.index_blobs.subprocess.Popen",
+                   side_effect=capture_popen):
+            with patch("codeguard.scanners.index_blobs.threading.Thread.start",
+                       side_effect=RuntimeError("private thread startup details")):
+                with self.assertRaises(CodeGuardError) as caught:
+                    _read_index_output(self.root)
+        self.assertEqual(str(caught.exception),
+                         "Unable to enumerate local Git-index objects.")
+        self.assertNotIn("private thread startup details", str(caught.exception))
+        self.assertNotIn(str(self.root), str(caught.exception))
+        self.assertIsNone(caught.exception.__cause__)
+        self.assertEqual(len(launched), 1)
+        self.assertIsNotNone(launched[0].poll(), "Git child leaked after thread failure")
+        self.assertTrue(launched[0].stdout.closed)
+
     def test_git_spawn_failure_is_sanitized_without_retry(self):
         # A failed launcher must not disclose the repository path or attempt
         # a second child after a potentially unsafe subprocess failure.
