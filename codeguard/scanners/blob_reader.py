@@ -200,7 +200,7 @@ def read_index_blob(
         if timer_started:
             try:
                 timer.cancel()
-            except (AttributeError, RuntimeError, ValueError, OSError, subprocess.SubprocessError):
+            except (AttributeError, RuntimeError, ValueError, TypeError, OSError, subprocess.SubprocessError):
                 # Timer cancellation is best-effort: never skip Git child
                 # termination, bounded reaping, or pipe cleanup on failure.
                 pass
