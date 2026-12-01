@@ -64,8 +64,15 @@ def _read_index_output(root) -> bytes:
         finally:
             finished.set()
 
-    threading.Thread(target=read_output, daemon=True).start()
+    reader_started = False
     try:
+        try:
+            threading.Thread(target=read_output, daemon=True).start()
+            reader_started = True
+        except RuntimeError:
+            # A failed thread launch must still clean up the already-running
+            # Git subprocess; never expose platform-specific error details.
+            raise CodeGuardError("Unable to enumerate local Git-index objects.") from None
         if not finished.wait(max(0.0, deadline - time.monotonic())):
             raise CodeGuardError("Unable to enumerate local Git-index objects.")
         if not output_or_error or isinstance(output_or_error[0], Exception):
@@ -121,7 +128,7 @@ def _read_index_output(root) -> bytes:
                 process.wait(timeout=1)
             except (subprocess.TimeoutExpired, OSError):
                 pass
-        if process.stdout is not None and finished.is_set():
+        if process.stdout is not None and (finished.is_set() or not reader_started):
             process.stdout.close()
 
 
