@@ -298,7 +298,16 @@ class IndexReaderFailureTests(unittest.TestCase):
         process.pid = 12345
         event = Mock()
         event.wait.side_effect = AttributeError("PRIVATE_WAIT_ADAPTER")
-        with patch("codeguard.scanners.index_blobs.threading.Event",
+        # Do not let the injected completion Event alter real Thread startup.
+        class InlineThread:
+            def __init__(self, *, target, daemon):
+                self.target = target
+
+            def start(self):
+                self.target()
+
+        with patch("codeguard.scanners.index_blobs.threading.Thread", InlineThread), \
+             patch("codeguard.scanners.index_blobs.threading.Event",
                    return_value=event), \
              patch("codeguard.scanners.index_blobs.subprocess.Popen",
                    return_value=process), \
@@ -378,6 +387,7 @@ class IndexReaderFailureTests(unittest.TestCase):
         from unittest.mock import Mock, PropertyMock
 
         process = Mock()
+        process.poll.return_value = None  # The child is still running.
         type(process).pid = PropertyMock(
             side_effect=OSError("PRIVATE_PID_DETAIL")
         )
@@ -907,12 +917,21 @@ class IndexReaderFailureTests(unittest.TestCase):
         process.pid = 12345
         event = Mock()
         event.is_set.side_effect = RuntimeError("SYNTHETIC_EVENT_STATUS_SECRET")
-        with patch("codeguard.scanners.index_blobs.threading.Event",
+        class FailedThread:
+            def __init__(self, *, target, daemon):
+                pass
+
+            def is_alive(self):
+                return False
+
+            def start(self):
+                raise RuntimeError("SYNTHETIC_START_SECRET")
+
+        with patch("codeguard.scanners.index_blobs.threading.Thread", FailedThread), \
+             patch("codeguard.scanners.index_blobs.threading.Event",
                    return_value=event), \
              patch("codeguard.scanners.index_blobs.subprocess.Popen",
                    return_value=process), \
-             patch("codeguard.scanners.index_blobs.threading.Thread.start",
-                   side_effect=RuntimeError("SYNTHETIC_START_SECRET")), \
              patch("codeguard.scanners.index_blobs.os.killpg"):
             with self.assertRaises(CodeGuardError) as caught:
                 _read_index_output(".")

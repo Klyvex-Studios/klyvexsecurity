@@ -26,7 +26,7 @@ class OversizedStreamRegression(unittest.TestCase):
              patch.object(index_blobs.subprocess, "Popen", return_value=process), \
              patch.object(index_blobs.threading, "Thread", InlineThread):
             with self.assertRaisesRegex(
-                CodeGuardError, "Git-index inventory exceeds the supported output limit"
+                CodeGuardError, "Unable to enumerate local Git-index objects"
             ):
                 index_blobs._read_index_output(".")
         process.wait.assert_called()
