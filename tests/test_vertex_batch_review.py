@@ -361,11 +361,14 @@ class BatchTests(unittest.TestCase):
                     batch.run()
         prs.assert_not_called()
 
-    def test_automated_backlog_drain_retains_maximum_twelve_per_wave(self):
+    def test_manual_backlog_audit_retains_maximum_twelve_per_wave(self):
         root = Path(__file__).resolve().parents[1]
         batch_yaml = (root / '.github/workflows/vertex-batch-review.yml').read_text()
         review_yaml = (root / '.github/workflows/vertex-pr-review.yml').read_text()
-        self.assertIn("cron: '2-52/10 * * * *'", batch_yaml)
+        self.assertNotIn("\n  schedule:", batch_yaml)
+        self.assertIn("    if: github.event_name == 'workflow_dispatch'\n", batch_yaml)
+        self.assertIn("    if: github.event_name == 'pull_request'\n", batch_yaml)
+        self.assertEqual(batch_yaml.count('        if: inputs.dry_run != true\n'), 2)
         self.assertIn("cron: '7-57/10 * * * *'", review_yaml)
         self.assertIn("BATCH_MAX_PRS: '2'", batch_yaml)
         self.assertIn('shard: [0, 1, 2, 3, 4, 5]', batch_yaml)
@@ -375,7 +378,7 @@ class BatchTests(unittest.TestCase):
         job_env = batch_yaml.split('\n    env:\n', 1)[1].split('\n    steps:\n', 1)[0]
         self.assertNotIn('AUTO_RECOVER_LEGACY_BATCH_CLAIMS', job_env)
         self.assertIn("AUTO_RECOVER_LEGACY_BATCH_CLAIMS: 'false'", batch_yaml)
-        # A scheduled wave must never retry an old billed status-only claim.
+        # No automatic path may retry an old billed status-only claim.
         self.assertNotIn("github.event_name == 'schedule' && 'true'", batch_yaml)
 
     def test_untrusted_branch_cannot_audit(self):

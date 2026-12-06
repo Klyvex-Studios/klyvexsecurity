@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+# Cancel obsolete candidate runs; never cancel trusted main or manual runs.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('comprehensive-pr-{0}', github.event.pull_request.number) || format('comprehensive-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   semgrep-sast:
     name: Semgrep SAST
