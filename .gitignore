@@ -44,3 +44,6 @@ Thumbs.db
 artifacts/
 reports/
 benchmarks/output/
+
+# Temporary Google GitHub Actions WIF files
+gha-creds-*.json
