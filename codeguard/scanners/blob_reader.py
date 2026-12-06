@@ -4,7 +4,10 @@ Callers must not print or serialize returned bytes. This is not a detector.
 """
 from __future__ import annotations
 
+import os
 import re
+import signal
+import time
 import subprocess
 import threading
 from dataclasses import dataclass
@@ -34,50 +37,191 @@ def read_index_blob(
         raise CodeGuardError("Invalid local Git-index object identifier.")
     if type(max_bytes) is not int or not 0 < max_bytes <= MAX_BLOB_BYTES:
         raise CodeGuardError("Invalid Git-index blob read limit.")
+    # Allocate watchdog state before spawning Git: initialization failures must
+    # never leave a child process outside the cleanup scope.
+    try:
+        expired = threading.Event()
+    except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+        raise CodeGuardError("Unable to read local Git-index blob.") from None
     try:
         process = subprocess.Popen(
             ["git", "-C", str(context.git_root), "cat-file", "blob", entry.object_id],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
+            start_new_session=(os.name == "posix"),
         )
-    except OSError as exc:
-        raise CodeGuardError("Unable to read local Git-index blob.") from exc
+    except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+        raise CodeGuardError("Unable to read local Git-index blob.") from None
 
-    expired = threading.Event()
+    def kill_child_group() -> None:
+        # A descendant can inherit Git's stdout after the leader exits.
+        # Signal the isolated group before reaping the leader.
+        if os.name == "posix":
+            try:
+                pid = process.pid
+            except (AttributeError, OSError, ValueError, TypeError, RuntimeError,
+                    subprocess.SubprocessError):
+                pid = None
+            if type(pid) is int and pid > 0:
+                try:
+                    os.killpg(pid, signal.SIGKILL)
+                except (OSError, ValueError, TypeError, RuntimeError):
+                    pass
+        try:
+            process.kill()
+        except (AttributeError, OSError, ValueError, TypeError, RuntimeError,
+                subprocess.SubprocessError):
+            pass
+
+    # A delayed watchdog callback must never extend the read deadline.
+    timed_out = False
 
     def on_timeout() -> None:
-        if process.poll() is None:
+        nonlocal timed_out
+        # The deadline is authoritative even if process-state inspection fails.
+        # A failed poll must not terminate the watchdog thread without trying
+        # to stop the child, leaving the main thread blocked in stdout.read().
+        timed_out = True
+        try:
             expired.set()
-            try:
-                process.kill()
-            except OSError:
-                pass
+        except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+            # A broken event must not prevent watchdog child termination.
+            pass
+        kill_child_group()
 
-    timer = threading.Timer(GIT_TIMEOUT_SECONDS, on_timeout)
-    timer.daemon = True
-    timer.start()
+    timer = None
+    timer_started = False
     try:
+        # Clock failures after Popen must enter cleanup, not strand Git.
+        deadline = time.monotonic() + GIT_TIMEOUT_SECONDS
+        timer = threading.Timer(GIT_TIMEOUT_SECONDS, on_timeout)
+        timer.daemon = True
+        # A partially started timer may raise after scheduling its callback.
+        timer_started = True
+        timer.start()
         if process.stdout is None:
             raise CodeGuardError("Unable to read local Git-index blob.")
-        output = process.stdout.read(max_bytes + 1)
+        # A short read is not EOF. Keep consuming until EOF or the byte cap.
+        chunks = []
+        total = 0
+        while True:
+            if timed_out or time.monotonic() >= deadline:
+                raise CodeGuardError("Unable to read local Git-index blob.")
+            requested = min(65536, max_bytes + 1 - total)
+            chunk = process.stdout.read(requested)
+            # Enforce the read bound even for malformed/synthetic stream adapters.
+            # Accept only native bytes, not subclasses with overridden behavior.
+            if type(chunk) is not bytes or len(chunk) > requested:
+                raise CodeGuardError("Unable to read local Git-index blob.")
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > max_bytes:
+                if timed_out or expired.is_set() or time.monotonic() >= deadline:
+                    raise CodeGuardError("Unable to read local Git-index blob.")
+                # An already-exited, failed Git process must not be reported
+                # as an ordinary oversized object. On POSIX, WNOWAIT keeps
+                # the group leader waitable for killpg() in finally.
+                if os.name == "posix":
+                    # A pre-reaped or synthetic child cannot provide trusted
+                    # WNOWAIT exit evidence for an ordinary oversize result.
+                    if process.returncode is not None:
+                        raise CodeGuardError("Unable to read local Git-index blob.")
+                    pid = process.pid
+                    if type(pid) is not int or pid <= 0 or not all(
+                        hasattr(os, attr) for attr in
+                        ("waitid", "P_PID", "WEXITED", "WNOHANG", "WNOWAIT", "CLD_EXITED")
+                    ):
+                        raise CodeGuardError("Unable to read local Git-index blob.")
+                    status = os.waitid(
+                        os.P_PID, pid, os.WEXITED | os.WNOHANG | os.WNOWAIT
+                    )
+                    if status is not None and (
+                        type(status.si_pid) is not int or status.si_pid != pid
+                        or type(status.si_code) is not int
+                        or status.si_code != os.CLD_EXITED
+                        or type(status.si_status) is not int
+                        or status.si_status != 0
+                    ):
+                        raise CodeGuardError("Unable to read local Git-index blob.")
+                else:
+                    exit_code = process.poll()
+                    if exit_code is not None and (
+                        type(exit_code) is not int or exit_code != 0
+                    ):
+                        raise CodeGuardError("Unable to read local Git-index blob.")
+                return BlobRead(status="oversize", content=None)
+            chunks.append(chunk)
+        output = b"".join(chunks)
         if len(output) > max_bytes:
-            if expired.is_set():
+            if timed_out or expired.is_set() or time.monotonic() >= deadline:
                 raise CodeGuardError("Unable to read local Git-index blob.")
             return BlobRead(status="oversize", content=None)
-        process.wait()
-        if expired.is_set() or process.returncode != 0:
+        # Reading stdout consumes the same deadline as child exit; never
+        # grant a fresh full timeout after a slow or blocked stream read.
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise CodeGuardError("Unable to read local Git-index blob.")
+        if os.name == "posix":
+            # Keep the session leader waitable until killpg() in finally.
+            # Reaping it here could recycle its PGID while a descendant
+            # still holds an inherited pipe or remains in the process group.
+            if not all(hasattr(os, attr) for attr in
+                       ("waitid", "P_PID", "WEXITED", "WNOHANG", "WNOWAIT", "CLD_EXITED")):
+                raise CodeGuardError("Unable to read local Git-index blob.")
+            pid = process.pid
+            if type(pid) is not int or pid <= 0 or process.returncode is not None:
+                raise CodeGuardError("Unable to read local Git-index blob.")
+            while True:
+                result = os.waitid(os.P_PID, pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
+                if result is not None:
+                    if (type(result.si_pid) is not int or result.si_pid != pid
+                            or type(result.si_code) is not int
+                            or result.si_code != os.CLD_EXITED
+                            or type(result.si_status) is not int
+                            or result.si_status != 0):
+                        raise CodeGuardError("Unable to read local Git-index blob.")
+                    break
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise CodeGuardError("Unable to read local Git-index blob.")
+                time.sleep(min(0.01, remaining))
+        else:
+            process.wait(timeout=remaining)
+            if type(process.returncode) is not int or process.returncode != 0:
+                raise CodeGuardError("Unable to read local Git-index blob.")
+        if timed_out or expired.is_set() or time.monotonic() >= deadline:
             raise CodeGuardError("Unable to read local Git-index blob.")
         return BlobRead(status="read", content=output)
-    except (OSError, ValueError, TypeError) as exc:
-        raise CodeGuardError("Unable to read local Git-index blob.") from exc
+    except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+        raise CodeGuardError("Unable to read local Git-index blob.") from None
     finally:
-        timer.cancel()
-        if process.poll() is None:
+        if timer_started:
             try:
-                process.kill()
-            except OSError:
+                timer.cancel()
+            except (AttributeError, RuntimeError, ValueError, TypeError, OSError, subprocess.SubprocessError):
+                # Timer cancellation is best-effort: never skip Git child
+                # termination, bounded reaping, or pipe cleanup on failure.
                 pass
-            process.wait()
-        if process.stdout is not None:
-            process.stdout.close()
+        # Cleanup APIs can themselves fail on broken process handles. Never
+        # replace the sanitized scanner failure with an internal exception.
+        kill_child_group()
+        # Reap exited children too: poll() is not guaranteed to have reaped
+        # synthetic process handles. Cleanup must not add a second full Git
+        # timeout after the shared deadline has already expired.
+        try:
+            process.wait(timeout=1)
+        except (AttributeError, subprocess.SubprocessError, OSError, ValueError, TypeError, RuntimeError):
+            pass
+        # A broken Popen.stdout descriptor accessor must not mask the original
+        # sanitized read or timer failure during best-effort cleanup.
+        try:
+            stdout = process.stdout
+        except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+            stdout = None
+        if stdout is not None:
+            try:
+                stdout.close()
+            except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+                pass
