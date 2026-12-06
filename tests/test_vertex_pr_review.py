@@ -361,6 +361,7 @@ class ReviewTests(unittest.TestCase):
               'head':{'sha':'a'*40,'repo':{'full_name':'Org/Repo'}},
               'base':{'ref':'main','sha':'b'*40}}
         with patch.dict(os.environ, {'GITHUB_REPOSITORY':'Org/Repo', 'PR_NUMBER':'22',
+                                     'GITHUB_EVENT_NAME':'schedule', 'GITHUB_REF':'refs/heads/main',
                                      'REVIEW_MODE':'scheduled','FORCE_REREVIEW':'true'}):
             with patch.object(module, 'choose_pr', return_value=(pr, [])):
                 with patch.object(module, 'vertex_request') as vertex:
