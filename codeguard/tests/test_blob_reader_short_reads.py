@@ -19,10 +19,12 @@ class ChunkedBlobTests(unittest.TestCase):
         proc = Mock()
         proc.stdout = ShortReadStream(b"abcdef")
         proc.returncode = 0
+        proc.poll.return_value = 0
         proc.wait.return_value = 0
         context = ScanContext(root=Path("."), git_root=Path("."))
         entry = IndexBlob(b"fixture", "a" * 40)
-        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc):
+        with patch("codeguard.scanners.blob_reader.os.name", "nt"), \
+             patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc):
             result = read_index_blob(context, entry, max_bytes=6)
         self.assertEqual((result.status, result.content), ("read", b"abcdef"))
         self.assertTrue(proc.stdout.closed)
@@ -31,10 +33,12 @@ class ChunkedBlobTests(unittest.TestCase):
         proc = Mock()
         proc.stdout = ShortReadStream(b"abcdef")
         proc.returncode = 0
+        proc.poll.return_value = 0
         proc.wait.return_value = 0
         context = ScanContext(root=Path("."), git_root=Path("."))
         entry = IndexBlob(b"fixture", "a" * 40)
-        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc):
+        with patch("codeguard.scanners.blob_reader.os.name", "nt"), \
+             patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc):
             result = read_index_blob(context, entry, max_bytes=4)
         self.assertEqual((result.status, result.content), ("oversize", None))
         self.assertTrue(proc.stdout.closed)
