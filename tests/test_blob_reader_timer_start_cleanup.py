@@ -15,18 +15,19 @@ class TimerStartupCleanupTests(unittest.TestCase):
         # when waiting for the child to exit.
         process = Mock()
         process.poll.return_value = None
-        process.stdout.read.return_value = b"ok"
+        process.stdout.read.side_effect = [b"ok", b""]
         process.returncode = 0
         timer = Mock()
         entry = SimpleNamespace(object_id="a" * 40)
         context = SimpleNamespace(git_root=Path(tempfile.gettempdir()))
         with (
+            patch.object(blob_reader.os, "name", "nt"),
             patch.object(blob_reader, "IndexBlob", SimpleNamespace),
             patch.object(blob_reader.subprocess, "Popen", return_value=process),
             patch.object(blob_reader.threading, "Timer", return_value=timer),
             patch.object(blob_reader, "GIT_TIMEOUT_SECONDS", 1.0),
             patch.object(blob_reader.time, "monotonic",
-                         side_effect=[100.0, 100.75, 100.75]),
+                         side_effect=[100.0] + [100.75] * 6),
         ):
             result = blob_reader.read_index_blob(context, entry)
         self.assertEqual(result.content, b"ok")
@@ -50,7 +51,7 @@ class TimerStartupCleanupTests(unittest.TestCase):
             with self.assertRaisesRegex(CodeGuardError, "Unable to read local Git-index blob"):
                 blob_reader.read_index_blob(context, entry)
         process.kill.assert_called_once_with()
-        process.wait.assert_called_once_with(timeout=blob_reader.GIT_TIMEOUT_SECONDS)
+        process.wait.assert_called_once_with(timeout=1)
         process.stdout.close.assert_called_once_with()
         # A failed start may have scheduled its callback before raising.
         # Cancellation is required even when start() does not return.
@@ -74,7 +75,7 @@ class TimerStartupCleanupTests(unittest.TestCase):
         self.assertEqual(str(raised.exception), "Unable to read local Git-index blob.")
         timer.cancel.assert_called_once_with()
         process.kill.assert_called_once_with()
-        process.wait.assert_called_once_with(timeout=blob_reader.GIT_TIMEOUT_SECONDS)
+        process.wait.assert_called_once_with(timeout=1)
         process.stdout.close.assert_called_once_with()
 
     def test_failed_timer_construction_reaps_child_and_closes_stdout(self):
@@ -95,7 +96,7 @@ class TimerStartupCleanupTests(unittest.TestCase):
                 blob_reader.read_index_blob(context, entry)
         self.assertNotIn("synthetic private", str(raised.exception))
         process.kill.assert_called_once_with()
-        process.wait.assert_called_once_with(timeout=blob_reader.GIT_TIMEOUT_SECONDS)
+        process.wait.assert_called_once_with(timeout=1)
         process.stdout.close.assert_called_once_with()
 
 
@@ -107,13 +108,14 @@ class TimerStartupCleanupTests(unittest.TestCase):
                 process = Mock()
                 process.poll.return_value = None
                 process.stdout = Mock()
-                process.stdout.read.return_value = b"ok"
+                process.stdout.read.side_effect = [b"ok", b""]
                 process.returncode = 0
                 timer = Mock()
                 timer.cancel.side_effect = error_type("private cancellation detail")
                 entry = SimpleNamespace(object_id="a" * 40)
                 context = SimpleNamespace(git_root=Path(tempfile.gettempdir()))
                 with (
+                    patch.object(blob_reader.os, "name", "nt"),
                     patch.object(blob_reader, "IndexBlob", SimpleNamespace),
                     patch.object(blob_reader.subprocess, "Popen", return_value=process),
                     patch.object(blob_reader.threading, "Timer", return_value=timer),
@@ -129,13 +131,14 @@ class TimerStartupCleanupTests(unittest.TestCase):
         process = Mock()
         process.poll.return_value = None
         process.stdout = Mock()
-        process.stdout.read.return_value = b"ok"
+        process.stdout.read.side_effect = [b"ok", b""]
         process.returncode = 0
         timer = Mock()
         timer.cancel.side_effect = RuntimeError("synthetic private cancel failure")
         entry = SimpleNamespace(object_id="a" * 40)
         context = SimpleNamespace(git_root=Path(tempfile.gettempdir()))
         with (
+            patch.object(blob_reader.os, "name", "nt"),
             patch.object(blob_reader, "IndexBlob", SimpleNamespace),
             patch.object(blob_reader.subprocess, "Popen", return_value=process),
             patch.object(blob_reader.threading, "Timer", return_value=timer),
