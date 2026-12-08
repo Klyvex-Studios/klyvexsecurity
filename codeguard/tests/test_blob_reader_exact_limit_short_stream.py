@@ -44,7 +44,9 @@ class BlobSizeBoundaryTests(unittest.TestCase):
                 proc = Mock()
                 proc.stdout = stream
                 proc.returncode = 0
-                with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc), \
+                proc.poll.return_value = 0
+                with patch("codeguard.scanners.blob_reader.os.name", "nt"), \
+                     patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc), \
                      patch("codeguard.scanners.blob_reader.threading.Timer") as timer:
                     result = read_index_blob(context, entry, max_bytes=4)
                 self.assertEqual(result.status, expected_status)

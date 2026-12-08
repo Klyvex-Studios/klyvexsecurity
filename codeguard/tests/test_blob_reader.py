@@ -41,6 +41,10 @@ class BlobReaderBoundaryTests(unittest.TestCase):
                            return_value=status)
             waiter.start()
             self.addCleanup(waiter.stop)
+            # Synthetic PID fixtures must never signal a real process group.
+            killer = patch("codeguard.scanners.blob_reader.os.killpg")
+            killer.start()
+            self.addCleanup(killer.stop)
 
     def test_noninteger_exit_status_fails_closed_and_cleans_up(self):
         # bool and float compare equal to zero in Python but are not
@@ -48,7 +52,9 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         for invalid in (False, 0.0, "0", None):
             with self.subTest(returncode=repr(invalid)):
                 proc = fake_process(b"private-fixture", code=invalid)
-                with patch("codeguard.scanners.blob_reader.subprocess.Popen",
+                # Non-POSIX wait must provide a native integer exit status.
+                with patch("codeguard.scanners.blob_reader.os.name", "nt"), \
+                     patch("codeguard.scanners.blob_reader.subprocess.Popen",
                            return_value=proc):
                     with self.assertRaises(CodeGuardError) as caught:
                         read_index_blob(self.context, self.entry)
@@ -452,7 +458,9 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         proc.wait.side_effect = subprocess.SubprocessError("PRIVATE_WAIT_MARKER")
         proc.poll.side_effect = subprocess.SubprocessError("PRIVATE_POLL_MARKER")
         proc.kill.side_effect = subprocess.SubprocessError("PRIVATE_KILL_MARKER")
-        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc):
+        # Exercise the wait() path directly; POSIX uses waitid(WNOWAIT).
+        with patch("codeguard.scanners.blob_reader.os.name", "nt"), \
+             patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc):
             with self.assertRaises(CodeGuardError) as caught:
                 read_index_blob(self.context, self.entry)
         self.assertEqual(str(caught.exception), "Unable to read local Git-index blob.")
@@ -480,7 +488,9 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         # kill must not leave process.wait() blocking indefinitely.
         proc = fake_process(b"synthetic-private-data", running=True)
         proc.wait.side_effect = subprocess.TimeoutExpired(cmd="git", timeout=10)
-        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc):
+        # Exercise the wait() path directly; POSIX uses waitid(WNOWAIT).
+        with patch("codeguard.scanners.blob_reader.os.name", "nt"), \
+             patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc):
             with self.assertRaisesRegex(
                 CodeGuardError, r"^Unable to read local Git-index blob\.$"
             ) as raised:
@@ -505,7 +515,7 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         self.assertIsNone(caught.exception.__cause__)
         proc.kill.assert_called()
         proc.wait.assert_called()
-        proc.stdout.close.assert_called_once()
+        self.assertTrue(proc.stdout.closed)
 
     @unittest.skipUnless(os.name == "posix", "waitid is POSIX-only")
     def test_waitid_nonzero_exit_fails_closed_and_reaps(self):
