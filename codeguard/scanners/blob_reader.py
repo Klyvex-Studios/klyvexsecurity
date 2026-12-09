@@ -91,14 +91,15 @@ def read_index_blob(
         kill_child_group()
 
     timer = None
-    timer_started = False
+    timer_created = False
     try:
         # Clock failures after Popen must enter cleanup, not strand Git.
         deadline = time.monotonic() + GIT_TIMEOUT_SECONDS
         timer = threading.Timer(GIT_TIMEOUT_SECONDS, on_timeout)
+        timer_created = True
         timer.daemon = True
         # A partially started timer may raise after scheduling its callback.
-        timer_started = True
+        # Cleanup must cancel any constructed timer even when start() fails.
         timer.start()
         if process.stdout is None:
             raise CodeGuardError("Unable to read local Git-index blob.")
@@ -197,7 +198,7 @@ def read_index_blob(
     except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
         raise CodeGuardError("Unable to read local Git-index blob.") from None
     finally:
-        if timer_started:
+        if timer_created and timer is not None:
             try:
                 timer.cancel()
             except (AttributeError, RuntimeError, ValueError, TypeError, OSError, subprocess.SubprocessError):
