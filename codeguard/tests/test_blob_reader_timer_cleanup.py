@@ -72,6 +72,36 @@ class BlobReaderTimerCleanupTests(unittest.TestCase):
         process.wait.assert_called_once_with(timeout=1)
         process.stdout.close.assert_called_once()
 
+    def test_cleanup_wait_timeout_does_not_mask_timer_failure_or_skip_stdout_close(self):
+        process = Mock()
+        process.pid = 12345
+        process.returncode = None
+        process.wait.side_effect = subprocess.TimeoutExpired(cmd="git", timeout=1)
+        timer = Mock()
+
+        context = ScanContext(root=Path("."), git_root=Path("."), staged_paths=())
+        entry = IndexBlob(b"safe.txt", "0" * 40)
+
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen",
+                   return_value=process), \
+             patch("codeguard.scanners.blob_reader.threading.Event",
+                   return_value=Mock()), \
+             patch("codeguard.scanners.blob_reader.threading.Timer",
+                   return_value=timer), \
+             patch("codeguard.scanners.blob_reader.time.monotonic",
+                   return_value=100.0), \
+             patch("codeguard.scanners.blob_reader.os.name", "nt"):
+            timer.start.side_effect = RuntimeError("PRIVATE_TIMER_START")
+            with self.assertRaises(CodeGuardError) as caught:
+                read_index_blob(context, entry)
+
+        self.assertEqual(str(caught.exception), "Unable to read local Git-index blob.")
+        self.assertIsNone(caught.exception.__cause__)
+        timer.cancel.assert_called_once()
+        process.kill.assert_called()
+        process.wait.assert_called_once_with(timeout=1)
+        process.stdout.close.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()
