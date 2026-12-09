@@ -52,7 +52,7 @@ class BlobReaderTimerCleanupTests(unittest.TestCase):
         process.returncode = None
         timer = Mock()
 
-        context = ScanContext(git_root=".", staged_paths=())
+        context = ScanContext(root=Path("."), git_root=Path("."), staged_paths=())
         entry = IndexBlob(b"safe.txt", "0" * 40)
 
         with patch("codeguard.scanners.blob_reader.subprocess.Popen",
