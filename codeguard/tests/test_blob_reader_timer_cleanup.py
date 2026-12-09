@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import subprocess
 import unittest
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 from codeguard.core import CodeGuardError, ScanContext
@@ -18,7 +19,7 @@ class BlobReaderTimerCleanupTests(unittest.TestCase):
         timer = Mock()
         timer.daemon = False
 
-        context = ScanContext(git_root=".", staged_paths=())
+        context = ScanContext(root=Path("."), git_root=Path("."), staged_paths=())
         entry = IndexBlob(b"safe.txt", "0" * 40)
 
         with patch("codeguard.scanners.blob_reader.subprocess.Popen",
