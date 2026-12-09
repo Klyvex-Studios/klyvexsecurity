@@ -275,14 +275,17 @@ class BatchTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         reviewer = (root / ".github/workflows/vertex-pr-review.yml").read_text()
         batch = (root / ".github/workflows/vertex-batch-review.yml").read_text()
-        # PR validation belongs to dedicated queues; it must not cancel or
-        # displace the checks required by the real release gate.
+        # PR validation belongs to dedicated queues; it must not displace
+        # the checks required by the real release gate.
         self.assertIn("klyvex-reviewer-validation-pr-{0}", reviewer)
         self.assertIn("klyvex-batch-validation-pr-{0}", batch)
         for workflow in (reviewer, batch):
             self.assertIn("github.event_name == 'pull_request'", workflow)
             self.assertIn("|| 'klyvex-vertex-advisory-review'", workflow)
-            self.assertIn("cancel-in-progress: false", workflow)
+        # Reviewer validation may cancel obsolete PR runs; advisory and
+        # batch review paths remain non-cancellable.
+        self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request' }}", reviewer)
+        self.assertIn("cancel-in-progress: false", batch)
 
     def test_manual_recovery_flag_isolated_from_offline_unit_tests(self):
         workflow = (Path(__file__).resolve().parents[1] /
