@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const reviewer = require('./independent-critical-review.cjs');
-const {checkEvidence, validApproval, latestEffectiveDecisions, REQUIRED, CLI} = reviewer._test;
+const {checkEvidence, validApproval, decisionTimestamp, latestEffectiveDecisions, REQUIRED, CLI} = reviewer._test;
 const HEAD = 'a'.repeat(40);
 const required = ['Backend and security checks (Python 3.11)', 'GitHub Actions security lint'];
 const checks = required.map(name => ({
@@ -146,6 +146,18 @@ test('CodeGuard source change requires both additional CLI checks', async () => 
   await reviewer(f);
   assert.equal(f.calls.statuses.length, 0);
   assert.equal(f.calls.failures.length, 1);
+});
+
+
+test('dismissed decision ordering uses dismissed_at when submitted_at is absent', () => {
+  const approved = {id: 10, state:'APPROVED', commit_id:HEAD,
+    submitted_at:'2026-11-06T09:00:00Z', user:{login:'reviewer',type:'User'}};
+  const dismissed = {id: 11, state:'DISMISSED', commit_id:HEAD,
+    submitted_at:null, dismissed_at:'2026-11-06T09:05:00Z', user:approved.user};
+  assert.equal(decisionTimestamp(dismissed), Date.parse('2026-11-06T09:05:00Z'));
+  const effective = latestEffectiveDecisions([approved, dismissed], 'author');
+  assert.equal(effective.length, 1);
+  assert.equal(effective[0].state, 'DISMISSED');
 });
 
 test('latest effective review decision ignores comments but respects changes requested', () => {
