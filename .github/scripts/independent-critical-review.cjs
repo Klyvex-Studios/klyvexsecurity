@@ -40,6 +40,10 @@ function validApproval(review, head, author) {
     review.user.login.toLowerCase() !== (author || '').toLowerCase();
 }
 
+function decisionTimestamp(review) {
+  return Date.parse(review.submitted_at || review.dismissed_at || review.updated_at || review.created_at || '') || 0;
+}
+
 function latestEffectiveDecisions(reviews, author) {
   // Only explicit review decisions change the reviewer gate. Ordinary COMMENTED
   // reviews must not silently undo or reinstate approvals.
@@ -49,8 +53,8 @@ function latestEffectiveDecisions(reviews, author) {
     review.user.login.toLowerCase() !== (author || '').toLowerCase() &&
     ['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes((review.state || '').toUpperCase())
   ).sort((a, b) => {
-    const atA = Date.parse(a.submitted_at || '') || 0;
-    const atB = Date.parse(b.submitted_at || '') || 0;
+    const atA = decisionTimestamp(a);
+    const atB = decisionTimestamp(b);
     return atA - atB || Number(a.id || 0) - Number(b.id || 0);
   });
   const latest = new Map();
@@ -272,4 +276,4 @@ async function run({github, context, core}) {
       'no unresolved review threads; independent approval recorded.\n').write();
 }
 module.exports = run;
-module.exports._test = {checkEvidence, validApproval, latestEffectiveDecisions, CAN_REVIEW, REQUIRED, CLI};
+module.exports._test = {checkEvidence, validApproval, decisionTimestamp, latestEffectiveDecisions, CAN_REVIEW, REQUIRED, CLI};
