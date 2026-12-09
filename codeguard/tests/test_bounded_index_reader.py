@@ -34,10 +34,12 @@ class BoundedIndexReaderTests(unittest.TestCase):
         proc.stdout = reader
         proc.poll.return_value = 0
         proc.returncode = 0
-        with patch("codeguard.scanners.index_blobs.subprocess.Popen", return_value=proc):
-            with patch("codeguard.scanners.index_blobs.MAX_INDEX_OUTPUT_BYTES", 8):
-                self.assertEqual(_read_index_output("."), b"12345678")
-        self.assertEqual(reader.requested, 9)
+        with patch("codeguard.scanners.index_blobs.os.name", "nt"):
+            with patch("codeguard.scanners.index_blobs.subprocess.Popen", return_value=proc):
+                with patch("codeguard.scanners.index_blobs.MAX_INDEX_OUTPUT_BYTES", 8):
+                    self.assertEqual(_read_index_output("."), b"12345678")
+        # Exact-limit input requires a final one-byte read to prove EOF.
+        self.assertEqual(reader.requested, 1)
         proc.kill.assert_not_called()
 
     def test_successful_parent_still_cleans_up_posix_process_group(self):
@@ -49,14 +51,16 @@ class BoundedIndexReaderTests(unittest.TestCase):
         proc.pid = 12345
         proc.stdout = io.BytesIO(b"valid\\0")
         proc.poll.return_value = 0
-        proc.returncode = 0
-        # Simulate a direct child that exited successfully while a descendant
-        # remains alive after closing its inherited stdout pipe.
+        proc.returncode = None
+        # A successful leader must remain waitable until group cleanup.
+        from types import SimpleNamespace
+        status = SimpleNamespace(si_pid=12345, si_code=os.CLD_EXITED, si_status=0)
         with patch("codeguard.scanners.index_blobs.subprocess.Popen", return_value=proc):
-            with patch("codeguard.scanners.index_blobs.os.killpg") as kill_group:
-                self.assertEqual(_read_index_output("."), b"valid\\0")
+            with patch("codeguard.scanners.index_blobs.os.waitid", return_value=status):
+                with patch("codeguard.scanners.index_blobs.os.killpg") as kill_group:
+                    self.assertEqual(_read_index_output("."), b"valid\\0")
         kill_group.assert_called_once_with(12345, signal.SIGKILL)
-        proc.kill.assert_not_called()
+        proc.wait.assert_called_once_with(timeout=1)
 
     def test_successful_posix_leader_stays_waitable_until_group_cleanup(self):
         import os
@@ -97,9 +101,10 @@ class BoundedIndexReaderTests(unittest.TestCase):
         proc.stdout = io.BytesIO(b"private-path\\0")
         proc.poll.return_value = 1
         proc.returncode = 1
-        with patch("codeguard.scanners.index_blobs.subprocess.Popen", return_value=proc):
-            with self.assertRaises(CodeGuardError) as caught:
-                _read_index_output(".")
+        with patch("codeguard.scanners.index_blobs.os.name", "nt"):
+            with patch("codeguard.scanners.index_blobs.subprocess.Popen", return_value=proc):
+                with self.assertRaises(CodeGuardError) as caught:
+                    _read_index_output(".")
         self.assertNotIn("private-path", str(caught.exception))
         proc.kill.assert_not_called()
 
