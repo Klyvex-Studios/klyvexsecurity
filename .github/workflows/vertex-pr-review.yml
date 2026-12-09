@@ -40,7 +40,7 @@ permissions:
 # One shared paid-review group remains for manual/scheduled inference only.
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('klyvex-reviewer-validation-pr-{0}', github.event.pull_request.number) || 'klyvex-vertex-advisory-review' }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   validate-reviewer:
