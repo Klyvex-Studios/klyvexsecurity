@@ -1,0 +1,81 @@
+"""Deterministic cleanup regression for bounded Git-index blob reads."""
+from __future__ import annotations
+
+import subprocess
+import unittest
+from unittest.mock import Mock, patch
+
+from codeguard.core import CodeGuardError, ScanContext
+from codeguard.scanners.blob_reader import read_index_blob
+from codeguard.scanners.index_blobs import IndexBlob
+
+
+class BlobReaderTimerCleanupTests(unittest.TestCase):
+    def test_timer_start_failure_cancels_constructed_timer_and_reaps_child(self):
+        process = Mock()
+        process.pid = 12345
+        process.returncode = None
+        timer = Mock()
+        timer.daemon = False
+
+        context = ScanContext(git_root=".", staged_paths=())
+        entry = IndexBlob(b"safe.txt", "0" * 40)
+
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen",
+                   return_value=process), \
+             patch("codeguard.scanners.blob_reader.threading.Event",
+                   return_value=Mock()), \
+             patch("codeguard.scanners.blob_reader.threading.Timer",
+                   return_value=timer), \
+             patch("codeguard.scanners.blob_reader.time.monotonic",
+                   return_value=100.0), \
+             patch("codeguard.scanners.blob_reader.os.name", "nt"):
+            timer.start.side_effect = RuntimeError("PRIVATE_TIMER_START")
+            with self.assertRaises(CodeGuardError) as caught:
+                read_index_blob(context, entry)
+
+        self.assertEqual(
+            str(caught.exception),
+            "Unable to read local Git-index blob.",
+        )
+        self.assertIsNone(caught.exception.__cause__)
+        self.assertTrue(caught.exception.__suppress_context__)
+        timer.cancel.assert_called_once()
+        process.kill.assert_called()
+        process.wait.assert_called_once_with(timeout=1)
+        process.stdout.close.assert_called_once()
+
+    def test_timer_start_subprocess_error_is_sanitized(self):
+        process = Mock()
+        process.pid = 12345
+        process.returncode = None
+        timer = Mock()
+
+        context = ScanContext(git_root=".", staged_paths=())
+        entry = IndexBlob(b"safe.txt", "0" * 40)
+
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen",
+                   return_value=process), \
+             patch("codeguard.scanners.blob_reader.threading.Event",
+                   return_value=Mock()), \
+             patch("codeguard.scanners.blob_reader.threading.Timer",
+                   return_value=timer), \
+             patch("codeguard.scanners.blob_reader.time.monotonic",
+                   return_value=100.0), \
+             patch("codeguard.scanners.blob_reader.os.name", "nt"):
+            timer.start.side_effect = subprocess.SubprocessError("PRIVATE_TIMER_START")
+            with self.assertRaises(CodeGuardError) as caught:
+                read_index_blob(context, entry)
+
+        self.assertEqual(
+            str(caught.exception),
+            "Unable to read local Git-index blob.",
+        )
+        self.assertNotIn("PRIVATE_TIMER_START", str(caught.exception))
+        timer.cancel.assert_called_once()
+        process.wait.assert_called_once_with(timeout=1)
+        process.stdout.close.assert_called_once()
+
+
+if __name__ == "__main__":
+    unittest.main()
