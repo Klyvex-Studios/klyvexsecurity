@@ -35,10 +35,7 @@ class BlobReaderTimerCleanupTests(unittest.TestCase):
             with self.assertRaises(CodeGuardError) as caught:
                 read_index_blob(context, entry)
 
-        self.assertEqual(
-            str(caught.exception),
-            "Unable to read local Git-index blob.",
-        )
+        self.assertEqual(str(caught.exception), "Unable to read local Git-index blob.")
         self.assertIsNone(caught.exception.__cause__)
         self.assertTrue(caught.exception.__suppress_context__)
         timer.cancel.assert_called_once()
@@ -68,12 +65,10 @@ class BlobReaderTimerCleanupTests(unittest.TestCase):
             with self.assertRaises(CodeGuardError) as caught:
                 read_index_blob(context, entry)
 
-        self.assertEqual(
-            str(caught.exception),
-            "Unable to read local Git-index blob.",
-        )
+        self.assertEqual(str(caught.exception), "Unable to read local Git-index blob.")
         self.assertNotIn("PRIVATE_TIMER_START", str(caught.exception))
         timer.cancel.assert_called_once()
+        process.kill.assert_called()
         process.wait.assert_called_once_with(timeout=1)
         process.stdout.close.assert_called_once()
 
