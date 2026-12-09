@@ -372,7 +372,7 @@ class BatchTests(unittest.TestCase):
         self.assertIn("    if: github.event_name == 'workflow_dispatch'\n", batch_yaml)
         self.assertIn("    if: github.event_name == 'pull_request'\n", batch_yaml)
         self.assertEqual(batch_yaml.count('        if: inputs.dry_run != true\n'), 2)
-        self.assertIn("cron: '7-57/10 * * * *'", review_yaml)
+        self.assertIn("cron: '43 * * * *'", review_yaml)
         self.assertIn("BATCH_MAX_PRS: '2'", batch_yaml)
         self.assertIn('shard: [0, 1, 2, 3, 4, 5]', batch_yaml)
         self.assertNotIn('KLYVEX_VERTEX_PHASE', batch_yaml + review_yaml)
