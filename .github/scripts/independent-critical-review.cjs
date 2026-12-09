@@ -206,9 +206,10 @@ async function run({github, context, core}) {
   const matched = latest.find(r => r.user?.login?.toLowerCase() ===
     authorized[0].login.toLowerCase() && validApproval(r, head, pr.user?.login));
   if (freshlyBlocked || !matched) {
-    // A failed workflow alone does not revoke an already-green commit status.
-    // Only replace statuses that this human-review fallback previously issued;
-    // never overwrite a success from an unrelated Copilot review.
+    // Revoke a previously-issued human-review success before failing. This closes
+    // the stale-green window when a late objection or dismissal appears while
+    // CI/review evidence is being inspected. Never overwrite unrelated Copilot
+    // status descriptions.
     if (gate.state === 'success' &&
         (gate.description || '').startsWith('Independent human critical approval')) {
       await github.rest.repos.createCommitStatus({
