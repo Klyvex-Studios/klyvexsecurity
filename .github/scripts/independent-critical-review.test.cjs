@@ -272,6 +272,7 @@ test('permission loss revokes a previously successful human-only critical status
   await reviewer(f);
   assert.equal(f.calls.statuses.length, 1);
   assert.equal(f.calls.statuses[0].state, 'pending');
+  assert.equal(f.calls.statuses[0].context, 'klyvex/critical-review');
   assert.match(f.calls.statuses[0].description, /lost repository permission/);
   assert.equal(f.calls.failures.length, 1);
 });
