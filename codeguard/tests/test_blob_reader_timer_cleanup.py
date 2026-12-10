@@ -166,21 +166,26 @@ class BlobReaderTimerCleanupTests(unittest.TestCase):
         process.stdout.close.assert_called_once()
 
 
+    def test_timer_cancel_failure_does_not_mask_successful_read(self):
+        """Cleanup timer failures must not convert a valid read into an error."""
+        process = Mock()
+        process.pid = 12345
+        process.returncode = 0
+        timer = Mock()
+        timer.cancel.side_effect = RuntimeError("PRIVATE_TIMER_CANCEL")
+        context = ScanContext(root=Path("."), git_root=Path("."), staged_paths=())
+        entry = IndexBlob(b"safe.txt", "0" * 40)
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=process), \\
+             patch("codeguard.scanners.blob_reader.threading.Timer", return_value=timer), \\
+             patch("codeguard.scanners.blob_reader.os.name", "nt"):
+            process.stdout = Mock()
+            process.stdout.read.side_effect = [b"safe-content", b""]
+            result = read_index_blob(context, entry)
+        self.assertEqual((result.status, result.content), ("read", b"safe-content"))
+        timer.cancel.assert_called_once()
+        process.wait.assert_called()
+        process.stdout.close.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()
-
-
-def test_timer_cancel_failure_does_not_mask_successful_read():
-    """Cleanup timer failures must not convert a valid bounded read into an error."""
-    process = fake_process(b"safe-content", code=0)
-    timer = Mock()
-    timer.start.return_value = None
-    timer.cancel.side_effect = RuntimeError("private-cancel-detail")
-    with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=process), \\
-         patch("codeguard.scanners.blob_reader.threading.Timer", return_value=timer):
-        result = read_index_blob(CONTEXT, ENTRY)
-    assert result.status == "read"
-    assert result.content == b"safe-content"
-    timer.cancel.assert_called_once()
-    process.wait.assert_called()
-    assert process.stdout.closed
