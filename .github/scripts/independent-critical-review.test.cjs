@@ -149,6 +149,15 @@ test('CodeGuard source change requires both additional CLI checks', async () => 
 });
 
 
+test('invalid submitted timestamp falls back to a valid dismissal timestamp', () => {
+  const review = {
+    id: 12, state: 'DISMISSED', commit_id: HEAD,
+    submitted_at: 'not-a-timestamp', dismissed_at: '2026-11-06T09:07:00Z',
+    user: {login: 'reviewer', type: 'User'},
+  };
+  assert.equal(decisionTimestamp(review), Date.parse('2026-11-06T09:07:00Z'));
+});
+
 test('dismissed decision ordering uses dismissed_at when submitted_at is absent', () => {
   const approved = {id: 10, state:'APPROVED', commit_id:HEAD,
     submitted_at:'2026-11-06T09:00:00Z', user:{login:'reviewer',type:'User'}};
