@@ -255,7 +255,7 @@ async function run({github, context, core}) {
     if (gate.state === 'success' &&
         (gate.description || '').startsWith('Independent human critical approval')) {
       await github.rest.repos.createCommitStatus({
-        owner, repo, sha: head, context: 'klyv/critical-review', state: 'pending',
+        owner, repo, sha: head, context: 'klyvex/critical-review', state: 'pending',
         description: 'No current authorized approver retains repository permission; review required',
       });
     }
