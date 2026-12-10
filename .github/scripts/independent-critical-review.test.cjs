@@ -382,3 +382,16 @@ test('dismissal timestamp outranks original submission timestamp', () => {
   assert.equal(effective.length, 1);
   assert.equal(effective[0].state, 'DISMISSED');
 });
+
+
+test('latest check run selection prefers completion metadata over stale start order', () => {
+  const olderStartedButLaterCompleted = {
+    name: required[0], status: 'completed', conclusion: 'failure',
+    started_at: '2026-11-06T10:10:00Z', completed_at: '2026-11-06T10:12:00Z',
+  };
+  const newerStartedButEarlierCompleted = {
+    name: required[0], status: 'completed', conclusion: 'success',
+    started_at: '2026-11-06T10:11:00Z', completed_at: '2026-11-06T10:11:30Z',
+  };
+  assert.equal(checkEvidence([olderStartedButLaterCompleted, newerStartedButEarlierCompleted], [required[0]]).pass, false);
+});
