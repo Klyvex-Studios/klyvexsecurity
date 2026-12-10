@@ -395,3 +395,16 @@ test('latest check run selection prefers completion metadata over stale start or
   };
   assert.equal(checkEvidence([olderStartedButLaterCompleted, newerStartedButEarlierCompleted], [required[0]]).pass, false);
 });
+
+
+test('valid check evidence replaces an earlier malformed timestamp record', () => {
+  const malformed = {
+    name: required[0], status: 'completed', conclusion: 'failure',
+    started_at: 'not-a-timestamp',
+  };
+  const valid = {
+    name: required[0], status: 'completed', conclusion: 'success',
+    completed_at: '2026-11-06T10:20:00Z',
+  };
+  assert.equal(checkEvidence([malformed, valid], [required[0]]).pass, true);
+});
