@@ -20,8 +20,9 @@ function checkEvidence(runs, names) {
   const byName = new Map();
   for (const run of runs) {
     const previous = byName.get(run.name);
-    if (!previous || Date.parse(run.started_at || run.created_at || 0) >=
-      Date.parse(previous.started_at || previous.created_at || 0)) {
+    const runTime = Date.parse(run.completed_at || run.updated_at || run.started_at || run.created_at || 0);
+    const previousTime = Date.parse(previous?.completed_at || previous?.updated_at || previous?.started_at || previous?.created_at || 0);
+    if (!previous || runTime >= previousTime) {
       byName.set(run.name, run);
     }
   }
