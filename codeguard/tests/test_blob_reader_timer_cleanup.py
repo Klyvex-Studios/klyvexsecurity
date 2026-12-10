@@ -43,6 +43,34 @@ class BlobReaderTimerCleanupTests(unittest.TestCase):
         process.wait.assert_called_once_with(timeout=1)
         process.stdout.close.assert_called_once()
 
+    def test_timer_start_os_and_value_errors_are_sanitized(self):
+        # Timer.start() can fail with adapter-specific OSError/ValueError.
+        # The reader must still cancel the constructed timer, reap Git, and
+        # expose only the fixed scanner diagnostic.
+        for error in (OSError("PRIVATE_TIMER_OS"), ValueError("PRIVATE_TIMER_VALUE")):
+            with self.subTest(error=type(error).__name__):
+                process = Mock()
+                process.pid = 12345
+                process.returncode = None
+                timer = Mock()
+                timer.start.side_effect = error
+                context = ScanContext(root=Path("."), git_root=Path("."), staged_paths=())
+                entry = IndexBlob(b"safe.txt", "0" * 40)
+                with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=process), \\
+                     patch("codeguard.scanners.blob_reader.threading.Event", return_value=Mock()), \\
+                     patch("codeguard.scanners.blob_reader.threading.Timer", return_value=timer), \\
+                     patch("codeguard.scanners.blob_reader.time.monotonic", return_value=100.0), \\
+                     patch("codeguard.scanners.blob_reader.os.name", "nt"):
+                    with self.assertRaises(CodeGuardError) as caught:
+                        read_index_blob(context, entry)
+                self.assertEqual(str(caught.exception), "Unable to read local Git-index blob.")
+                self.assertIsNone(caught.exception.__cause__)
+                self.assertTrue(caught.exception.__suppress_context__)
+                timer.cancel.assert_called_once()
+                process.kill.assert_called()
+                process.wait.assert_called_once_with(timeout=1)
+                process.stdout.close.assert_called_once()
+
     def test_timer_start_subprocess_error_is_sanitized(self):
         process = Mock()
         process.pid = 12345
