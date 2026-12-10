@@ -168,3 +168,19 @@ class BlobReaderTimerCleanupTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_timer_cancel_failure_does_not_mask_successful_read():
+    """Cleanup timer failures must not convert a valid bounded read into an error."""
+    process = fake_process(b"safe-content", code=0)
+    timer = Mock()
+    timer.start.return_value = None
+    timer.cancel.side_effect = RuntimeError("private-cancel-detail")
+    with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=process), \\
+         patch("codeguard.scanners.blob_reader.threading.Timer", return_value=timer):
+        result = read_index_blob(CONTEXT, ENTRY)
+    assert result.status == "read"
+    assert result.content == b"safe-content"
+    timer.cancel.assert_called_once()
+    process.wait.assert_called()
+    assert process.stdout.closed
