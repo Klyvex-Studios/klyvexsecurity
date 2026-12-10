@@ -370,3 +370,15 @@ test('late permission loss of first approver does not block a second valid appro
   assert.equal(f.calls.failures.length, 0);
   assert.equal(f.calls.statuses.at(-1)?.state, 'success');
 });
+
+test('dismissal timestamp outranks original submission timestamp', () => {
+  const approved = {id: 20, state:'APPROVED', submitted_at:'2026-11-06T09:00:00Z',
+    updated_at:'2026-11-06T09:00:00Z', user:{login:'reviewer',type:'User'}};
+  const dismissed = {id: 21, state:'DISMISSED', submitted_at:'2026-11-06T09:00:00Z',
+    dismissed_at:'2026-11-06T09:10:00Z', updated_at:'2026-11-06T09:10:00Z',
+    user:approved.user};
+  assert.equal(decisionTimestamp(dismissed), Date.parse('2026-11-06T09:10:00Z'));
+  const effective = latestEffectiveDecisions([dismissed, approved], 'author');
+  assert.equal(effective.length, 1);
+  assert.equal(effective[0].state, 'DISMISSED');
+});
