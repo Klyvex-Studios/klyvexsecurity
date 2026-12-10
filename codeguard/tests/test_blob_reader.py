@@ -632,6 +632,20 @@ class BlobReaderGitFixtureTests(unittest.TestCase):
             skipped = read_index_blob(context, entry, max_bytes=11)
             self.assertEqual((skipped.status, skipped.content), ("oversize", None))
 
+    def test_overflow_from_watchdog_setup_is_sanitized_and_reaped(self):
+        # Platform/runtime overflow failures after Popen must not leak details
+        # or bypass child cleanup.
+        proc = fake_process(b"PRIVATE_BLOB_BYTES", running=True)
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc), \\
+             patch("codeguard.scanners.blob_reader.time.monotonic", side_effect=OverflowError("PRIVATE_OVERFLOW")):
+            with self.assertRaises(CodeGuardError) as caught:
+                read_index_blob(self.context, self.entry)
+        self.assertEqual(str(caught.exception), "Unable to read local Git-index blob.")
+        self.assertNotIn("PRIVATE_OVERFLOW", str(caught.exception))
+        proc.kill.assert_called()
+        proc.wait.assert_called()
+        self.assertTrue(proc.stdout.closed)
+
 
 if __name__ == "__main__":
     unittest.main()
