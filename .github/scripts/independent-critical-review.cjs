@@ -230,31 +230,41 @@ async function run({github, context, core}) {
   }
   // Permission may be revoked while CI and review threads are being checked.
   // Revalidate the selected approving collaborator immediately before success.
-  let freshPermission;
-  try {
-    freshPermission = (await github.rest.repos.getCollaboratorPermissionLevel({
-      owner, repo, username: authorized[0].login,
-    })).data.permission;
-  } catch (error) {
-    if (error.status !== 404) throw error;
+  // Revalidate every still-valid exact-head approver and select one that
+  // retains write/maintain/admin permission. A dismissed or permission-revoked
+  // first approver must not block a separate valid approver.
+  let reviewer = null;
+  for (const candidate of authorized) {
+    let permission;
+    try {
+      permission = (await github.rest.repos.getCollaboratorPermissionLevel({
+        owner, repo, username: candidate.login,
+      })).data.permission;
+    } catch (error) {
+      if (error.status === 404) continue;
+      throw error;
+    }
+    if (CAN_REVIEW.has(permission)) {
+      reviewer = candidate.login;
+      break;
+    }
   }
-  if (!CAN_REVIEW.has(freshPermission)) {
+  if (!reviewer) {
     // Permission loss is another stale-green boundary: revoke a prior human-only
     // success before failing, while leaving unrelated Copilot-origin statuses intact.
     if (gate.state === 'success' &&
         (gate.description || '').startsWith('Independent human critical approval')) {
       await github.rest.repos.createCommitStatus({
         owner, repo, sha: head, context: 'klyv/critical-review', state: 'pending',
-        description: 'Approver lost repository permission; review required',
+        description: 'No current authorized approver retains repository permission; review required',
       });
     }
-    core.setFailed('Independent approver lost repository write permission during verification');
+    core.setFailed('No independent approver retained repository write permission during verification');
     return;
   }
 
   // The independent reviewer is not the PR author, has write access,
   // approved this exact SHA, and all current mandatory checks are green.
-  const reviewer = authorized[0].login;
   await github.rest.repos.createCommitStatus({
     owner, repo, sha: head,
     context: 'klyvex/critical-review', state: 'success',
