@@ -2,6 +2,9 @@ name: Klyvex independent human critical-review fallback
 
 on:
   pull_request:
+    # Only lifecycle events that can change the verifier input; avoid duplicate
+    # edit/close-triggered validation while preserving opened/sync/reopen/readiness.
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '.github/scripts/independent-critical-review.*'
       - '.github/workflows/independent-human-critical-review.yml'
