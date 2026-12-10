@@ -28,7 +28,7 @@ on:
         default: false
   schedule:
     # Re-check eligible roots after new CI; no manual audit/merge phase toggle.
-    - cron: '7-57/10 * * * *'
+    - cron: '43 * * * *'
   workflow_run:
     workflows: ["Klyvex comprehensive validation"]
     types: [completed]
