@@ -254,6 +254,19 @@ test('revoked reviewer permission during CI verification cannot produce a green 
   assert.match(f.calls.failures[0], /lost repository write permission/);
 });
 
+test('permission loss revokes a previously successful human-only critical status', async () => {
+  const f = fixture({
+    gateState: 'success',
+    gateDescription: 'Independent human critical approval + exact-head CI verified',
+    permissionSequence: ['write', 'none'],
+  });
+  await reviewer(f);
+  assert.equal(f.calls.statuses.length, 1);
+  assert.equal(f.calls.statuses[0].state, 'pending');
+  assert.match(f.calls.statuses[0].description, /lost repository permission/);
+  assert.equal(f.calls.failures.length, 1);
+});
+
 test('late authorized changes request during CI verification cannot publish success', async () => {
   const approver = {id: 1, state: 'APPROVED', commit_id: HEAD,
     submitted_at: '2026-11-06T09:00:00Z', user: {login:'reviewer', type:'User'}};
