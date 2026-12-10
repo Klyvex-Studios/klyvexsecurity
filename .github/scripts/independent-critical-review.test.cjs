@@ -289,6 +289,21 @@ test('late authorized changes request during CI verification cannot publish succ
   assert.match(f.calls.failures[0], /Reviewer decision changed/);
 });
 
+test('late valid approval from a different authorized reviewer remains effective', async () => {
+  const first = {id:1,state:'APPROVED',commit_id:HEAD,
+    submitted_at:'2026-11-06T09:00:00Z',user:{login:'reviewer-a',type:'User'}};
+  const second = {id:2,state:'APPROVED',commit_id:HEAD,
+    submitted_at:'2026-11-06T09:01:00Z',user:{login:'reviewer-b',type:'User'}};
+  const dismissed = {...first, state:'DISMISSED', dismissed_at:'2026-11-06T09:02:00Z'};
+  const f = fixture({
+    permissionByUser:{'reviewer-a':'write','reviewer-b':'write'},
+    reviewBatches:[[first, second],[dismissed, second]],
+  });
+  await reviewer(f);
+  assert.equal(f.calls.failures.length, 0);
+  assert.equal(f.calls.statuses.at(-1)?.state, 'success');
+});
+
 test('late dismissal during CI verification cannot reuse an earlier approval', async () => {
   const approver = {id: 1, state: 'APPROVED', commit_id: HEAD,
     submitted_at: '2026-11-06T09:00:00Z', user: {login:'reviewer', type:'User'}};
