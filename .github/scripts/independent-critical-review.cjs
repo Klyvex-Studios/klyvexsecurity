@@ -41,7 +41,14 @@ function validApproval(review, head, author) {
 }
 
 function decisionTimestamp(review) {
-  for (const value of [review.submitted_at, review.dismissed_at, review.updated_at, review.created_at]) {
+  // GitHub review timestamps have different semantics by state. A dismissal
+  // must be ordered by dismissed_at, not the original submitted_at, otherwise
+  // a later dismissal can be sorted before the approval it invalidated.
+  const state = (review.state || '').toUpperCase();
+  const values = state === 'DISMISSED'
+    ? [review.dismissed_at, review.updated_at, review.submitted_at, review.created_at]
+    : [review.submitted_at, review.updated_at, review.dismissed_at, review.created_at];
+  for (const value of values) {
     const parsed = Date.parse(value || '');
     if (Number.isFinite(parsed)) return parsed;
   }
