@@ -234,6 +234,15 @@ async function run({github, context, core}) {
     if (error.status !== 404) throw error;
   }
   if (!CAN_REVIEW.has(freshPermission)) {
+    // Permission loss is another stale-green boundary: revoke a prior human-only
+    // success before failing, while leaving unrelated Copilot-origin statuses intact.
+    if (gate.state === 'success' &&
+        (gate.description || '').startsWith('Independent human critical approval')) {
+      await github.rest.repos.createCommitStatus({
+        owner, repo, sha: head, context: 'klyv/critical-review', state: 'pending',
+        description: 'Approver lost repository permission; review required',
+      });
+    }
     core.setFailed('Independent approver lost repository write permission during verification');
     return;
   }
