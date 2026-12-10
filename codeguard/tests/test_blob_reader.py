@@ -580,7 +580,7 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc), \\
              patch("codeguard.scanners.blob_reader.threading.Timer", StartedTimer):
             with self.assertRaisesRegex(
-                CodeGuardError, r"^Unable to read local Git-index blob\\.$"
+                CodeGuardError, r"^Unable to read local Git-index blob\.$"
             ) as caught:
                 read_index_blob(self.context, self.entry)
 
