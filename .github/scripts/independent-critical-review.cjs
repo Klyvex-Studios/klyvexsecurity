@@ -207,8 +207,9 @@ async function run({github, context, core}) {
     }
     if (CAN_REVIEW.has(permission)) freshlyBlocked = true;
   }
-  const matched = latest.find(r => r.user?.login?.toLowerCase() ===
-    authorized[0].login.toLowerCase() && validApproval(r, head, pr.user?.login));
+  const matched = authorized.some(({login}) => latest.some(r =>
+    r.user?.login?.toLowerCase() === login.toLowerCase() &&
+    validApproval(r, head, pr.user?.login)));
   if (freshlyBlocked || !matched) {
     // Revoke a previously-issued human-review success before failing. This closes
     // the stale-green window when a late objection or dismissal appears while
