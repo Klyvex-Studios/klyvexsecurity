@@ -41,7 +41,11 @@ function validApproval(review, head, author) {
 }
 
 function decisionTimestamp(review) {
-  return Date.parse(review.submitted_at || review.dismissed_at || review.updated_at || review.created_at || '') || 0;
+  for (const value of [review.submitted_at, review.dismissed_at, review.updated_at, review.created_at]) {
+    const parsed = Date.parse(value || '');
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return 0;
 }
 
 function latestEffectiveDecisions(reviews, author) {
