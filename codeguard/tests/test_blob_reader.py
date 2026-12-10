@@ -171,6 +171,19 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         proc.wait.assert_called_once_with(timeout=1)
         self.assertTrue(proc.stdout.closed)
 
+
+    def test_indexblob_subclass_is_rejected_before_git_launch(self):
+        class DerivedIndexBlob(IndexBlob):
+            pass
+
+        derived = DerivedIndexBlob(b"synthetic.txt", DUMMY_OID)
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen") as popen:
+            with self.assertRaisesRegex(
+                CodeGuardError, r"^Invalid local Git-index object identifier\.$"
+            ):
+                read_index_blob(self.context, derived)
+        popen.assert_not_called()
+
     def test_invalid_limit_or_oid_fails_before_process(self):
         with patch("codeguard.scanners.blob_reader.subprocess.Popen") as popen:
             for limit in (0, -1, MAX_BLOB_BYTES + 1, True, 1.5):
