@@ -32,7 +32,7 @@ def read_index_blob(
     """Read an index object, never a working-tree path, with bounded stdout."""
     if context.git_root is None:
         raise CodeGuardError("Git-index blob reading requires a Git repository.")
-    if (not isinstance(entry, IndexBlob) or not isinstance(entry.object_id, str)
+    if (type(entry) is not IndexBlob or not isinstance(entry.object_id, str)
             or not _OID.fullmatch(entry.object_id)):
         raise CodeGuardError("Invalid local Git-index object identifier.")
     if type(max_bytes) is not int or not 0 < max_bytes <= MAX_BLOB_BYTES:
