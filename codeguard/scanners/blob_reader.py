@@ -41,7 +41,7 @@ def read_index_blob(
     # never leave a child process outside the cleanup scope.
     try:
         expired = threading.Event()
-    except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+    except (AttributeError, OSError, OverflowError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
         raise CodeGuardError("Unable to read local Git-index blob.") from None
     try:
         process = subprocess.Popen(
@@ -51,7 +51,7 @@ def read_index_blob(
             stderr=subprocess.DEVNULL,
             start_new_session=(os.name == "posix"),
         )
-    except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+    except (AttributeError, OSError, OverflowError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
         raise CodeGuardError("Unable to read local Git-index blob.") from None
 
     def kill_child_group() -> None:
@@ -85,7 +85,7 @@ def read_index_blob(
         timed_out = True
         try:
             expired.set()
-        except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+        except (AttributeError, OSError, OverflowError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
             # A broken event must not prevent watchdog child termination.
             pass
         kill_child_group()
@@ -195,7 +195,7 @@ def read_index_blob(
         if timed_out or expired.is_set() or time.monotonic() >= deadline:
             raise CodeGuardError("Unable to read local Git-index blob.")
         return BlobRead(status="read", content=output)
-    except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+    except (AttributeError, OSError, OverflowError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
         raise CodeGuardError("Unable to read local Git-index blob.") from None
     finally:
         if timer_created and timer is not None:
@@ -219,10 +219,10 @@ def read_index_blob(
         # sanitized read or timer failure during best-effort cleanup.
         try:
             stdout = process.stdout
-        except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+        except (AttributeError, OSError, OverflowError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
             stdout = None
         if stdout is not None:
             try:
                 stdout.close()
-            except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+            except (AttributeError, OSError, OverflowError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
                 pass
