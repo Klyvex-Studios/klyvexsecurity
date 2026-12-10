@@ -558,6 +558,38 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         proc.kill.assert_called()
 
 
+    def test_missing_stdout_after_timer_start_fails_closed_and_cleans_up(self):
+        # A process can be created successfully but expose no stdout stream.
+        # The reader must fail closed after the watchdog starts and still
+        # terminate/reap the child without leaking an internal detail.
+        proc = fake_process(b"private-fixture", running=True)
+        proc.stdout = None
+
+        class StartedTimer:
+            daemon = True
+
+            def __init__(self, delay, callback):
+                self.callback = callback
+
+            def start(self):
+                pass
+
+            def cancel(self):
+                pass
+
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc), \\
+             patch("codeguard.scanners.blob_reader.threading.Timer", StartedTimer):
+            with self.assertRaisesRegex(
+                CodeGuardError, r"^Unable to read local Git-index blob\\.$"
+            ) as caught:
+                read_index_blob(self.context, self.entry)
+
+        self.assertIsNone(caught.exception.__cause__)
+        self.assertTrue(caught.exception.__suppress_context__)
+        proc.kill.assert_called_once_with()
+        proc.wait.assert_called_once_with(timeout=1)
+
+
 @unittest.skipUnless(shutil.which("git"), "Git is required")
 class BlobReaderGitFixtureTests(unittest.TestCase):
     def test_index_bytes_are_not_working_tree_bytes(self):
