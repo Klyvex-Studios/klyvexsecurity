@@ -2,6 +2,8 @@ name: Klyvex Vertex AI advisory PR reviews
 
 on:
   pull_request:
+    # Limit validation to lifecycle events that can change review eligibility; avoid duplicate edit/close triggers.
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '.github/workflows/vertex-pr-review.yml'
       - 'scripts/vertex_pr_review.py'
