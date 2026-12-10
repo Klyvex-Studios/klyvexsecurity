@@ -354,3 +354,18 @@ test('late objection does not overwrite unrelated Copilot-origin success', async
   assert.equal(f.calls.statuses.length,0);
   assert.equal(f.calls.failures.length,1);
 });
+
+
+test('late permission loss of first approver does not block a second valid approver', async () => {
+  const first = {id:1,state:'APPROVED',commit_id:HEAD,
+    submitted_at:'2026-11-06T09:00:00Z',user:{login:'reviewer-a',type:'User'}};
+  const second = {id:2,state:'APPROVED',commit_id:HEAD,
+    submitted_at:'2026-11-06T09:01:00Z',user:{login:'reviewer-b',type:'User'}};
+  const f = fixture({
+    permissionByUser:{'reviewer-a':'none','reviewer-b':'write'},
+    reviewItems:[first, second],
+  });
+  await reviewer(f);
+  assert.equal(f.calls.failures.length, 0);
+  assert.equal(f.calls.statuses.at(-1)?.state, 'success');
+});
