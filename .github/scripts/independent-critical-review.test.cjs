@@ -461,3 +461,14 @@ test('malformed review timestamps are ordered before valid decisions', () => {
   assert.equal(effective.length, 1);
   assert.equal(effective[0].state, 'DISMISSED');
 });
+
+
+test('numeric review ids with different digit lengths use exact BigInt ordering', () => {
+  const shorter = {id:'999999999999999', state:'DISMISSED', commit_id:HEAD,
+    dismissed_at:'2026-11-06T09:00:00Z', user:{login:'reviewer',type:'User'}};
+  const longer = {id:'1000000000000000', state:'APPROVED', commit_id:HEAD,
+    submitted_at:'2026-11-06T09:00:00Z', user:{login:'reviewer',type:'User'}};
+  const effective = latestEffectiveDecisions([longer, shorter], 'author');
+  assert.equal(effective.length, 1);
+  assert.equal(effective[0].state, 'APPROVED');
+});
