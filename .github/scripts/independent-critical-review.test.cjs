@@ -394,6 +394,16 @@ test('equal-time nonnumeric review ids are ordered deterministically', () => {
   assert.equal(effective[0].state, 'APPROVED');
 });
 
+test('large numeric review ids use numeric ordering without unsafe coercion', () => {
+  const first = {id:'9007199254740993', state:'APPROVED', commit_id:HEAD,
+    submitted_at:'2026-11-06T09:00:00Z', user:{login:'reviewer',type:'User'}};
+  const second = {id:'9007199254740992', state:'DISMISSED', commit_id:HEAD,
+    dismissed_at:'2026-11-06T09:00:00Z', user:{login:'reviewer',type:'User'}};
+  const effective = latestEffectiveDecisions([first, second], 'author');
+  assert.equal(effective.length, 1);
+  assert.equal(effective[0].state, 'APPROVED');
+});
+
 test('latest check run selection prefers completion metadata over stale start order', () => {
   const olderStartedButLaterCompleted = {
     name: required[0], status: 'completed', conclusion: 'failure',
