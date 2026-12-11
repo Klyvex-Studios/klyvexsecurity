@@ -83,10 +83,10 @@ function latestEffectiveDecisions(reviews, author) {
     if (atA !== atB) return atA - atB;
     const idA = String(a.id ?? '');
     const idB = String(b.id ?? '');
-    const numA = /^\d+$/.test(idA) ? Number(idA) : NaN;
-    const numB = /^\d+$/.test(idB) ? Number(idB) : NaN;
-    if (Number.isSafeInteger(numA) && Number.isSafeInteger(numB) && numA !== numB) {
-      return numA - numB;
+    if (/^\d+$/.test(idA) && /^\d+$/.test(idB)) {
+      const bigA = BigInt(idA);
+      const bigB = BigInt(idB);
+      if (bigA !== bigB) return bigA < bigB ? -1 : 1;
     }
     return idA.localeCompare(idB);
   });
