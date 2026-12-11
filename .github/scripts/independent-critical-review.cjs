@@ -71,7 +71,15 @@ function latestEffectiveDecisions(reviews, author) {
   ).sort((a, b) => {
     const atA = decisionTimestamp(a);
     const atB = decisionTimestamp(b);
-    return atA - atB || Number(a.id || 0) - Number(b.id || 0);
+    if (atA !== atB) return atA - atB;
+    const idA = String(a.id ?? '');
+    const idB = String(b.id ?? '');
+    const numA = /^\\d+$/.test(idA) ? Number(idA) : NaN;
+    const numB = /^\\d+$/.test(idB) ? Number(idB) : NaN;
+    if (Number.isSafeInteger(numA) && Number.isSafeInteger(numB) && numA !== numB) {
+      return numA - numB;
+    }
+    return idA.localeCompare(idB);
   });
   const latest = new Map();
   for (const review of ordered) latest.set(review.user.login.toLowerCase(), review);
