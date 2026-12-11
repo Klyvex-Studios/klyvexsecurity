@@ -63,7 +63,7 @@ function decisionTimestamp(review) {
     const parsed = Date.parse(value || '');
     if (Number.isFinite(parsed)) return parsed;
   }
-  return 0;
+  return Number.NEGATIVE_INFINITY;
 }
 
 function latestEffectiveDecisions(reviews, author) {
