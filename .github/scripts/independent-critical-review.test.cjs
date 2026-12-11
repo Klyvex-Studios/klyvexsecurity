@@ -482,3 +482,14 @@ test('numeric review ids with different digit lengths use exact BigInt ordering'
   assert.equal(effective.length, 1);
   assert.equal(effective[0].state, 'APPROVED');
 });
+
+
+test('conflicting duplicate check records fail closed instead of using arrival order', () => {
+  const duplicateFailure = {
+    id: 77, name: required[0], status: 'completed', conclusion: 'failure',
+    completed_at: '2026-11-06T10:20:00Z',
+  };
+  const duplicateSuccess = {...duplicateFailure, conclusion: 'success'};
+  assert.equal(checkEvidence([duplicateFailure, duplicateSuccess], [required[0]]).pass, false);
+  assert.equal(checkEvidence([duplicateSuccess, duplicateFailure], [required[0]]).pass, false);
+});
