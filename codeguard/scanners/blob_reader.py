@@ -76,9 +76,14 @@ def read_index_blob(
 
     # A delayed watchdog callback must never extend the read deadline.
     timed_out = False
+    read_finished = threading.Event()
 
     def on_timeout() -> None:
         nonlocal timed_out
+        # A callback already queued while cleanup begins must not kill a
+        # completed/reaped child or race with descriptor teardown.
+        if read_finished.is_set():
+            return
         # The deadline is authoritative even if process-state inspection fails.
         # A failed poll must not terminate the watchdog thread without trying
         # to stop the child, leaving the main thread blocked in stdout.read().
@@ -198,6 +203,9 @@ def read_index_blob(
     except (AttributeError, OSError, OverflowError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
         raise CodeGuardError("Unable to read local Git-index blob.") from None
     finally:
+        # Publish completion before cancellation/kill so a queued watchdog
+        # callback cannot race with cleanup of a completed read.
+        read_finished.set()
         if timer_created and timer is not None:
             try:
                 timer.cancel()
