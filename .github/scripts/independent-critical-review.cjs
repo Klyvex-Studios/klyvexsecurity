@@ -26,23 +26,39 @@ function runTimestamp(run) {
 
 function checkEvidence(runs, names) {
   const byName = new Map();
+  const conflicts = new Set();
+  const stableIdentity = (run) => String(run?.id ?? run?.run_number ?? run?.html_url ?? '');
+  const materiallyDiffers = (a, b) =>
+    a?.status !== b?.status || a?.conclusion !== b?.conclusion;
   for (const run of runs) {
     const previous = byName.get(run.name);
     // Scan all timestamp fields so a malformed completed_at cannot hide a
     // valid updated_at/started_at value from the freshness comparison.
     const runTime = runTimestamp(run);
     const previousTime = runTimestamp(previous);
-    const currentOrder = String(run?.id ?? run?.run_number ?? run?.html_url ?? '');
-    const previousOrder = String(previous?.id ?? previous?.run_number ?? previous?.html_url ?? '');
-    if (!previous || runTime > previousTime ||
+    const currentOrder = stableIdentity(run);
+    const previousOrder = stableIdentity(previous);
+    if (!previous) {
+      byName.set(run.name, run);
+      continue;
+    }
+    if (runTime === previousTime && currentOrder === previousOrder &&
+        materiallyDiffers(run, previous)) {
+      // Duplicate API records with identical identity/timestamp but conflicting
+      // outcomes are unsafe to resolve by arrival order. Fail closed.
+      conflicts.add(run.name);
+      continue;
+    }
+    if (runTime > previousTime ||
         (runTime === previousTime && currentOrder.localeCompare(previousOrder) >= 0)) {
       byName.set(run.name, run);
     }
   }
   const missing = names.filter(name => !byName.has(name));
   const notPassed = names.filter(name =>
-    byName.has(name) &&
-    !(byName.get(name).status === 'completed' && byName.get(name).conclusion === 'success'));
+    conflicts.has(name) ||
+    (byName.has(name) &&
+      !(byName.get(name).status === 'completed' && byName.get(name).conclusion === 'success')));
   return {missing, notPassed, pass: missing.length === 0 && notPassed.length === 0};
 }
 
