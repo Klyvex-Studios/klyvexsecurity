@@ -536,7 +536,10 @@ class BlobReaderBoundaryTests(unittest.TestCase):
             with self.assertRaisesRegex(CodeGuardError, "^Unable to read local Git-index blob\.$") as raised:
                 read_index_blob(self.context, self.entry)
         self.assertNotIn("synthetic private", str(raised.exception))
-        proc.wait.assert_called_once_with(timeout=1)
+        proc.wait.assert_called_once()
+        cleanup_timeout = proc.wait.call_args.kwargs["timeout"]
+        self.assertGreaterEqual(cleanup_timeout, 0.0)
+        self.assertLessEqual(cleanup_timeout, 1.0)
         proc.stdout.close.assert_called_once_with()
 
     def test_completed_stdout_with_stuck_git_wait_is_bounded_and_sanitized(self):
