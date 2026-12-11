@@ -42,7 +42,9 @@ permissions:
 # One shared paid-review group remains for manual/scheduled inference only.
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('klyvex-reviewer-validation-pr-{0}', github.event.pull_request.number) || 'klyvex-vertex-advisory-review' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # Cancel obsolete PR validations and stale advisory/scheduled runs so a newer
+  # exact-head trigger does not consume duplicate validation or model time.
+  cancel-in-progress: true
 
 jobs:
   validate-reviewer:
@@ -85,7 +87,7 @@ jobs:
       id-token: write
     env:
       GITHUB_TOKEN: ${{ github.token }}
-      REVIEW_MODE: ${{ github.event_name == 'workflow_dispatch' && 'manual' || 'scheduled' }}
+      REVIEW_MODE: ${{ github.event_name == 'workflow_run' && 'workflow_run' || github.event_name == 'workflow_dispatch' && 'manual' || 'scheduled' }}
       PR_NUMBER: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.pull_requests[0].number || inputs.pr_number || '0' }}
       TRIGGERED_CI_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || '' }}
       TRIGGERED_CI_BRANCH: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_branch || '' }}
