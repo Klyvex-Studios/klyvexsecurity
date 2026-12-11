@@ -167,10 +167,14 @@ async function run({github, context, core}) {
   // A later CHANGES_REQUESTED review from any authorized independent person
   // defeats older approvals. This is separate from test/Copilot availability.
   if (outstandingChanges.length) {
-    await github.rest.repos.createCommitStatus({
-      owner, repo, sha: head, context: 'klyvex/critical-review', state: 'failure',
-      description: 'Independent reviewer requested changes; review required',
-    });
+    // Do not overwrite a status owned by another reviewer system (for example,
+    // Copilot). Only the independent-human gate may be revoked here.
+    if ((gate.description || '').startsWith('Independent human critical approval')) {
+      await github.rest.repos.createCommitStatus({
+        owner, repo, sha: head, context: 'klyvex/critical-review', state: 'failure',
+        description: 'Independent reviewer requested changes; review required',
+      });
+    }
     core.notice('Qualified reviewer(s) requested changes; critical gate rejected');
     return;
   }
