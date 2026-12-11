@@ -763,6 +763,7 @@ class BlobReaderGitFixtureTests(unittest.TestCase):
         self.assertNotIn("PRIVATE_OVERFLOW", str(caught.exception))
         proc.kill.assert_called()
         proc.wait.assert_called()
+        self.assertEqual(proc.wait.call_args.kwargs["timeout"], 0.0)
         self.assertTrue(proc.stdout.closed)
 
 
