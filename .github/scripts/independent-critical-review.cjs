@@ -42,12 +42,12 @@ function checkEvidence(runs, names) {
       byName.set(run.name, run);
       continue;
     }
-    if (runTime === previousTime && currentOrder === previousOrder &&
-        materiallyDiffers(run, previous)) {
-      // Duplicate API records with identical identity/timestamp but conflicting
-      // outcomes are unsafe to resolve by arrival order. Fail closed.
+    if (runTime === previousTime && materiallyDiffers(run, previous)) {
+      // Conflicting outcomes at the same timestamp are unsafe to resolve by
+      // arrival order, even when the API supplies different run identities.
+      // Fail closed rather than letting the identity tie-breaker choose one.
       conflicts.add(run.name);
-      continue;
+      if (currentOrder === previousOrder) continue;
     }
     if (runTime > previousTime ||
         (runTime === previousTime && currentOrder.localeCompare(previousOrder) >= 0)) {
