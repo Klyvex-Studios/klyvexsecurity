@@ -32,7 +32,10 @@ function checkEvidence(runs, names) {
     // valid updated_at/started_at value from the freshness comparison.
     const runTime = runTimestamp(run);
     const previousTime = runTimestamp(previous);
-    if (!previous || runTime >= previousTime) {
+    const currentOrder = String(run?.id ?? run?.run_number ?? run?.html_url ?? '');
+    const previousOrder = String(previous?.id ?? previous?.run_number ?? previous?.html_url ?? '');
+    if (!previous || runTime > previousTime ||
+        (runTime === previousTime && currentOrder.localeCompare(previousOrder) >= 0)) {
       byName.set(run.name, run);
     }
   }
