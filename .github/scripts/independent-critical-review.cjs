@@ -319,6 +319,15 @@ async function run({github, context, core}) {
     return;
   }
 
+  // Re-read the PR head immediately before publishing success. This closes the
+  // final race where the branch advances after the earlier freshness check.
+  const finalPr = (await github.rest.pulls.get({owner, repo, pull_number: number})).data;
+  if (finalPr.head?.sha !== head || finalPr.draft || finalPr.state !== 'open' ||
+      finalPr.base?.ref !== finalPr.base?.repo?.default_branch) {
+    core.setFailed('PR head/base/state changed immediately before critical status publication');
+    return;
+  }
+
   // The independent reviewer is not the PR author, has write access,
   // approved this exact SHA, and all current mandatory checks are green.
   await github.rest.repos.createCommitStatus({
