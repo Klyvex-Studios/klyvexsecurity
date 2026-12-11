@@ -435,3 +435,15 @@ test('valid check evidence replaces an earlier malformed timestamp record', () =
   };
   assert.equal(checkEvidence([malformed, valid], [required[0]]).pass, true);
 });
+
+
+test('malformed review timestamps are ordered before valid decisions', () => {
+  const malformed = {id: 30, state:'APPROVED', commit_id:HEAD,
+    submitted_at:'not-a-timestamp', updated_at:'also-not-a-timestamp',
+    user:{login:'reviewer',type:'User'}};
+  const valid = {id: 31, state:'DISMISSED', commit_id:HEAD,
+    dismissed_at:'2026-11-06T09:10:00Z', user:malformed.user};
+  const effective = latestEffectiveDecisions([valid, malformed], 'author');
+  assert.equal(effective.length, 1);
+  assert.equal(effective[0].state, 'DISMISSED');
+});
