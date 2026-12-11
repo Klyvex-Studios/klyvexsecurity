@@ -766,5 +766,21 @@ class BlobReaderGitFixtureTests(unittest.TestCase):
         self.assertTrue(proc.stdout.closed)
 
 
+    def test_cleanup_wait_uses_remaining_deadline_after_slow_read(self):
+        # Cleanup must reuse the read deadline instead of adding a fresh full
+        # timeout after stdout consumption has already consumed most of it.
+        proc = fake_process(b"synthetic-private-data", running=True)
+        monotonic_values = iter([100.0, 100.6, 100.9, 100.95])
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc), \\
+             patch("codeguard.scanners.blob_reader.time.monotonic", side_effect=lambda: next(monotonic_values)):
+            with self.assertRaises(CodeGuardError):
+                read_index_blob(self.context, self.entry)
+        self.assertTrue(proc.wait.call_args)
+        cleanup_timeout = proc.wait.call_args.kwargs["timeout"]
+        self.assertGreaterEqual(cleanup_timeout, 0.0)
+        self.assertLessEqual(cleanup_timeout, 1.0)
+        self.assertLess(cleanup_timeout, 1.0)
+
+
 if __name__ == "__main__":
     unittest.main()
