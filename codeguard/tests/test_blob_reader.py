@@ -783,5 +783,36 @@ class BlobReaderGitFixtureTests(unittest.TestCase):
         self.assertLess(cleanup_timeout, 1.0)
 
 
+    def test_timer_cancel_failure_does_not_skip_child_cleanup(self):
+        # A timer implementation may fail while being cancelled after the
+        # reader has already failed. Cleanup must still kill, reap, and close
+        # the child process without exposing the timer failure.
+        proc = fake_process(b"private-timer-fixture", running=True)
+
+        class CancelFailTimer:
+            daemon = True
+
+            def __init__(self, delay, callback):
+                self.callback = callback
+
+            def start(self):
+                pass
+
+            def cancel(self):
+                raise RuntimeError("PRIVATE_TIMER_CANCEL_FAILURE")
+
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc), \\
+             patch("codeguard.scanners.blob_reader.threading.Timer", CancelFailTimer), \\
+             patch("codeguard.scanners.blob_reader.time.monotonic", side_effect=[100.0, 101.0, 101.1]):
+            with self.assertRaises(CodeGuardError) as caught:
+                read_index_blob(self.context, self.entry)
+
+        self.assertEqual(str(caught.exception), "Unable to read local Git-index blob.")
+        self.assertNotIn("PRIVATE_TIMER_CANCEL_FAILURE", str(caught.exception))
+        proc.kill.assert_called()
+        proc.wait.assert_called()
+        self.assertTrue(proc.stdout.closed)
+
+
 if __name__ == "__main__":
     unittest.main()
