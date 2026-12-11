@@ -31,6 +31,13 @@ function checkEvidence(runs, names) {
   const materiallyDiffers = (a, b) =>
     a?.status !== b?.status || a?.conclusion !== b?.conclusion;
   for (const run of runs) {
+    // A malformed current-head check record must never be bypassed by an
+    // older valid record. Fail closed for required checks with invalid shape.
+    if (names.includes(run?.name) &&
+        (typeof run?.status !== 'string' ||
+         (run.status === 'completed' && typeof run?.conclusion !== 'string'))) {
+      conflicts.add(run.name);
+    }
     const previous = byName.get(run.name);
     // Scan all timestamp fields so a malformed completed_at cannot hide a
     // valid updated_at/started_at value from the freshness comparison.
