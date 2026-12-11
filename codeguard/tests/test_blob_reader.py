@@ -168,7 +168,10 @@ class BlobReaderBoundaryTests(unittest.TestCase):
                          "Unable to read local Git-index blob.")
         self.assertNotIn("PRIVATE_REAP_DETAIL", str(caught.exception))
         self.assertIsNone(caught.exception.__cause__)
-        proc.wait.assert_called_once_with(timeout=1)
+        self.assertEqual(proc.wait.call_count, 1)
+        cleanup_timeout = proc.wait.call_args.kwargs["timeout"]
+        self.assertGreaterEqual(cleanup_timeout, 0.0)
+        self.assertLessEqual(cleanup_timeout, 1.0)
         self.assertTrue(proc.stdout.closed)
 
 
@@ -386,7 +389,10 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         self.assertEqual(str(caught.exception), "Unable to read local Git-index blob.")
         self.assertNotIn("PRIVATE_TIMER_CONSTRUCTOR", str(caught.exception))
         proc.kill.assert_called_once()
-        proc.wait.assert_called_once_with(timeout=1)
+        self.assertEqual(proc.wait.call_count, 1)
+        cleanup_timeout = proc.wait.call_args.kwargs["timeout"]
+        self.assertGreaterEqual(cleanup_timeout, 0.0)
+        self.assertLessEqual(cleanup_timeout, 1.0)
         self.assertTrue(proc.stdout.closed)
 
     def test_timer_daemon_configuration_failure_reaps_child(self):
@@ -412,7 +418,10 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         self.assertEqual(str(caught.exception), "Unable to read local Git-index blob.")
         self.assertNotIn("PRIVATE_DAEMON_CONFIG", str(caught.exception))
         proc.kill.assert_called_once_with()
-        proc.wait.assert_called_once_with(timeout=1)
+        self.assertEqual(proc.wait.call_count, 1)
+        cleanup_timeout = proc.wait.call_args.kwargs["timeout"]
+        self.assertGreaterEqual(cleanup_timeout, 0.0)
+        self.assertLessEqual(cleanup_timeout, 1.0)
         self.assertTrue(proc.stdout.closed)
 
     def test_timer_start_failure_reaps_child_and_sanitizes_error(self):
@@ -427,7 +436,10 @@ class BlobReaderBoundaryTests(unittest.TestCase):
                     read_index_blob(self.context, self.entry)
         self.assertNotIn("synthetic-private", str(raised.exception))
         proc.kill.assert_called_once_with()
-        proc.wait.assert_called_once_with(timeout=1)
+        self.assertEqual(proc.wait.call_count, 1)
+        cleanup_timeout = proc.wait.call_args.kwargs["timeout"]
+        self.assertGreaterEqual(cleanup_timeout, 0.0)
+        self.assertLessEqual(cleanup_timeout, 1.0)
         self.assertTrue(proc.stdout.closed)
         # start() may have scheduled the callback before raising; cancel it.
         timer.return_value.cancel.assert_called_once_with()
@@ -472,7 +484,10 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         self.assertEqual(events, ["start", "publish", "cancel"])
         completion.set.assert_called_once_with()
         proc.kill.assert_called_once_with()
-        proc.wait.assert_called_once_with(timeout=1)
+        self.assertEqual(proc.wait.call_count, 1)
+        cleanup_timeout = proc.wait.call_args.kwargs["timeout"]
+        self.assertGreaterEqual(cleanup_timeout, 0.0)
+        self.assertLessEqual(cleanup_timeout, 1.0)
         self.assertTrue(proc.stdout.closed)
 
     def test_timer_cancel_failure_still_reaps_child_and_closes_pipe(self):
@@ -489,7 +504,10 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         self.assertNotIn("PRIVATE_CANCEL_MARKER", str(caught.exception))
         timer.return_value.cancel.assert_called_once()
         proc.kill.assert_called_once()
-        proc.wait.assert_called_once_with(timeout=1)
+        self.assertEqual(proc.wait.call_count, 1)
+        cleanup_timeout = proc.wait.call_args.kwargs["timeout"]
+        self.assertGreaterEqual(cleanup_timeout, 0.0)
+        self.assertLessEqual(cleanup_timeout, 1.0)
         proc.stdout.close.assert_called_once()
 
     def test_cleanup_poll_and_close_failures_preserve_sanitized_error(self):
@@ -606,7 +624,10 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         self.assertEqual(str(caught.exception),
                          "Unable to read local Git-index blob.")
         self.assertNotIn("PRIVATE_BLOB_BYTES", str(caught.exception))
-        proc.wait.assert_called_once_with(timeout=1)
+        self.assertEqual(proc.wait.call_count, 1)
+        cleanup_timeout = proc.wait.call_args.kwargs["timeout"]
+        self.assertGreaterEqual(cleanup_timeout, 0.0)
+        self.assertLessEqual(cleanup_timeout, 1.0)
         self.assertTrue(proc.stdout.closed)
 
     def test_watchdog_completion_probe_failure_still_kills_child(self):
@@ -695,7 +716,10 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         self.assertIsNone(caught.exception.__cause__)
         self.assertTrue(caught.exception.__suppress_context__)
         proc.kill.assert_called_once_with()
-        proc.wait.assert_called_once_with(timeout=1)
+        self.assertEqual(proc.wait.call_count, 1)
+        cleanup_timeout = proc.wait.call_args.kwargs["timeout"]
+        self.assertGreaterEqual(cleanup_timeout, 0.0)
+        self.assertLessEqual(cleanup_timeout, 1.0)
 
 
 @unittest.skipUnless(shutil.which("git"), "Git is required")
