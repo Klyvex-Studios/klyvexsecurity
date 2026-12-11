@@ -16,10 +16,10 @@ test('no passing result for a missing security check', () => {
   assert.equal(checkEvidence(checks.slice(0, 1), required).pass, false);
 });
 test('malformed completed timestamp falls back to a valid update timestamp', () => {
-  const malformed = {...checks[0], completed_at: 'not-a-date', updated_at: '2026-11-06T09:05:00Z', conclusion: 'failure'};
-  const later = {...checks[0], completed_at: '2026-11-06T09:06:00Z', conclusion: 'success'};
-  assert.equal(checkEvidence([later, malformed], required).pass, false);
-  assert.equal(checkEvidence([malformed, later], required).pass, true);
+  const malformed = {...checks[0], completed_at: 'not-a-date', updated_at: '2026-11-06T09:07:00Z', conclusion: 'failure'};
+  const earlier = {...checks[0], completed_at: '2026-11-06T09:06:00Z', conclusion: 'success'};
+  assert.equal(checkEvidence([earlier, malformed], required).pass, false);
+  assert.equal(checkEvidence([malformed, earlier], required).pass, false);
 });
 
 test('failed check on newest attempt blocks approval', () => {
