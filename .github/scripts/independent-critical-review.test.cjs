@@ -484,6 +484,18 @@ test('numeric review ids with different digit lengths use exact BigInt ordering'
 });
 
 
+test('malformed latest required check record fails closed instead of using older success', () => {
+  const olderSuccess = {
+    name: required[0], status: 'completed', conclusion: 'success',
+    completed_at: '2026-11-06T10:19:00Z',
+  };
+  const malformedLatest = {
+    name: required[0], status: 'completed', conclusion: null,
+    completed_at: '2026-11-06T10:20:00Z',
+  };
+  assert.equal(checkEvidence([olderSuccess, malformedLatest], [required[0]]).pass, false);
+});
+
 test('same-time conflicting check records with different identities fail closed', () => {
   const first = {
     id: 77, name: required[0], status: 'completed', conclusion: 'failure',
