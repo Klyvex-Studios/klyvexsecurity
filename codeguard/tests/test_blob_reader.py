@@ -328,6 +328,20 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         proc.wait.assert_called()
         self.assertTrue(proc.stdout.closed)
 
+    def test_read_finished_initialization_failure_never_spawns_git(self):
+        # All watchdog state must be created before Popen. If the completion
+        # event cannot be initialized, Git must never be spawned.
+        with patch("codeguard.scanners.blob_reader.threading.Event") as event_factory:
+            event_factory.side_effect = [Mock(), RuntimeError("PRIVATE_COMPLETION_EVENT")]
+            with patch("codeguard.scanners.blob_reader.subprocess.Popen") as popen:
+                with self.assertRaises(CodeGuardError) as caught:
+                    read_index_blob(self.context, self.entry)
+        self.assertEqual(str(caught.exception),
+                         "Unable to read local Git-index blob.")
+        self.assertIsNone(caught.exception.__cause__)
+        self.assertTrue(caught.exception.__suppress_context__)
+        popen.assert_not_called()
+
     def test_event_initialization_failure_never_spawns_git(self):
         # Watchdog setup must happen before Popen, not after child creation.
         with patch("codeguard.scanners.blob_reader.threading.Event",
