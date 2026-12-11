@@ -595,6 +595,41 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         proc.wait.assert_called_once_with(timeout=1)
         self.assertTrue(proc.stdout.closed)
 
+    def test_watchdog_completion_probe_failure_still_kills_child(self):
+        # A broken completion probe must not let the watchdog thread exit
+        # before enforcing the timeout and terminating the child.
+        proc = fake_process(b"", running=True)
+
+        class ProbeBrokenEvent:
+            def is_set(self):
+                raise RuntimeError("PRIVATE_COMPLETION_PROBE")
+
+            def set(self):
+                pass
+
+        class ImmediateTimer:
+            daemon = True
+
+            def __init__(self, delay, callback):
+                self.callback = callback
+
+            def start(self):
+                self.callback()
+
+            def cancel(self):
+                pass
+
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc), \
+             patch("codeguard.scanners.blob_reader.threading.Timer", ImmediateTimer), \
+             patch("codeguard.scanners.blob_reader.threading.Event",
+                   return_value=ProbeBrokenEvent()):
+            with self.assertRaisesRegex(CodeGuardError, "Unable to read"):
+                read_index_blob(self.context, self.entry)
+
+        proc.kill.assert_called()
+        proc.wait.assert_called()
+        self.assertTrue(proc.stdout.closed)
+
     def test_timeout_kills_and_fails_closed(self):
         proc = fake_process(b"", code=-9, running=True)
 
