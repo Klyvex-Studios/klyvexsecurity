@@ -204,8 +204,13 @@ def read_index_blob(
         raise CodeGuardError("Unable to read local Git-index blob.") from None
     finally:
         # Publish completion before cancellation/kill so a queued watchdog
-        # callback cannot race with cleanup of a completed read.
-        read_finished.set()
+        # callback cannot race with cleanup of a completed read. A broken
+        # synchronization primitive must not abort the remaining cleanup.
+        try:
+            read_finished.set()
+        except (AttributeError, OSError, OverflowError, ValueError, TypeError,
+                RuntimeError, subprocess.SubprocessError):
+            pass
         if timer_created and timer is not None:
             try:
                 timer.cancel()
