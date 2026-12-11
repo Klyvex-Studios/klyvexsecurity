@@ -16,17 +16,23 @@ const CLI = ['cli (3.11)', 'cli (3.13)'];
 const CAN_REVIEW = new Set(['write', 'maintain', 'admin']);
 const marker = '<!-- klyvex-independent-human-critical-review-v1 -->';
 
+function runTimestamp(run) {
+  for (const value of [run?.completed_at, run?.updated_at, run?.started_at, run?.created_at]) {
+    const parsed = Date.parse(value || '');
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return Number.NEGATIVE_INFINITY;
+}
+
 function checkEvidence(runs, names) {
   const byName = new Map();
   for (const run of runs) {
     const previous = byName.get(run.name);
-    const runTime = Date.parse(run.completed_at || run.updated_at || run.started_at || run.created_at || '');
-    const previousTime = Date.parse(previous?.completed_at || previous?.updated_at || previous?.started_at || previous?.created_at || '');
-    // Invalid/missing timestamps must not make a valid later result unable to replace
-    // an earlier malformed record. Treat invalid timestamps as older than valid ones.
-    const normalizedRunTime = Number.isFinite(runTime) ? runTime : Number.NEGATIVE_INFINITY;
-    const normalizedPreviousTime = Number.isFinite(previousTime) ? previousTime : Number.NEGATIVE_INFINITY;
-    if (!previous || normalizedRunTime >= normalizedPreviousTime) {
+    // Scan all timestamp fields so a malformed completed_at cannot hide a
+    // valid updated_at/started_at value from the freshness comparison.
+    const runTime = runTimestamp(run);
+    const previousTime = runTimestamp(previous);
+    if (!previous || runTime >= previousTime) {
       byName.set(run.name, run);
     }
   }
@@ -321,4 +327,4 @@ async function run({github, context, core}) {
       'no unresolved review threads; independent approval recorded.\n').write();
 }
 module.exports = run;
-module.exports._test = {checkEvidence, validApproval, decisionTimestamp, latestEffectiveDecisions, CAN_REVIEW, REQUIRED, CLI};
+module.exports._test = {checkEvidence, runTimestamp, validApproval, decisionTimestamp, latestEffectiveDecisions, CAN_REVIEW, REQUIRED, CLI};
