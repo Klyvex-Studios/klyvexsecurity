@@ -82,7 +82,14 @@ def read_index_blob(
         nonlocal timed_out
         # A callback already queued while cleanup begins must not kill a
         # completed/reaped child or race with descriptor teardown.
-        if read_finished.is_set():
+        try:
+            completed = read_finished.is_set()
+        except (AttributeError, OSError, OverflowError, ValueError, TypeError,
+                RuntimeError, subprocess.SubprocessError):
+            # A broken completion probe must fail closed: continue timeout
+            # enforcement rather than abandoning the child and pipe.
+            completed = False
+        if completed:
             return
         # The deadline is authoritative even if process-state inspection fails.
         # A failed poll must not terminate the watchdog thread without trying
