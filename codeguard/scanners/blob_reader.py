@@ -37,10 +37,11 @@ def read_index_blob(
         raise CodeGuardError("Invalid local Git-index object identifier.")
     if type(max_bytes) is not int or not 0 < max_bytes <= MAX_BLOB_BYTES:
         raise CodeGuardError("Invalid Git-index blob read limit.")
-    # Allocate watchdog state before spawning Git: initialization failures must
-    # never leave a child process outside the cleanup scope.
+    # Allocate all watchdog state before spawning Git: initialization failures
+    # must never leave a child process outside the cleanup scope.
     try:
         expired = threading.Event()
+        read_finished = threading.Event()
     except (AttributeError, OSError, OverflowError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
         raise CodeGuardError("Unable to read local Git-index blob.") from None
     try:
@@ -76,7 +77,6 @@ def read_index_blob(
 
     # A delayed watchdog callback must never extend the read deadline.
     timed_out = False
-    read_finished = threading.Event()
 
     def on_timeout() -> None:
         nonlocal timed_out
