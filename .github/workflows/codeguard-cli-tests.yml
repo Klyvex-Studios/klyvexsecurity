@@ -19,6 +19,11 @@ on:
 permissions:
   contents: read
 
+# Cancel superseded validation for the same ref/PR so stale Python matrices do not overlap.
+concurrency:
+  group: codeguard-cli-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   cli:
     runs-on: ubuntu-latest
