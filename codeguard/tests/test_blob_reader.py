@@ -418,6 +418,49 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         # start() may have scheduled the callback before raising; cancel it.
         timer.return_value.cancel.assert_called_once_with()
 
+    def test_timer_start_failure_publishes_completion_before_cancel(self):
+        # A Timer.start() implementation may schedule its callback and then
+        # raise. Cleanup must publish completion before cancel() so a queued
+        # watchdog callback cannot kill a child during teardown.
+        proc = fake_process(b"synthetic-private-data", running=True)
+        events = []
+
+        class TimerThatRaisesAfterScheduling:
+            daemon = True
+
+            def __init__(self, delay, callback):
+                self.callback = callback
+
+            def start(self):
+                events.append("start")
+                raise RuntimeError("synthetic-private-timer-error")
+
+            def cancel(self):
+                events.append("cancel")
+
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc), \
+             patch("codeguard.scanners.blob_reader.threading.Timer",
+                   TimerThatRaisesAfterScheduling), \
+             patch("codeguard.scanners.blob_reader.threading.Event") as event_factory:
+            completion = Mock()
+            completion.is_set.return_value = False
+
+            def publish_completion():
+                events.append("publish")
+            completion.set.side_effect = publish_completion
+            event_factory.return_value = completion
+
+            with self.assertRaisesRegex(
+                CodeGuardError, r"^Unable to read local Git-index blob\.$"
+            ):
+                read_index_blob(self.context, self.entry)
+
+        self.assertEqual(events, ["start", "publish", "cancel"])
+        completion.set.assert_called_once_with()
+        proc.kill.assert_called_once_with()
+        proc.wait.assert_called_once_with(timeout=1)
+        self.assertTrue(proc.stdout.closed)
+
     def test_timer_cancel_failure_still_reaps_child_and_closes_pipe(self):
         # A broken timer cancellation must not interrupt process cleanup.
         proc = fake_process(b"private-fixture", running=True)
