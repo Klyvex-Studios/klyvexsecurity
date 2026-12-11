@@ -74,8 +74,8 @@ function latestEffectiveDecisions(reviews, author) {
     if (atA !== atB) return atA - atB;
     const idA = String(a.id ?? '');
     const idB = String(b.id ?? '');
-    const numA = /^\\d+$/.test(idA) ? Number(idA) : NaN;
-    const numB = /^\\d+$/.test(idB) ? Number(idB) : NaN;
+    const numA = /^\d+$/.test(idA) ? Number(idA) : NaN;
+    const numB = /^\d+$/.test(idB) ? Number(idB) : NaN;
     if (Number.isSafeInteger(numA) && Number.isSafeInteger(numB) && numA !== numB) {
       return numA - numB;
     }
