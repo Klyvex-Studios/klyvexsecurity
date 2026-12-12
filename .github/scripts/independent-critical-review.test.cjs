@@ -44,6 +44,7 @@ function fixture({
   unresolved = 0, checkOverrides = {}, changedFiles = [{filename:'docs/changelog.md'}],
   reviewItems = null, gateState = 'pending', gateDescription = '',
   permissionSequence = null, permissionByUser = null, reviewBatches = null,
+  finalPrOverride = null,
 } = {}) {
   const calls = {statuses: [], comments: [], failures: [], notices: []};
   let permissionCalls = 0;
@@ -59,7 +60,7 @@ function fixture({
   const github = {
     rest: {
       pulls: {
-        get: async () => ({data:{
+        get: async () => ({data: finalPrOverride || {
           state: 'open', draft: false,
           base: {ref:'main', repo:{default_branch:'main'}},
           head: {sha:HEAD, repo:{full_name:'Org/Repo'}},
@@ -517,4 +518,18 @@ test('conflicting duplicate check records fail closed instead of using arrival o
   const duplicateSuccess = {...duplicateFailure, conclusion: 'success'};
   assert.equal(checkEvidence([duplicateFailure, duplicateSuccess], [required[0]]).pass, false);
   assert.equal(checkEvidence([duplicateSuccess, duplicateFailure], [required[0]]).pass, false);
+});
+
+
+test('base-branch change immediately before publication fails closed', async () => {
+  const f = fixture({finalPrOverride: {
+    state: 'open', draft: false,
+    base: {ref: 'release', repo: {default_branch: 'main'}},
+    head: {sha: HEAD, repo: {full_name: 'Org/Repo'}},
+    user: {login: 'author'}, html_url: 'https://github.com/Org/Repo/pull/22',
+  }});
+  await reviewer(f);
+  assert.equal(f.calls.statuses.length, 0);
+  assert.equal(f.calls.failures.length, 1);
+  assert.match(f.calls.failures[0], /head\/base\/state changed/);
 });
