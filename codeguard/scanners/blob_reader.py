@@ -236,15 +236,20 @@ def read_index_blob(
             # Killing first is best-effort. Reaping is still required even when
             # the shared read deadline has expired; timeout=0 can leave a
             # killed child as a zombie and make repeated scans accumulate
-            # unreaped subprocesses. Keep the cleanup wait bounded.
-            remaining = 0.0
-            if deadline is not None:
-                try:
-                    remaining = max(0.0, min(1.0, deadline - time.monotonic()))
-                except (AttributeError, OSError, OverflowError, ValueError, TypeError, RuntimeError,
-                        subprocess.SubprocessError):
-                    pass
-            cleanup_timeout = max(0.1, remaining)
+            # unreaped subprocesses. If the child is already known to have
+            # exited, reap immediately; otherwise keep the cleanup wait bounded.
+            exited = process.poll()
+            if exited is not None:
+                cleanup_timeout = 0.0
+            else:
+                remaining = 0.0
+                if deadline is not None:
+                    try:
+                        remaining = max(0.0, min(1.0, deadline - time.monotonic()))
+                    except (AttributeError, OSError, OverflowError, ValueError, TypeError, RuntimeError,
+                            subprocess.SubprocessError):
+                        pass
+                cleanup_timeout = max(0.1, remaining)
             process.wait(timeout=cleanup_timeout)
         except (AttributeError, subprocess.SubprocessError, OSError, ValueError, TypeError, RuntimeError):
             pass
