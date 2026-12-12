@@ -239,7 +239,11 @@ def read_index_blob(
             # unreaped subprocesses. If the child is already known to have
             # exited, reap immediately; otherwise keep the cleanup wait bounded.
             exited = process.poll()
-            if exited is not None:
+            # Treat only a real integer return code as authoritative exit
+            # evidence. Synthetic adapters and broken process wrappers may
+            # return sentinels/Mocks; those still require the bounded reap
+            # window so cleanup does not regress to wait(timeout=0).
+            if type(exited) is int:
                 cleanup_timeout = 0.0
             else:
                 remaining = 0.0
