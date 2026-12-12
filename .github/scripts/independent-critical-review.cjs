@@ -383,6 +383,16 @@ async function run({github, context, core}) {
     return;
   }
 
+  // Re-read the exact PR head after the final review-decision audit. A branch
+  // update between the last freshness check and status publication must fail closed.
+  const publicationPr = (await github.rest.pulls.get({owner, repo, pull_number: number})).data;
+  if (publicationPr.head?.sha !== head || publicationPr.draft || publicationPr.state !== 'open' ||
+      publicationPr.base?.ref !== publicationPr.base?.repo?.default_branch ||
+      publicationPr.head?.repo?.full_name?.toLowerCase() !== (owner + '/' + repo).toLowerCase()) {
+    core.setFailed('PR head/base/state changed immediately before critical status publication');
+    return;
+  }
+
   // The independent reviewer is not the PR author, has write access,
   // approved this exact SHA, and all current mandatory checks are green.
   await github.rest.repos.createCommitStatus({
