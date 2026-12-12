@@ -328,6 +328,19 @@ async function run({github, context, core}) {
     return;
   }
 
+  // Revalidate the exact-head required checks immediately before publishing
+  // success. This closes the last race where a required check changes after the
+  // earlier evidence read but before the green critical status is written.
+  const finalChecks = (await github.rest.checks.listForRef({
+    owner, repo, ref: head, per_page: 100, filter: 'latest',
+  })).data;
+  if (finalChecks.total_count > 100) throw new Error('Final check-run set exceeds audited page');
+  const finalEvidence = checkEvidence(finalChecks.check_runs || [], required);
+  if (!finalEvidence.pass) {
+    core.setFailed('Required exact-head checks changed immediately before critical status publication');
+    return;
+  }
+
   // The independent reviewer is not the PR author, has write access,
   // approved this exact SHA, and all current mandatory checks are green.
   await github.rest.repos.createCommitStatus({
