@@ -112,6 +112,8 @@ def read_index_blob(
         # Clock failures after Popen must enter cleanup, not strand Git.
         deadline = time.monotonic() + GIT_TIMEOUT_SECONDS
         timer = threading.Timer(GIT_TIMEOUT_SECONDS, on_timeout)
+        # Treat a constructed timer as cleanup-owned before configuring it;
+        # daemon-property failures must still reach timer.cancel() in finally.
         timer_created = True
         timer.daemon = True
         # A partially started timer may raise after scheduling its callback.
