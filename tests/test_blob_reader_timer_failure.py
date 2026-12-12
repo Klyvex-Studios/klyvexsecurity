@@ -60,5 +60,33 @@ class TimerStartFailureCleanupTests(unittest.TestCase):
         self.assertGreaterEqual(timeout, 0.1)
 
 
+    def test_timer_cancel_failure_does_not_skip_child_cleanup(self):
+        process = Mock()
+        process.pid = 777
+        process.returncode = None
+        process.poll.return_value = None
+        process.stdout = Mock()
+        process.stdout.read.side_effect = AssertionError("read must not start")
+
+        timer = Mock()
+        timer.start.side_effect = RuntimeError("timer start failed")
+        timer.cancel.side_effect = RuntimeError("timer cancel failed")
+
+        context = ScanContext(git_root="/tmp/repo")
+        entry = IndexBlob(path=b"tracked.txt", object_id="2" * 40)
+
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=process), \
+             patch("codeguard.scanners.blob_reader.threading.Timer", return_value=timer), \
+             patch("codeguard.scanners.blob_reader.os.killpg"):
+            with self.assertRaises(CodeGuardError):
+                read_index_blob(context, entry)
+
+        # A broken timer cleanup API must not replace the sanitized scanner
+        # error or skip process termination/reaping and pipe closure.
+        process.kill.assert_called()
+        process.wait.assert_called()
+        process.stdout.close.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()
