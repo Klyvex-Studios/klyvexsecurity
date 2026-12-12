@@ -32,6 +32,29 @@ class TimerStartFailureCleanupTests(unittest.TestCase):
         process.wait.assert_called()
         process.stdout.close.assert_called_once()
 
+    def test_blob_subprocess_disables_descriptor_inheritance(self):
+        process = Mock()
+        process.pid = 901
+        process.returncode = 0
+        process.poll.return_value = 0
+        process.stdout = Mock()
+        process.stdout.read.return_value = b"safe"
+
+        timer = Mock()
+
+        context = ScanContext(git_root="/tmp/repo")
+        entry = IndexBlob(path=b"tracked.txt", object_id="4" * 40)
+
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=process) as popen, \
+             patch("codeguard.scanners.blob_reader.threading.Timer", return_value=timer), \
+             patch("codeguard.scanners.blob_reader.time.monotonic", side_effect=[0.0, 0.1, 0.2]), \
+             patch("codeguard.scanners.blob_reader.os.name", "nt"):
+            result = read_index_blob(context, entry)
+
+        self.assertEqual(result.content, b"safe")
+        self.assertTrue(popen.call_args.kwargs["close_fds"])
+
+
     def test_synthetic_poll_result_keeps_bounded_reap_window(self):
         process = Mock()
         process.pid = 654
