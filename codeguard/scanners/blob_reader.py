@@ -233,8 +233,10 @@ def read_index_blob(
         # synthetic process handles. Cleanup must not add a second full Git
         # timeout after the shared deadline has already expired.
         try:
-            # Cleanup must stay within the same monotonic budget as the read.
-            # Killing first is best-effort; never add an unbounded second wait.
+            # Killing first is best-effort. Reaping is still required even when
+            # the shared read deadline has expired; timeout=0 can leave a
+            # killed child as a zombie and make repeated scans accumulate
+            # unreaped subprocesses. Keep the cleanup wait bounded.
             remaining = 0.0
             if deadline is not None:
                 try:
@@ -242,7 +244,8 @@ def read_index_blob(
                 except (AttributeError, OSError, OverflowError, ValueError, TypeError, RuntimeError,
                         subprocess.SubprocessError):
                     pass
-            process.wait(timeout=remaining)
+            cleanup_timeout = max(0.1, remaining)
+            process.wait(timeout=cleanup_timeout)
         except (AttributeError, subprocess.SubprocessError, OSError, ValueError, TypeError, RuntimeError):
             pass
         # A broken Popen.stdout descriptor accessor must not mask the original
