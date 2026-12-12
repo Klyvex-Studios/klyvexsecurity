@@ -32,6 +32,33 @@ class TimerStartFailureCleanupTests(unittest.TestCase):
         process.wait.assert_called()
         process.stdout.close.assert_called_once()
 
+    def test_synthetic_poll_result_keeps_bounded_reap_window(self):
+        process = Mock()
+        process.pid = 654
+        process.returncode = None
+        # A non-integer sentinel must not be treated as authoritative exit
+        # evidence, otherwise cleanup regresses to wait(timeout=0).
+        process.poll.return_value = Mock(name="synthetic_exit")
+        process.stdout = Mock()
+
+        timer = Mock()
+
+        context = ScanContext(git_root="/tmp/repo")
+        entry = IndexBlob(path=b"tracked.txt", object_id="1" * 40)
+
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=process), \
+             patch("codeguard.scanners.blob_reader.threading.Timer", return_value=timer), \
+             patch("codeguard.scanners.blob_reader.os.killpg"):
+            with self.assertRaises(CodeGuardError):
+                read_index_blob(context, entry)
+
+        # The implementation must preserve a bounded reap window for a
+        # synthetic/broken process adapter, not force wait(timeout=0).
+        process.wait.assert_called()
+        timeout = process.wait.call_args.kwargs.get("timeout")
+        self.assertIsNotNone(timeout)
+        self.assertGreaterEqual(timeout, 0.1)
+
 
 if __name__ == "__main__":
     unittest.main()
