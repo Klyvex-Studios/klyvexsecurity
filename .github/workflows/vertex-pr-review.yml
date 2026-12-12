@@ -43,9 +43,9 @@ permissions:
 # One shared paid-review group remains for manual/scheduled inference only.
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('klyvex-reviewer-validation-pr-{0}', github.event.pull_request.number) || 'klyvex-vertex-advisory-review' }}
-  # Cancel obsolete PR validations and stale advisory/scheduled runs so a newer
-  # exact-head trigger does not consume duplicate validation or model time.
-  cancel-in-progress: true
+  # Cancel superseded pull-request validation only; preserve manually/scheduled
+  # paid-review runs so an explicit release review is not interrupted.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   validate-reviewer:
