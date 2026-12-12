@@ -29,7 +29,8 @@ on:
         type: boolean
         default: false
   schedule:
-    # Re-check eligible roots after new CI; no manual audit/merge phase toggle.
+    # Re-check eligible roots after new CI; scheduled paid review is explicit opt-in.
+    # This avoids hourly model/runner consumption when the queue is not enabled.
     - cron: '43 * * * *'
   workflow_run:
     workflows: ["Klyvex comprehensive validation"]
@@ -70,7 +71,7 @@ jobs:
   review:
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'schedule' && vars.KLYVEX_VERTEX_REVIEW_ENABLED != 'false') ||
+      (github.event_name == 'schedule' && vars.KLYVEX_VERTEX_REVIEW_ENABLED == 'true') ||
       (github.event_name == 'workflow_run' &&
        github.event.workflow_run.event == 'pull_request' &&
        github.event.workflow_run.conclusion == 'success' &&
