@@ -323,7 +323,8 @@ async function run({github, context, core}) {
   // final race where the branch advances after the earlier freshness check.
   const finalPr = (await github.rest.pulls.get({owner, repo, pull_number: number})).data;
   if (finalPr.head?.sha !== head || finalPr.draft || finalPr.state !== 'open' ||
-      finalPr.base?.ref !== finalPr.base?.repo?.default_branch) {
+      finalPr.base?.ref !== finalPr.base?.repo?.default_branch ||
+      finalPr.head?.repo?.full_name?.toLowerCase() !== (owner + '/' + repo).toLowerCase()) {
     core.setFailed('PR head/base/state changed immediately before critical status publication');
     return;
   }

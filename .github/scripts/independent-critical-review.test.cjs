@@ -285,6 +285,19 @@ test('permission loss revokes a previously successful human-only critical status
   assert.equal(f.calls.failures.length, 1);
 });
 
+test('final revalidation rejects a head repository change', async () => {
+  const f = fixture({finalPrOverride: {
+    state:'open', draft:false,
+    base:{ref:'main', repo:{default_branch:'main'}},
+    head:{sha:HEAD, repo:{full_name:'attacker/fork'}},
+    user:{login:'author'}, html_url:'https://github.com/Org/Repo/pull/22',
+  }});
+  await reviewer(f);
+  assert.equal(f.calls.statuses.length, 0);
+  assert.equal(f.calls.failures.length, 1);
+  assert.match(f.calls.failures[0], /head\/base\/state changed immediately/);
+});
+
 test('late authorized changes request during CI verification cannot publish success', async () => {
   const approver = {id: 1, state: 'APPROVED', commit_id: HEAD,
     submitted_at: '2026-11-06T09:00:00Z', user: {login:'reviewer', type:'User'}};
