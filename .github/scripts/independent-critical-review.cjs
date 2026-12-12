@@ -351,6 +351,38 @@ async function run({github, context, core}) {
     return;
   }
 
+  // Re-read review decisions immediately before publishing success. A new
+  // authorized CHANGES_REQUESTED or dismissal can arrive after the final
+  // thread/check audits and must invalidate the selected approval.
+  const finalReviews = await github.paginate(github.rest.pulls.listReviews, {
+    owner, repo, pull_number: number, per_page: 100,
+  });
+  const finalDecisions = latestEffectiveDecisions(finalReviews, pr.user?.login);
+  const finalChanges = [];
+  let finalMatched = false;
+  for (const review of finalDecisions) {
+    let permission;
+    try {
+      permission = (await github.rest.repos.getCollaboratorPermissionLevel({
+        owner, repo, username: review.user.login,
+      })).data.permission;
+    } catch (error) {
+      if (error.status === 404) continue;
+      throw error;
+    }
+    if (!CAN_REVIEW.has(permission)) continue;
+    if (review.state.toUpperCase() === 'CHANGES_REQUESTED') {
+      finalChanges.push(review.user.login);
+    } else if (review.user.login.toLowerCase() === reviewer.toLowerCase() &&
+               validApproval(review, head, pr.user?.login)) {
+      finalMatched = true;
+    }
+  }
+  if (finalChanges.length || !finalMatched) {
+    core.setFailed('Reviewer decision changed immediately before critical status publication');
+    return;
+  }
+
   // The independent reviewer is not the PR author, has write access,
   // approved this exact SHA, and all current mandatory checks are green.
   await github.rest.repos.createCommitStatus({
