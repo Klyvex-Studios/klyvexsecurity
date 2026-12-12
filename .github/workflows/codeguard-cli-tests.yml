@@ -1,7 +1,10 @@
 name: CodeGuard CLI tests
 
 on:
+  # Branch pushes are validated on main only; PR updates already provide exact-head
+  # validation for feature branches, avoiding duplicate push + pull_request matrices.
   push:
+    branches: [main]
     paths:
       - 'codeguard/**'
       - 'pyproject.toml'
