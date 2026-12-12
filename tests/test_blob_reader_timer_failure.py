@@ -19,7 +19,7 @@ class TimerStartFailureCleanupTests(unittest.TestCase):
         timer.start.side_effect = RuntimeError("timer start failed")
 
         context = ScanContext(git_root="/tmp/repo")
-        entry = IndexBlob(path="tracked.txt", object_id="0" * 40, mode=0o100644)
+        entry = IndexBlob(path=b"tracked.txt", object_id="0" * 40)
 
         with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=process), \
              patch("codeguard.scanners.blob_reader.threading.Timer", return_value=timer), \
