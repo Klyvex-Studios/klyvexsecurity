@@ -50,6 +50,9 @@ def read_index_blob(
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
+            # Prevent inherited descriptors from keeping the Git-index pipe
+            # alive in unrelated descendants, especially on non-POSIX hosts.
+            close_fds=True,
             start_new_session=(os.name == "posix"),
         )
     except (AttributeError, OSError, OverflowError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
