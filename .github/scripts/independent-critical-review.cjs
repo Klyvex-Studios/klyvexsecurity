@@ -342,6 +342,15 @@ async function run({github, context, core}) {
     return;
   }
 
+  // Re-read review threads immediately before publishing success. A new
+  // unresolved thread can appear after the earlier audit and must block the
+  // independent critical-review status just like an exact-head check change.
+  const finalOpenThreads = await unresolvedReviewThreads(github, owner, repo, number);
+  if (finalOpenThreads !== 0) {
+    core.setFailed('Unresolved review threads appeared immediately before critical status publication');
+    return;
+  }
+
   // The independent reviewer is not the PR author, has write access,
   // approved this exact SHA, and all current mandatory checks are green.
   await github.rest.repos.createCommitStatus({
