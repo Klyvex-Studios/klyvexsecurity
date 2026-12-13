@@ -55,6 +55,10 @@ def read_index_blob(
             # alive in unrelated descendants, especially on non-POSIX hosts.
             close_fds=True,
             start_new_session=(os.name == "posix"),
+            creationflags=(
+                getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+                if os.name == "nt" else 0
+            ),
         )
     except (AttributeError, OSError, OverflowError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
         raise CodeGuardError("Unable to read local Git-index blob.") from None
@@ -73,6 +77,17 @@ def read_index_blob(
                     os.killpg(pid, signal.SIGKILL)
                 except (OSError, ValueError, TypeError, RuntimeError):
                     pass
+        if os.name == "nt":
+            # Keep Windows descendants in a dedicated process group when the
+            # platform exposes the creation flag. CTRL_BREAK is best-effort;
+            # process.kill() below remains the authoritative fallback.
+            try:
+                ctrl_break = getattr(signal, "CTRL_BREAK_EVENT", None)
+                if ctrl_break is not None:
+                    process.send_signal(ctrl_break)
+            except (AttributeError, OSError, ValueError, TypeError, RuntimeError,
+                    subprocess.SubprocessError):
+                pass
         try:
             process.kill()
         except (AttributeError, OSError, ValueError, TypeError, RuntimeError,
