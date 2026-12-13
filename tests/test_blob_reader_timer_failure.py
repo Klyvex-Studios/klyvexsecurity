@@ -164,5 +164,37 @@ class TimerStartFailureCleanupTests(unittest.TestCase):
         process.stdout.close.assert_called_once()
 
 
+    def test_nonzero_git_exit_after_bounded_read_fails_closed(self):
+        process = Mock()
+        process.pid = 990
+        process.returncode = None
+        process.poll.return_value = None
+        process.stdout = Mock()
+        process.stdout.read.side_effect = [b"partial", b""]
+
+        class ExitStatus:
+            si_pid = 990
+            si_code = 1
+            si_status = 128
+
+        timer = Mock()
+
+        context = ScanContext(git_root="/tmp/repo")
+        entry = IndexBlob(path=b"tracked.txt", object_id="5" * 40)
+
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=process), \
+             patch("codeguard.scanners.blob_reader.threading.Timer", return_value=timer), \
+             patch("codeguard.scanners.blob_reader.os.name", "posix"), \
+             patch("codeguard.scanners.blob_reader.os.waitid", return_value=ExitStatus()), \
+             patch("codeguard.scanners.blob_reader.os.killpg"):
+            with self.assertRaises(CodeGuardError):
+                read_index_blob(context, entry)
+
+        process.kill.assert_called()
+        process.wait.assert_called()
+        process.stdout.close.assert_called_once()
+
+
+
 if __name__ == "__main__":
     unittest.main()
