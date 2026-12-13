@@ -250,6 +250,20 @@ class TimerStartFailureCleanupTests(unittest.TestCase):
         process.stdout.close.assert_called_once()
 
 
+    def test_malformed_git_root_is_sanitized_before_spawn(self):
+        class BrokenPath:
+            def __fspath__(self):
+                raise RuntimeError("private-path-conversion")
+
+        context = ScanContext(git_root=BrokenPath())
+        entry = IndexBlob(path=b"tracked.txt", object_id="9" * 40)
+
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen") as popen:
+            with self.assertRaisesRegex(CodeGuardError, "Unable to read local Git-index blob"):
+                read_index_blob(context, entry)
+
+        popen.assert_not_called()
+
     def test_reap_failure_does_not_mask_sanitized_error_or_skip_stdout_close(self):
         process = Mock()
         process.pid = 993
