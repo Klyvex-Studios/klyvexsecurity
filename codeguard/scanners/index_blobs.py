@@ -47,6 +47,10 @@ def _read_index_output(root) -> bytes:
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
+            # Do not let Git-index inventory children retain unrelated
+            # descriptors across platforms; this keeps the bounded pipe and
+            # cleanup lifecycle owned by this scanner.
+            close_fds=True,
             start_new_session=(os.name == "posix"),
         )
     except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
