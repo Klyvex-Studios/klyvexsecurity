@@ -21,11 +21,12 @@ on:
 permissions:
   contents: read
 
-# Cancel superseded validation for the same PR/ref while preserving the
-# required workflow/check name and full Python 3.11/3.13 coverage.
+# Cancel superseded validation for the same branch/ref across both push and PR events.
+# This preserves the required workflow/check name and full Python 3.11/3.13 coverage
+# while preventing duplicate in-flight matrices for the same head.
 concurrency:
   group: codeguard-cli-${{ github.event.pull_request.head.ref || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 jobs:
   cli:
