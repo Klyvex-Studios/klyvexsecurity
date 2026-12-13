@@ -222,5 +222,33 @@ class TimerStartFailureCleanupTests(unittest.TestCase):
         process.stdout.close.assert_called_once()
 
 
+    def test_timer_and_stdout_cleanup_failures_preserve_child_cleanup(self):
+        process = Mock()
+        process.pid = 992
+        process.returncode = None
+        process.poll.return_value = None
+        process.stdout = Mock()
+        process.stdout.read.side_effect = AssertionError("read must not start")
+        process.stdout.close.side_effect = OSError("close failed")
+
+        timer = Mock()
+        timer.start.side_effect = RuntimeError("timer start failed")
+        timer.cancel.side_effect = RuntimeError("cancel failed")
+
+        context = ScanContext(git_root="/tmp/repo")
+        entry = IndexBlob(path=b"tracked.txt", object_id="7" * 40)
+
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=process), \
+             patch("codeguard.scanners.blob_reader.threading.Timer", return_value=timer), \
+             patch("codeguard.scanners.blob_reader.os.killpg"):
+            with self.assertRaisesRegex(CodeGuardError, "Unable to read local Git-index blob"):
+                read_index_blob(context, entry)
+
+        timer.cancel.assert_called_once()
+        process.kill.assert_called()
+        process.wait.assert_called()
+        process.stdout.close.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()
