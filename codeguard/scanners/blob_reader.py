@@ -45,8 +45,9 @@ def read_index_blob(
     except (AttributeError, OSError, OverflowError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
         raise CodeGuardError("Unable to read local Git-index blob.") from None
     try:
+        git_root = os.fspath(context.git_root)
         process = subprocess.Popen(
-            ["git", "-C", str(context.git_root), "cat-file", "blob", entry.object_id],
+            ["git", "-C", git_root, "cat-file", "blob", entry.object_id],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
