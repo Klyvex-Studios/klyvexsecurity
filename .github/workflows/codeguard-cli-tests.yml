@@ -2,6 +2,7 @@ name: CodeGuard CLI tests
 
 on:
   push:
+    branches: [main]
     paths:
       - 'codeguard/**'
       - 'tests/**'
