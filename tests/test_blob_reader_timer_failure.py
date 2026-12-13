@@ -330,5 +330,28 @@ class TimerStartFailureCleanupTests(unittest.TestCase):
         process.wait.assert_called()
         process.stdout.close.assert_called_once()
 
+
+    def test_missing_stdout_stream_fails_closed_and_cleans_up(self):
+        process = Mock()
+        process.pid = 995
+        process.returncode = None
+        process.poll.return_value = None
+        process.stdout = None
+
+        timer = Mock()
+
+        context = ScanContext(git_root="/tmp/repo")
+        entry = IndexBlob(path=b"tracked.txt", object_id="c" * 40)
+
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=process), \
+             patch("codeguard.scanners.blob_reader.threading.Timer", return_value=timer), \
+             patch("codeguard.scanners.blob_reader.os.killpg"):
+            with self.assertRaisesRegex(CodeGuardError, "Unable to read local Git-index blob"):
+                read_index_blob(context, entry)
+
+        timer.cancel.assert_called_once()
+        process.kill.assert_called()
+        process.wait.assert_called()
+
 if __name__ == "__main__":
     unittest.main()
