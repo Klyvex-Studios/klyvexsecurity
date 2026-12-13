@@ -24,7 +24,7 @@ permissions:
 # Cancel superseded validation for the same PR/ref while preserving the
 # required workflow/check name and full Python 3.11/3.13 coverage.
 concurrency:
-  group: codeguard-cli-${{ github.event.pull_request.number || github.ref }}
+  group: codeguard-cli-${{ github.event.pull_request.head.ref || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
