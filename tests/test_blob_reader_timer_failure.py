@@ -32,6 +32,43 @@ class TimerStartFailureCleanupTests(unittest.TestCase):
         process.wait.assert_called()
         process.stdout.close.assert_called_once()
 
+    def test_timer_daemon_configuration_failure_still_cleans_up_child(self):
+        process = Mock()
+        process.pid = 322
+        process.returncode = None
+        process.poll.return_value = None
+        process.stdout = Mock()
+        process.stdout.read.side_effect = AssertionError("read must not start")
+
+        class BrokenTimer:
+            def __init__(self):
+                self.cancel = Mock()
+                self.start = Mock(side_effect=AssertionError("start must not run"))
+
+            @property
+            def daemon(self):
+                return False
+
+            @daemon.setter
+            def daemon(self, value):
+                raise RuntimeError("daemon configuration failed")
+
+        timer = BrokenTimer()
+        context = ScanContext(git_root="/tmp/repo")
+        entry = IndexBlob(path=b"tracked.txt", object_id="0" * 40)
+
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=process), \
+             patch("codeguard.scanners.blob_reader.threading.Timer", return_value=timer), \
+             patch("codeguard.scanners.blob_reader.os.killpg"):
+            with self.assertRaises(CodeGuardError):
+                read_index_blob(context, entry)
+
+        timer.cancel.assert_called_once()
+        timer.start.assert_not_called()
+        process.kill.assert_called()
+        process.wait.assert_called()
+        process.stdout.close.assert_called_once()
+
     def test_blob_subprocess_disables_descriptor_inheritance(self):
         process = Mock()
         process.pid = 901
@@ -54,13 +91,10 @@ class TimerStartFailureCleanupTests(unittest.TestCase):
         self.assertEqual(result.content, b"safe")
         self.assertTrue(popen.call_args.kwargs["close_fds"])
 
-
     def test_synthetic_poll_result_keeps_bounded_reap_window(self):
         process = Mock()
         process.pid = 654
         process.returncode = None
-        # A non-integer sentinel must not be treated as authoritative exit
-        # evidence, otherwise cleanup regresses to wait(timeout=0).
         process.poll.return_value = Mock(name="synthetic_exit")
         process.stdout = Mock()
 
@@ -75,13 +109,10 @@ class TimerStartFailureCleanupTests(unittest.TestCase):
             with self.assertRaises(CodeGuardError):
                 read_index_blob(context, entry)
 
-        # The implementation must preserve a bounded reap window for a
-        # synthetic/broken process adapter, not force wait(timeout=0).
         process.wait.assert_called()
         timeout = process.wait.call_args.kwargs.get("timeout")
         self.assertIsNotNone(timeout)
         self.assertGreaterEqual(timeout, 0.1)
-
 
     def test_timer_cancel_failure_does_not_skip_child_cleanup(self):
         process = Mock()
@@ -104,12 +135,9 @@ class TimerStartFailureCleanupTests(unittest.TestCase):
             with self.assertRaises(CodeGuardError):
                 read_index_blob(context, entry)
 
-        # A broken timer cleanup API must not replace the sanitized scanner
-        # error or skip process termination/reaping and pipe closure.
         process.kill.assert_called()
         process.wait.assert_called()
         process.stdout.close.assert_called_once()
-
 
     def test_monotonic_failure_after_spawn_still_cleans_up_child(self):
         process = Mock()
@@ -131,8 +159,6 @@ class TimerStartFailureCleanupTests(unittest.TestCase):
             with self.assertRaises(CodeGuardError):
                 read_index_blob(context, entry)
 
-        # A clock failure after Popen must still terminate, reap and close the
-        # child resources instead of escaping before the cleanup scope.
         process.kill.assert_called()
         process.wait.assert_called()
         process.stdout.close.assert_called_once()
