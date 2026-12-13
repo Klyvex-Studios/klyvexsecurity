@@ -290,5 +290,19 @@ class TimerStartFailureCleanupTests(unittest.TestCase):
         process.wait.assert_called()
         process.stdout.close.assert_called_once()
 
+    def test_non_string_git_root_is_sanitized_before_spawn(self):
+        class InvalidPath:
+            def __fspath__(self):
+                return 123
+
+        context = ScanContext(git_root=InvalidPath())
+        entry = IndexBlob(path=b"tracked.txt", object_id="a" * 40)
+
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen") as popen:
+            with self.assertRaisesRegex(CodeGuardError, "Unable to read local Git-index blob"):
+                read_index_blob(context, entry)
+
+        popen.assert_not_called()
+
 if __name__ == "__main__":
     unittest.main()
