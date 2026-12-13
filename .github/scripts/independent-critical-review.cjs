@@ -17,11 +17,13 @@ const CAN_REVIEW = new Set(['write', 'maintain', 'admin']);
 const marker = '<!-- klyvex-independent-human-critical-review-v1 -->';
 
 function runTimestamp(run) {
-  for (const value of [run?.completed_at, run?.updated_at, run?.started_at, run?.created_at]) {
-    const parsed = Date.parse(value || '');
-    if (Number.isFinite(parsed)) return parsed;
-  }
-  return Number.NEGATIVE_INFINITY;
+  // Use the newest valid lifecycle timestamp, not the first field that happens
+  // to parse. A later update can carry an older completed_at while updated_at
+  // reflects the real current state; freshness must never regress in that case.
+  const timestamps = [run?.completed_at, run?.updated_at, run?.started_at, run?.created_at]
+    .map(value => Date.parse(value || ''))
+    .filter(Number.isFinite);
+  return timestamps.length ? Math.max(...timestamps) : Number.NEGATIVE_INFINITY;
 }
 
 function checkEvidence(runs, names) {
