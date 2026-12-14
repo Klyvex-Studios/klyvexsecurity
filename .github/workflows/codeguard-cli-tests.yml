@@ -33,6 +33,8 @@ concurrency:
 
 jobs:
   cli:
+    # Draft PRs are not merge-eligible; avoid spending the full matrix on them.
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
