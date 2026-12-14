@@ -546,3 +546,13 @@ test('base-branch change immediately before publication fails closed', async () 
   assert.equal(f.calls.failures.length, 1);
   assert.match(f.calls.failures[0], /head\/base\/state changed/);
 });
+
+test('same-time review decisions use numeric review id ordering and keep a later objection effective', () => {
+  const approval = {id:'9007199254740992', state:'APPROVED', commit_id:HEAD,
+    submitted_at:'2026-11-06T09:00:00Z', user:{login:'reviewer',type:'User'}};
+  const objection = {id:'9007199254740993', state:'CHANGES_REQUESTED', commit_id:HEAD,
+    submitted_at:'2026-11-06T09:00:00Z', user:{login:'reviewer',type:'User'}};
+  const effective = latestEffectiveDecisions([approval, objection], 'author');
+  assert.equal(effective.length, 1);
+  assert.equal(effective[0].state, 'CHANGES_REQUESTED');
+});
