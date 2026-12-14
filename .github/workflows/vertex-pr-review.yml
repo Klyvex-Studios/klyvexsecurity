@@ -28,7 +28,8 @@ on:
         default: false
   schedule:
     # Re-check eligible roots after new CI; no manual audit/merge phase toggle.
-    - cron: '7-57/10 * * * *'
+    # Cost-free security intelligence owns hourly triage; paid advisory review runs once per hour.
+    - cron: '43 * * * *'
   workflow_run:
     workflows: ["Klyvex comprehensive validation"]
     types: [completed]
@@ -39,7 +40,12 @@ permissions:
 # Pull-request validations are independent from the paid reviewer/audit queue.
 # One shared paid-review group remains for manual/scheduled inference only.
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('klyvex-reviewer-validation-pr-{0}', github.event.pull_request.number) || 'klyvex-vertex-advisory-review' }}
+  group: >-
+    ${{ github.event_name == 'pull_request' &&
+        format('klyvex-reviewer-validation-pr-{0}', github.event.pull_request.number) ||
+        github.event_name == 'workflow_run' &&
+        format('klyvex-vertex-advisory-review-pr-{0}', github.event.workflow_run.pull_requests[0].number) ||
+        'klyvex-vertex-advisory-review' }}
   # Cancel superseded pull-request validation only; never cancel scheduled/manual paid review runs.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
