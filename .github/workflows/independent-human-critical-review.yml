@@ -45,6 +45,8 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'pull_request_review' &&
+       github.event.pull_request.state == 'open' &&
+       github.event.pull_request.draft == false &&
        github.event.review.user.login != 'copilot-pull-request-reviewer' &&
        github.event.review.user.login != 'copilot-pull-request-reviewer[bot]')
     runs-on: ubuntu-latest
