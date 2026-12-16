@@ -1,0 +1,17 @@
+{
+  "name": "klyvex/shield-runtime-php",
+  "description": "Local-first, deterministic PHP Shield Runtime MVP for Klyvex Shield.",
+  "type": "library",
+  "license": "MPL-2.0",
+  "require": {
+    "php": ">=8.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Klyvex\\Shield\\": "src/"
+    }
+  },
+  "scripts": {
+    "test": "php tests/run_tests.php"
+  }
+}
