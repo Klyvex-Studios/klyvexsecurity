@@ -1,3 +1,5 @@
+# Gemini migration: legacy Copilot writers are disabled when the trusted Vertex
+# reviewer is enabled. The Gemini + CI gate owns klyvex/critical-review then.
 name: Klyvex critical PR review gate
 
 on:
@@ -5,20 +7,55 @@ on:
     types: [opened, reopened, synchronize, ready_for_review, labeled]
   pull_request_review:
     types: [submitted]
+  pull_request:
+    paths:
+      - '.github/scripts/copilot-review-sweep.*'
+      - '.github/workflows/request-critical-copilot-review.yml'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Discover all open PRs or review a selected PR number range
+        type: choice
+        options: [all_open, range]
+        default: all_open
+      start_pr:
+        description: Starting PR number for range mode
+        type: number
+        default: 17
+      end_pr:
+        description: Ending PR number for range mode
+        type: number
+        default: 118
+      max_requests:
+        description: At most 20 review requests in one run (scheduled runs use 10)
+        type: number
+        default: 10
+      only_quota_failed:
+        description: Only target previously quota-blocked PRs
+        type: boolean
+        default: false
+      dry_run:
+        description: Preview selected PRs without sending review requests
+        type: boolean
+        default: true
 
 permissions:
   contents: read
-  pull-requests: write
-  issues: write
-  statuses: write
 
 jobs:
   request-review:
-    if: github.event_name == 'pull_request_target'
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      statuses: write
+    if: github.event_name == 'pull_request_target' && github.event.pull_request.draft != true && vars.KLYVEX_VERTEX_REVIEW_ENABLED != 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Detect critical changes and request automated review
-        uses: actions/github-script@v8
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8 pinned
+        env:
+          KLYVEX_AUTOMATED_COPILOT_REQUESTS: ${{ vars.KLYVEX_AUTOMATED_COPILOT_REQUESTS }}
         with:
           script: |
             const marker = '<!-- klyvex-critical-review-gate -->';
@@ -94,7 +131,7 @@ jobs:
                 context: 'klyvex/critical-review',
                 description: 'No critical Klyvex paths changed',
               });
-              await upsertGateComment(`${marker}\n### Klyvex automated review gate\n\n✅ This PR does not currently touch a critical Klyvex path. No extra automated security review was requested.\n\nHuman approval remains optional unless another check raises a blocker.`);
+              await upsertGateComment(`${marker}\n### Klyvex automated review gate\n\n✅ This PR does not currently touch a critical Klyvex path. No extra automated security review was requested.\n\nRequired human/critical integration review remains a separate merge gate.`);
               return;
             }
 
@@ -110,28 +147,36 @@ jobs:
             let requestState = 'requested';
             let requestMessage = 'GitHub Copilot review requested.';
 
-            try {
-              await github.request(
-                'POST /repos/{owner}/{repo}/pulls/{pull_number}/requested_reviewers',
-                {
+            // The quota-limited automatic reviewer is opt-in until explicitly
+            // re-enabled. An unavailable bot cannot substitute for human approval.
+            // Keep the critical status PENDING while real review is outstanding.
+            if (process.env.KLYVEX_AUTOMATED_COPILOT_REQUESTS !== 'true') {
+              requestState = 'fallback';
+              requestMessage = 'Copilot requests paused by repository policy; independent authorized human review required.';
+            } else {
+              try {
+                await github.request(
+                  'POST /repos/{owner}/{repo}/pulls/{pull_number}/requested_reviewers',
+                  {
+                    owner,
+                    repo,
+                    pull_number: pr.number,
+                    reviewers: ['copilot-pull-request-reviewer[bot]'],
+                  }
+                );
+              } catch (error) {
+                requestState = 'fallback';
+                requestMessage = 'Automated reviewer could not be requested; independent authorized human review required.';
+                core.warning(requestMessage);
+                await github.rest.repos.createCommitStatus({
                   owner,
                   repo,
-                  pull_number: pr.number,
-                  reviewers: ['copilot-pull-request-reviewer[bot]'],
-                }
-              );
-            } catch (error) {
-              requestState = 'fallback';
-              requestMessage = `Automated reviewer could not be requested: ${error.message}`;
-              core.warning(requestMessage);
-              await github.rest.repos.createCommitStatus({
-                owner,
-                repo,
-                sha,
-                state: 'failure',
-                context: 'klyvex/critical-review',
-                description: 'Automated review unavailable; human fallback required',
-              });
+                  sha,
+                  state: 'failure',
+                  context: 'klyvex/critical-review',
+                  description: 'Automated review unavailable; human fallback required',
+                });
+              }
             }
 
             const fileLines = criticalFiles.length
@@ -142,7 +187,7 @@ jobs:
               ? '⏳ **Status:** automated review requested; waiting for the reviewer result.'
               : '🧑 **Status:** automated review unavailable; human fallback is required.';
 
-            await upsertGateComment(`${marker}\n### Klyvex automated review gate\n\n${statusLine}\n\n${requestMessage}\n\n**Critical paths detected**\n${fileLines}\n\n**Policy**\n- Do not auto-merge.\n- If automated review completes cleanly, no routine human approval is required by this workflow.\n- If the reviewer is unavailable, hits quota, or raises comments, the PR stays flagged for follow-up.\n- A human is the final fallback, not the first review step.`);
+            await upsertGateComment(`${marker}\n### Klyvex automated review gate\n\n${statusLine}\n\n${requestMessage}\n\n**Critical paths detected**\n${fileLines}\n\n**Policy**\n- Do not auto-merge.\n- A clean automated review never waives required human/critical integration review.\n- If the reviewer is unavailable, hits quota, or raises comments, the PR stays flagged for follow-up.\n- Human/critical integration review requirements remain in force.`);
 
             await core.summary
               .addHeading('Klyvex critical PR review gate')
@@ -153,13 +198,20 @@ jobs:
               .write();
 
   record-review-result:
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      statuses: write
     if: >-
       github.event_name == 'pull_request_review' &&
-      github.event.review.user.login == 'copilot-pull-request-reviewer[bot]'
+      vars.KLYVEX_VERTEX_REVIEW_ENABLED != 'true' &&
+      (github.event.review.user.login == 'copilot-pull-request-reviewer' ||
+       github.event.review.user.login == 'copilot-pull-request-reviewer[bot]')
     runs-on: ubuntu-latest
     steps:
       - name: Record Copilot review result and update gate comment
-        uses: actions/github-script@v8
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8 pinned
         with:
           script: |
             const marker = '<!-- klyvex-critical-review-gate -->';
@@ -170,6 +222,19 @@ jobs:
             const sha = pr.head.sha;
             const body = review.body || '';
             const lower = body.toLowerCase();
+
+            // Do not let a late quota/unavailable Copilot event overwrite a
+            // genuine independent human approval already verified for this SHA.
+            const priorStatuses = (await github.rest.repos.getCombinedStatusForRef({
+              owner, repo, ref: sha,
+            })).data.statuses || [];
+            const priorCritical = priorStatuses.find(status =>
+              status.context === 'klyvex/critical-review');
+            if (priorCritical?.state === 'success' &&
+                (priorCritical.description || '').startsWith('Independent human critical approval')) {
+              core.notice('Independent human review already verified on this exact head');
+              return;
+            }
 
             const unavailableSignals = [
               'quota',
@@ -186,7 +251,8 @@ jobs:
             );
 
             const copilotComments = comments.filter(comment =>
-              comment.user?.login === 'copilot-pull-request-reviewer[bot]' &&
+              (comment.user?.login === 'copilot-pull-request-reviewer' ||
+               comment.user?.login === 'copilot-pull-request-reviewer[bot]') &&
               (!comment.commit_id || comment.commit_id === sha)
             );
 
@@ -231,7 +297,7 @@ jobs:
               ? `\n\n**Reviewer note**\n> ${body.trim().replace(/\n/g, '\n> ').slice(0, 1800)}`
               : '';
 
-            const commentBody = `${marker}\n### Klyvex automated review gate\n\n${statusText}${reviewExcerpt}\n\n**Policy**\n- Do not auto-merge.\n- Clean automated review = no routine human approval required by this workflow.\n- Review comments, quota failures, or unavailable automation = follow-up required.\n- Human review is the final fallback.`;
+            const commentBody = `${marker}\n### Klyvex automated review gate\n\n${statusText}${reviewExcerpt}\n\n**Policy**\n- Do not auto-merge.\n- Clean automated review does not waive human/critical integration review.\n- Review comments, quota failures, or unavailable automation = follow-up required.\n- Required human/critical integration review remains in force.`;
 
             if (existing) {
               await github.rest.issues.updateComment({
@@ -252,3 +318,53 @@ jobs:
             if (state === 'failure') {
               core.setFailed(description);
             }
+
+  manual-copilot-review-batch:
+    if: >-
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'schedule' && vars.KLYVEX_COPILOT_SWEEP_ENABLED == 'true')) &&
+      vars.KLYVEX_VERTEX_REVIEW_ENABLED != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    concurrency:
+      group: klyvex-copilot-review-batch
+      cancel-in-progress: false
+    steps:
+      - name: Checkout trusted default-branch sweep code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 pinned
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Run sweep self-tests before using a write-scoped token
+        run: node --test .github/scripts/copilot-review-sweep.test.cjs
+      - name: Preview or request bounded Copilot re-reviews
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8 pinned
+        env:
+          BATCH_MODE: ${{ github.event_name == 'schedule' && 'all_open' || inputs.mode }}
+          BATCH_START_PR: ${{ inputs.start_pr }}
+          BATCH_END_PR: ${{ inputs.end_pr }}
+          BATCH_MAX_REQUESTS: ${{ github.event_name == 'schedule' && '10' || inputs.max_requests }}
+          BATCH_ONLY_QUOTA_FAILED: ${{ github.event_name == 'schedule' && 'false' || inputs.only_quota_failed }}
+          BATCH_DRY_RUN: ${{ github.event_name == 'schedule' && 'false' || inputs.dry_run }}
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            await require('./.github/scripts/copilot-review-sweep.cjs')({ github, context, core });
+
+  validate-review-sweep:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 pinned
+        with:
+          persist-credentials: false
+      - name: Check review scheduler syntax
+        run: node --check .github/scripts/copilot-review-sweep.cjs
+      - name: Run review scheduler regression tests
+        run: node --test .github/scripts/copilot-review-sweep.test.cjs

@@ -1,0 +1,50 @@
+# Offline, high-confidence Semgrep CE rules. No registry/account/cloud API required.
+# Scope: production source; examples and intentionally vulnerable fixtures are excluded in CI.
+rules:
+  - id: klyvex.python-shell-true
+    message: Avoid subprocess shell=True. Pass an argument list without a shell.
+    languages: [python]
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: subprocess.run(..., shell=True, ...)
+          - pattern: subprocess.Popen(..., shell=True, ...)
+          - pattern: subprocess.call(..., shell=True, ...)
+
+  - id: klyvex.python-tls-verification-disabled
+    message: TLS verification must not be disabled in production requests.
+    languages: [python]
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: requests.get(..., verify=False, ...)
+          - pattern: requests.post(..., verify=False, ...)
+          - pattern: requests.request(..., verify=False, ...)
+
+  - id: klyvex.python-unsafe-deserialization
+    message: Do not unpickle untrusted data; use a safe structured format.
+    languages: [python]
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: pickle.load(...)
+          - pattern: pickle.loads(...)
+
+  - id: klyvex.javascript-dynamic-eval
+    message: Avoid dynamic JavaScript evaluation in runtime security code.
+    languages: [javascript, typescript]
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: eval(...)
+          - pattern: new Function(...)
+
+  - id: klyvex.php-direct-unserialize-user-input
+    message: Do not unserialize HTTP request input; use validated JSON.
+    languages: [php]
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: unserialize($_GET[$KEY])
+          - pattern: unserialize($_POST[$KEY])
+          - pattern: unserialize($_REQUEST[$KEY])
