@@ -108,10 +108,11 @@ def _tracked_paths(root) -> tuple[bytes, ...]:
             except OSError:
                 pass
 
-    timer = threading.Timer(GIT_TIMEOUT_SECONDS, on_timeout)
-    timer.daemon = True
-    timer.start()
+    timer = None
     try:
+        timer = threading.Timer(GIT_TIMEOUT_SECONDS, on_timeout)
+        timer.daemon = True
+        timer.start()
         if process.stdout is None:
             raise CodeGuardError("Unable to enumerate Git-tracked file metadata.")
         output = process.stdout.read(MAX_TRACKED_PATH_OUTPUT_BYTES + 1)
@@ -128,10 +129,11 @@ def _tracked_paths(root) -> tuple[bytes, ...]:
         if output and (not output.endswith(b"\0") or output.startswith(b"\0") or b"\0\0" in output):
             raise CodeGuardError("Malformed Git-tracked filename inventory.")
         return tuple(output[:-1].split(b"\0")) if output else ()
-    except OSError as exc:
+    except (OSError, RuntimeError) as exc:
         raise CodeGuardError("Unable to enumerate Git-tracked file metadata.") from exc
     finally:
-        timer.cancel()
+        if timer is not None:
+            timer.cancel()
         if process.poll() is None:
             try:
                 process.kill()
