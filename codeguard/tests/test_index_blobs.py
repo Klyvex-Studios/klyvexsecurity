@@ -110,6 +110,24 @@ class GitIndexInventoryTests(unittest.TestCase):
         self.assertNotIn("synthetic-a.txt", str(raised.exception))
         self.assertNotIn("synthetic-b.txt", str(raised.exception))
 
+    def test_missing_nul_terminator_fails_closed(self):
+        from unittest.mock import patch
+        from codeguard.core import CodeGuardError
+
+        record = b"100644 " + b"a" * 40 + b" 0\\tsecret.env".replace(b"\\t", b"\t")
+        with patch("codeguard.scanners.index_blobs._read_index_output", return_value=record):
+            with self.assertRaisesRegex(CodeGuardError, "Malformed local Git-index object stream"):
+                regular_index_blobs(create_context(self.root))
+
+    def test_empty_nul_record_fails_closed(self):
+        from unittest.mock import patch
+        from codeguard.core import CodeGuardError
+
+        record = b"100644 " + b"a" * 40 + b" 0\\tsecret.env".replace(b"\\t", b"\t")
+        with patch("codeguard.scanners.index_blobs._read_index_output", return_value=record + b"\0\0"):
+            with self.assertRaisesRegex(CodeGuardError, "Malformed local Git-index object stream"):
+                regular_index_blobs(create_context(self.root))
+
     def test_non_git_project_has_no_index_blobs(self):
         with tempfile.TemporaryDirectory() as other:
             self.assertEqual(regular_index_blobs(create_context(other)), ())
