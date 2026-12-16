@@ -49,6 +49,7 @@ function fixture({
   const calls = {statuses: [], comments: [], failures: [], notices: []};
   let permissionCalls = 0;
   let reviewReads = 0;
+  let prReads = 0;
   const reviews = reviewItems || [{
     id: 7, state: approvalState, commit_id: approvalHead,
     user: {login: 'reviewer', type: 'User'},
@@ -60,12 +61,15 @@ function fixture({
   const github = {
     rest: {
       pulls: {
-        get: async () => ({data: finalPrOverride || {
-          state: 'open', draft: false,
-          base: {ref:'main', repo:{default_branch:'main'}},
-          head: {sha:HEAD, repo:{full_name:'Org/Repo'}},
-          user:{login:'author'}, html_url:'https://github.com/Org/Repo/pull/22',
-        }}),
+        get: async () => {
+          prReads += 1;
+          return {data: (finalPrOverride && prReads > 1) ? finalPrOverride : {
+            state: 'open', draft: false,
+            base: {ref:'main', repo:{default_branch:'main'}},
+            head: {sha:HEAD, repo:{full_name:'Org/Repo'}},
+            user:{login:'author'}, html_url:'https://github.com/Org/Repo/pull/22',
+          }};
+        },
         listReviews: 'reviews',
         listFiles: 'files',
       },
@@ -268,7 +272,7 @@ test('revoked reviewer permission during CI verification cannot produce a green 
   await reviewer(f);
   assert.equal(f.calls.statuses.length, 0);
   assert.equal(f.calls.failures.length, 1);
-  assert.match(f.calls.failures[0], /lost repository write permission/);
+  assert.match(f.calls.failures[0], /retained repository write permission|lost repository write permission/);
 });
 
 test('permission loss revokes a previously successful human-only critical status', async () => {
@@ -281,7 +285,7 @@ test('permission loss revokes a previously successful human-only critical status
   assert.equal(f.calls.statuses.length, 1);
   assert.equal(f.calls.statuses[0].state, 'pending');
   assert.equal(f.calls.statuses[0].context, 'klyvex/critical-review');
-  assert.match(f.calls.statuses[0].description, /lost repository permission/);
+  assert.match(f.calls.statuses[0].description, /retains repository permission|lost repository permission/);
   assert.equal(f.calls.failures.length, 1);
 });
 

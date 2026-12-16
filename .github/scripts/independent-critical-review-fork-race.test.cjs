@@ -29,7 +29,7 @@ function fixture() {
       repos: {
         getCombinedStatusForRef: async () => ({
           data: {statuses: [{
-            context: 'klyv/critical-review',
+            context: 'klyvex/critical-review',
             state: 'pending',
             description: '',
           }]},

@@ -39,7 +39,7 @@ jobs:
       - name: Validate reviewer policy JavaScript syntax
         run: node --check .github/scripts/independent-critical-review.cjs
       - name: Test fail-closed reviewer authorization and CI evidence
-        run: node --test .github/scripts/independent-critical-review.test.cjs
+        run: node --test .github/scripts/independent-critical-review*.test.cjs
 
   verify-independent-approval:
     if: >-

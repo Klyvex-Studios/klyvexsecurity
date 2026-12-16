@@ -195,9 +195,10 @@ async function run({github, context, core}) {
   // A later CHANGES_REQUESTED review from any authorized independent person
   // defeats older approvals. This is separate from test/Copilot availability.
   if (outstandingChanges.length) {
-    // Do not overwrite a status owned by another reviewer system (for example,
-    // Copilot). Only the independent-human gate may be revoked here.
-    if ((gate.description || '').startsWith('Independent human critical approval')) {
+    // Do not overwrite a passing status owned by another reviewer system (for
+    // example, Copilot or Gemini). Update pending gates or our own human gate.
+    if (gate.state !== 'success' ||
+        (gate.description || '').startsWith('Independent human critical approval')) {
       await github.rest.repos.createCommitStatus({
         owner, repo, sha: head, context: 'klyvex/critical-review', state: 'failure',
         description: 'Independent reviewer requested changes; review required',
@@ -265,10 +266,10 @@ async function run({github, context, core}) {
     }
     if (CAN_REVIEW.has(permission)) freshlyBlocked = true;
   }
-  const matched = authorized.some(({login}) => latest.some(r =>
+  const stillAuthorized = authorized.filter(({login}) => latest.some(r =>
     r.user?.login?.toLowerCase() === login.toLowerCase() &&
     validApproval(r, head, pr.user?.login)));
-  if (freshlyBlocked || !matched) {
+  if (freshlyBlocked || stillAuthorized.length === 0) {
     // Revoke a previously-issued human-review success before failing. This closes
     // the stale-green window when a late objection or dismissal appears while
     // CI/review evidence is being inspected. Never overwrite unrelated Copilot
@@ -292,7 +293,7 @@ async function run({github, context, core}) {
   // retains write/maintain/admin permission. A dismissed or permission-revoked
   // first approver must not block a separate valid approver.
   let reviewer = null;
-  for (const candidate of authorized) {
+  for (const candidate of stillAuthorized) {
     let permission;
     try {
       permission = (await github.rest.repos.getCollaboratorPermissionLevel({

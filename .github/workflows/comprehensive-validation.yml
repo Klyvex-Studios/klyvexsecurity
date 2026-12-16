@@ -1,27 +1,17 @@
-name: Klyv comprehensive validation
+name: Klyvex comprehensive validation
 
 on:
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
-    paths:
-      - '.github/workflows/**'
-      - '.github/scripts/**'
-      - '.semgrep/**'
-      - 'codeguard/**'
-      - 'scripts/**'
-      - 'specification/**'
-      - 'pyproject.toml'
-      - 'requirements*.txt'
-      - 'package*.json'
-      - 'runtime/**'
-      - 'tests/**'
   push:
     branches: [main]
   workflow_dispatch:
 
+# PR code runs without a writable token and without repository secrets.
 permissions:
   contents: read
 
+# Cancel obsolete candidate runs; never cancel trusted main or manual runs.
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('comprehensive-pr-{0}', github.event.pull_request.number) || format('comprehensive-run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -35,11 +25,11 @@ jobs:
       contents: read
     steps:
       - name: Checkout proposed revision without retained credentials
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 pinned
         with:
           persist-credentials: false
       - name: Configure Python for Semgrep OSS
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5 pinned
         with:
           python-version: '3.11'
       - name: Install pinned Semgrep Community Edition
@@ -64,11 +54,11 @@ jobs:
         python-version: ['3.11', '3.13']
     steps:
       - name: Checkout candidate revision without retained credentials
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 pinned
         with:
           persist-credentials: false
       - name: Configure Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5 pinned
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install independent validators
@@ -91,11 +81,11 @@ jobs:
     timeout-minutes: 12
     steps:
       - name: Checkout candidate revision without retained credentials
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 pinned
         with:
           persist-credentials: false
       - name: Audit workflow supply chain and dangerous expressions
-        uses: zizmorcore/zizmor-action@e639db99335bc9038abc0e066dfcd72e23d26fb4
+        uses: zizmorcore/zizmor-action@e639db99335bc9038abc0e066dfcd72e23d26fb4 # v0.3.0 pinned
         with:
           advanced-security: false
           version: 'v1.32.0'

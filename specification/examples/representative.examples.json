@@ -1,0 +1,139 @@
+{
+  "finding": {
+    "schema_version": "0.1.0",
+    "finding_id": "find_01",
+    "rule_id": "KLY-GIT-001",
+    "rule_version": "0.1.0",
+    "title": "Sensitive environment file is tracked by Git",
+    "severity": "high",
+    "confidence": "confirmed",
+    "scope": "codeguard",
+    "category": "git.secrets",
+    "location": {
+      "path": ".env",
+      "line": 1
+    },
+    "evidence": [
+      {
+        "type": "git.tracked_path",
+        "summary": "A sensitive environment file is tracked by Git.",
+        "value": ".env",
+        "redacted": true
+      }
+    ],
+    "remediation": "Remove the file from tracking, rotate exposed credentials if applicable, and add the correct ignore rule.",
+    "created_at": "2026-10-03T13:00:00Z"
+  },
+  "event": {
+    "schema_version": "0.1.0",
+    "event_id": "evt_01",
+    "event_version": "1",
+    "event_type": "auth.login_failure",
+    "occurred_at": "2026-10-03T13:00:00Z",
+    "application_id": "app_demo",
+    "source_key": "src_hmac_01",
+    "account_key": "acct_hmac_01",
+    "session_key": null,
+    "route": "/login",
+    "method": "POST",
+    "status_class": "4xx",
+    "outcome": "failure",
+    "features": {
+      "failure_count_window": 5,
+      "window_seconds": 300,
+      "credential_material_present": false
+    },
+    "metadata": {
+      "environment": "test"
+    }
+  },
+  "rule": {
+    "schema_version": "0.1.0",
+    "id": "KLY-GIT-001",
+    "version": "0.1.0",
+    "name": "Sensitive environment/secrets tracked by Git",
+    "description": "Detects known sensitive environment or credential-bearing files tracked or staged by Git.",
+    "category": "git.secrets",
+    "scope": ["codeguard"],
+    "languages": [],
+    "frameworks": [],
+    "severity": "high",
+    "default_confidence": "confirmed",
+    "required_evidence": [
+      "git_tracked_or_staged_path",
+      "sensitive_path_or_credential_indicator"
+    ],
+    "conditions": {
+      "match": "tracked_sensitive_file"
+    },
+    "exclusions": [
+      {
+        "path_suffix": ".env.example",
+        "when": "placeholder_only"
+      }
+    ],
+    "risk_contribution": 30,
+    "remediation": "Remove the file from tracking, rotate exposed credentials if applicable, and add an ignore rule.",
+    "false_positive_notes": [
+      "Placeholder-only example files should be excluded."
+    ],
+    "enabled_by_default": false,
+    "experimental": true
+  },
+  "risk": {
+    "schema_version": "0.1.0",
+    "score": 35,
+    "band": "high",
+    "contributions": [
+      {
+        "rule_id": "KLY-GIT-001",
+        "rule_version": "0.1.0",
+        "value": 35,
+        "reason": "A sensitive environment file is tracked by Git.",
+        "evidence_refs": ["evidence:find_01:0"]
+      }
+    ],
+    "calculated_at": "2026-10-03T13:00:01Z",
+    "model_version": "0.1.0"
+  },
+  "incident": {
+    "schema_version": "0.1.0",
+    "incident_id": "inc_01",
+    "application_id": "app_demo",
+    "title": "Repeated authentication failures",
+    "status": "open",
+    "classification": "authentication_abuse",
+    "confidence": "likely",
+    "risk": {
+      "schema_version": "0.1.0",
+      "score": 35,
+      "band": "high",
+      "contributions": [
+        {
+          "rule_id": "KLY-RATE-001",
+          "rule_version": "0.1.0",
+          "value": 35,
+          "reason": "Repeated login failures exceeded the configured deterministic threshold.",
+          "evidence_refs": ["event:evt_01"]
+        }
+      ],
+      "calculated_at": "2026-10-03T13:00:01Z",
+      "model_version": "0.1.0"
+    },
+    "rule_ids": ["KLY-RATE-001"],
+    "evidence_refs": ["event:evt_01"],
+    "timeline": [
+      {
+        "occurred_at": "2026-10-03T13:00:00Z",
+        "type": "auth.login_failure",
+        "summary": "A pseudonymous account/source pair reached the configured failure threshold.",
+        "event_ref": "evt_01"
+      }
+    ],
+    "recommended_actions": [
+      "Review the source/account timeline and verify rate-limiting controls."
+    ],
+    "created_at": "2026-10-03T13:00:01Z",
+    "updated_at": "2026-10-03T13:00:01Z"
+  }
+}
