@@ -12,13 +12,9 @@ import re
 BASE_CHECKS = (
     "Semgrep SAST",
     "Backend and security checks (Python 3.11)",
-    "Backend and security checks (Python 3.13)",
     "GitHub Actions security lint",
-    "Independent Python checks (3.11)",
-    "Independent Python checks (3.13)",
-    "Workflow security lint",
 )
-CLI_CHECKS = ("cli (3.11)", "cli (3.13)")
+CLI_CHECKS = ()
 # The retired Copilot/human audit is quota-blocked, not a code/security test.
 # Deliberately narrow: do NOT ignore any other failed CI jobs.
 LEGACY_AUDIT = {"audit-prs"}

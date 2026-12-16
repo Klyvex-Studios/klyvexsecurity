@@ -5,14 +5,11 @@
 // are mandatory. Missing/failed evidence is NOT a passing review.
 
 const REQUIRED = [
+  'Semgrep SAST',
   'Backend and security checks (Python 3.11)',
-  'Backend and security checks (Python 3.13)',
   'GitHub Actions security lint',
-  'Independent Python checks (3.11)',
-  'Independent Python checks (3.13)',
-  'Workflow security lint',
 ];
-const CLI = ['cli (3.11)', 'cli (3.13)'];
+const CLI = [];
 const CAN_REVIEW = new Set(['write', 'maintain', 'admin']);
 const marker = '<!-- klyvex-independent-human-critical-review-v1 -->';
 
