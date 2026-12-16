@@ -179,10 +179,12 @@ class TimerStartupCleanupTests(unittest.TestCase):
         timer.start.side_effect = RuntimeError("PRIVATE_TIMER_START")
         entry = SimpleNamespace(object_id="a" * 40)
         context = SimpleNamespace(git_root=Path(tempfile.gettempdir()))
+        sigkill = getattr(signal, "SIGKILL", 9)
         with (
             patch.object(blob_reader, "IndexBlob", SimpleNamespace),
             patch.object(blob_reader.os, "name", "posix"),
-            patch.object(blob_reader.os, "killpg") as killpg,
+            patch.object(blob_reader.os, "killpg", create=True) as killpg,
+            patch.object(blob_reader.signal, "SIGKILL", sigkill, create=True),
             patch.object(blob_reader.subprocess, "Popen", return_value=process) as popen,
             patch.object(blob_reader.threading, "Timer", return_value=timer),
         ):
@@ -191,7 +193,7 @@ class TimerStartupCleanupTests(unittest.TestCase):
         self.assertEqual(str(raised.exception), "Unable to read local Git-index blob.")
         self.assertNotIn("PRIVATE_TIMER_START", str(raised.exception))
         self.assertTrue(popen.call_args.kwargs["start_new_session"])
-        killpg.assert_called_once_with(43210, signal.SIGKILL)
+        killpg.assert_called_once_with(43210, sigkill)
         process.wait.assert_called_once()
         process.stdout.close.assert_called_once()
 
