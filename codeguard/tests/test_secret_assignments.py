@@ -53,6 +53,16 @@ class SecretAssignmentUnitTests(unittest.TestCase):
                 self.assertEqual(run_secret_assignment_checks(self.context), [])
                 read.assert_not_called()
 
+    def test_crlf_and_embedded_nul_do_not_skip_other_assignments(self):
+        marker = b"SYNTHETIC_NOT_A_REAL_CREDENTIAL_12345"
+        content = (b"api_key = '" + marker + b"'\r\n"
+                   b"binary-prefix\x00noise\n"
+                   b"password = '" + marker + b"'\r\n")
+        findings = self.evaluate(content)
+        self.assertEqual(len(findings), 2)
+        self.assertEqual([item["metadata"]["line"] for item in findings], [1, 3])
+        self.assertNotIn(marker.decode("ascii"), json.dumps(findings))
+
     def test_fail_closed_limits(self):
         with patch("codeguard.scanners.secret_assignments.regular_index_blobs", return_value=(self.entry,)):
             with patch("codeguard.scanners.secret_assignments.read_index_blob", return_value=BlobRead("oversize", None)):
