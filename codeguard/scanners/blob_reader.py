@@ -136,7 +136,7 @@ def read_index_blob(
         # Cleanup must cancel any constructed timer even when start() fails.
         timer.start()
         if process.stdout is None:
-            raise CodeGuardError("Unable to read local Git-index blob.")
+            raise CodeGuardError("Unable to read local Git-index blob.") from None
         # A short read is not EOF. Keep consuming until EOF or the byte cap.
         chunks = []
         total = 0
@@ -259,7 +259,10 @@ def read_index_blob(
             # killed child as a zombie and make repeated scans accumulate
             # unreaped subprocesses. If the child is already known to have
             # exited, reap immediately; otherwise keep the cleanup wait bounded.
-            exited = process.poll()
+            try:
+                exited = process.poll()
+            except (AttributeError, subprocess.SubprocessError, OSError, ValueError, TypeError, RuntimeError):
+                exited = None
             # Treat only a real integer return code as authoritative exit
             # evidence. Synthetic adapters and broken process wrappers may
             # return sentinels/Mocks; those still require the bounded reap

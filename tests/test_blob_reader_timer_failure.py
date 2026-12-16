@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 from codeguard.core import CodeGuardError, ScanContext
@@ -18,12 +19,12 @@ class TimerStartFailureCleanupTests(unittest.TestCase):
         timer = Mock()
         timer.start.side_effect = RuntimeError("timer start failed")
 
-        context = ScanContext(git_root="/tmp/repo")
+        context = ScanContext(root=Path("/tmp/repo"), git_root="/tmp/repo")
         entry = IndexBlob(path=b"tracked.txt", object_id="0" * 40)
 
         with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=process), \
              patch("codeguard.scanners.blob_reader.threading.Timer", return_value=timer), \
-             patch("codeguard.scanners.blob_reader.os.killpg"):
+             patch("codeguard.scanners.blob_reader.os.killpg", create=True):
             with self.assertRaises(CodeGuardError):
                 read_index_blob(context, entry)
 
@@ -54,12 +55,12 @@ class TimerStartFailureCleanupTests(unittest.TestCase):
                 raise RuntimeError("daemon configuration failed")
 
         timer = BrokenTimer()
-        context = ScanContext(git_root="/tmp/repo")
+        context = ScanContext(root=Path("/tmp/repo"), git_root="/tmp/repo")
         entry = IndexBlob(path=b"tracked.txt", object_id="0" * 40)
 
         with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=process), \
              patch("codeguard.scanners.blob_reader.threading.Timer", return_value=timer), \
-             patch("codeguard.scanners.blob_reader.os.killpg"):
+             patch("codeguard.scanners.blob_reader.os.killpg", create=True):
             with self.assertRaises(CodeGuardError):
                 read_index_blob(context, entry)
 
@@ -75,16 +76,16 @@ class TimerStartFailureCleanupTests(unittest.TestCase):
         process.returncode = 0
         process.poll.return_value = 0
         process.stdout = Mock()
-        process.stdout.read.return_value = b"safe"
+        process.stdout.read.side_effect = [b"safe", b""]
 
         timer = Mock()
 
-        context = ScanContext(git_root="/tmp/repo")
+        context = ScanContext(root=Path("/tmp/repo"), git_root="/tmp/repo")
         entry = IndexBlob(path=b"tracked.txt", object_id="4" * 40)
 
         with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=process) as popen, \
              patch("codeguard.scanners.blob_reader.threading.Timer", return_value=timer), \
-             patch("codeguard.scanners.blob_reader.time.monotonic", side_effect=[0.0, 0.1, 0.2]), \
+             patch("codeguard.scanners.blob_reader.time.monotonic", side_effect=[0.0, 0.1, 0.2, 0.3, 0.4, 0.5]), \
              patch("codeguard.scanners.blob_reader.os.name", "nt"):
             result = read_index_blob(context, entry)
 
@@ -100,12 +101,12 @@ class TimerStartFailureCleanupTests(unittest.TestCase):
 
         timer = Mock()
 
-        context = ScanContext(git_root="/tmp/repo")
+        context = ScanContext(root=Path("/tmp/repo"), git_root="/tmp/repo")
         entry = IndexBlob(path=b"tracked.txt", object_id="1" * 40)
 
         with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=process), \
              patch("codeguard.scanners.blob_reader.threading.Timer", return_value=timer), \
-             patch("codeguard.scanners.blob_reader.os.killpg"):
+             patch("codeguard.scanners.blob_reader.os.killpg", create=True):
             with self.assertRaises(CodeGuardError):
                 read_index_blob(context, entry)
 
@@ -126,12 +127,12 @@ class TimerStartFailureCleanupTests(unittest.TestCase):
         timer.start.side_effect = RuntimeError("timer start failed")
         timer.cancel.side_effect = RuntimeError("timer cancel failed")
 
-        context = ScanContext(git_root="/tmp/repo")
+        context = ScanContext(root=Path("/tmp/repo"), git_root="/tmp/repo")
         entry = IndexBlob(path=b"tracked.txt", object_id="2" * 40)
 
         with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=process), \
              patch("codeguard.scanners.blob_reader.threading.Timer", return_value=timer), \
-             patch("codeguard.scanners.blob_reader.os.killpg"):
+             patch("codeguard.scanners.blob_reader.os.killpg", create=True):
             with self.assertRaises(CodeGuardError):
                 read_index_blob(context, entry)
 
@@ -149,13 +150,13 @@ class TimerStartFailureCleanupTests(unittest.TestCase):
 
         timer = Mock()
 
-        context = ScanContext(git_root="/tmp/repo")
+        context = ScanContext(root=Path("/tmp/repo"), git_root="/tmp/repo")
         entry = IndexBlob(path=b"tracked.txt", object_id="3" * 40)
 
         with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=process), \
              patch("codeguard.scanners.blob_reader.threading.Timer", return_value=timer), \
              patch("codeguard.scanners.blob_reader.time.monotonic", side_effect=OSError("clock unavailable")), \
-             patch("codeguard.scanners.blob_reader.os.killpg"):
+             patch("codeguard.scanners.blob_reader.os.killpg", create=True):
             with self.assertRaises(CodeGuardError):
                 read_index_blob(context, entry)
 
@@ -179,14 +180,15 @@ class TimerStartFailureCleanupTests(unittest.TestCase):
 
         timer = Mock()
 
-        context = ScanContext(git_root="/tmp/repo")
+        context = ScanContext(root=Path("/tmp/repo"), git_root="/tmp/repo")
         entry = IndexBlob(path=b"tracked.txt", object_id="5" * 40)
 
         with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=process), \
              patch("codeguard.scanners.blob_reader.threading.Timer", return_value=timer), \
              patch("codeguard.scanners.blob_reader.os.name", "posix"), \
-             patch("codeguard.scanners.blob_reader.os.waitid", return_value=ExitStatus()), \
-             patch("codeguard.scanners.blob_reader.os.killpg"):
+             patch("codeguard.scanners.blob_reader.os.waitid", return_value=ExitStatus(), create=True), \
+             patch("codeguard.scanners.blob_reader.signal.SIGKILL", 9, create=True), \
+             patch("codeguard.scanners.blob_reader.os.killpg", create=True):
             with self.assertRaises(CodeGuardError):
                 read_index_blob(context, entry)
 
@@ -207,12 +209,12 @@ class TimerStartFailureCleanupTests(unittest.TestCase):
         timer = Mock()
         timer.start.side_effect = RuntimeError("timer start failed")
 
-        context = ScanContext(git_root="/tmp/repo")
+        context = ScanContext(root=Path("/tmp/repo"), git_root="/tmp/repo")
         entry = IndexBlob(path=b"tracked.txt", object_id="6" * 40)
 
         with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=process), \
              patch("codeguard.scanners.blob_reader.threading.Timer", return_value=timer), \
-             patch("codeguard.scanners.blob_reader.os.killpg"):
+             patch("codeguard.scanners.blob_reader.os.killpg", create=True):
             with self.assertRaisesRegex(CodeGuardError, "Unable to read local Git-index blob"):
                 read_index_blob(context, entry)
 
@@ -235,12 +237,12 @@ class TimerStartFailureCleanupTests(unittest.TestCase):
         timer.start.side_effect = RuntimeError("timer start failed")
         timer.cancel.side_effect = RuntimeError("cancel failed")
 
-        context = ScanContext(git_root="/tmp/repo")
+        context = ScanContext(root=Path("/tmp/repo"), git_root="/tmp/repo")
         entry = IndexBlob(path=b"tracked.txt", object_id="7" * 40)
 
         with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=process), \
              patch("codeguard.scanners.blob_reader.threading.Timer", return_value=timer), \
-             patch("codeguard.scanners.blob_reader.os.killpg"):
+             patch("codeguard.scanners.blob_reader.os.killpg", create=True):
             with self.assertRaisesRegex(CodeGuardError, "Unable to read local Git-index blob"):
                 read_index_blob(context, entry)
 
@@ -255,7 +257,7 @@ class TimerStartFailureCleanupTests(unittest.TestCase):
             def __fspath__(self):
                 raise RuntimeError("private-path-conversion")
 
-        context = ScanContext(git_root=BrokenPath())
+        context = ScanContext(root=Path("/tmp/repo"), git_root=BrokenPath())
         entry = IndexBlob(path=b"tracked.txt", object_id="9" * 40)
 
         with patch("codeguard.scanners.blob_reader.subprocess.Popen") as popen:
@@ -276,12 +278,12 @@ class TimerStartFailureCleanupTests(unittest.TestCase):
         timer = Mock()
         timer.start.side_effect = RuntimeError("timer start failed")
 
-        context = ScanContext(git_root="/tmp/repo")
+        context = ScanContext(root=Path("/tmp/repo"), git_root="/tmp/repo")
         entry = IndexBlob(path=b"tracked.txt", object_id="8" * 40)
 
         with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=process), \
              patch("codeguard.scanners.blob_reader.threading.Timer", return_value=timer), \
-             patch("codeguard.scanners.blob_reader.os.killpg"):
+             patch("codeguard.scanners.blob_reader.os.killpg", create=True):
             with self.assertRaisesRegex(CodeGuardError, "Unable to read local Git-index blob"):
                 read_index_blob(context, entry)
 
@@ -295,7 +297,7 @@ class TimerStartFailureCleanupTests(unittest.TestCase):
             def __fspath__(self):
                 return 123
 
-        context = ScanContext(git_root=InvalidPath())
+        context = ScanContext(root=Path("/tmp/repo"), git_root=InvalidPath())
         entry = IndexBlob(path=b"tracked.txt", object_id="a" * 40)
 
         with patch("codeguard.scanners.blob_reader.subprocess.Popen") as popen:
@@ -311,18 +313,19 @@ class TimerStartFailureCleanupTests(unittest.TestCase):
         process.returncode = None
         process.poll.return_value = None
         process.stdout = Mock()
-        process.stdout.read.return_value = b"safe"
+        process.stdout.read.side_effect = [b"safe", b""]
 
         timer = Mock()
 
-        context = ScanContext(git_root="/tmp/repo")
+        context = ScanContext(root=Path("/tmp/repo"), git_root="/tmp/repo")
         entry = IndexBlob(path=b"tracked.txt", object_id="b" * 40)
 
         with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=process), \
              patch("codeguard.scanners.blob_reader.threading.Timer", return_value=timer), \
              patch("codeguard.scanners.blob_reader.os.name", "posix"), \
-             patch("codeguard.scanners.blob_reader.os.waitid", side_effect=OSError("waitid failed")), \
-             patch("codeguard.scanners.blob_reader.os.killpg"):
+             patch("codeguard.scanners.blob_reader.os.waitid", side_effect=OSError("waitid failed"), create=True), \
+             patch("codeguard.scanners.blob_reader.signal.SIGKILL", 9, create=True), \
+             patch("codeguard.scanners.blob_reader.os.killpg", create=True):
             with self.assertRaisesRegex(CodeGuardError, "Unable to read local Git-index blob"):
                 read_index_blob(context, entry)
 
@@ -340,12 +343,12 @@ class TimerStartFailureCleanupTests(unittest.TestCase):
 
         timer = Mock()
 
-        context = ScanContext(git_root="/tmp/repo")
+        context = ScanContext(root=Path("/tmp/repo"), git_root="/tmp/repo")
         entry = IndexBlob(path=b"tracked.txt", object_id="c" * 40)
 
         with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=process), \
              patch("codeguard.scanners.blob_reader.threading.Timer", return_value=timer), \
-             patch("codeguard.scanners.blob_reader.os.killpg"):
+             patch("codeguard.scanners.blob_reader.os.killpg", create=True):
             with self.assertRaisesRegex(CodeGuardError, "Unable to read local Git-index blob"):
                 read_index_blob(context, entry)
 

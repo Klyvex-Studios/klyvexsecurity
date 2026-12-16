@@ -56,10 +56,10 @@ class BlobReaderTimerCleanupTests(unittest.TestCase):
                 timer.start.side_effect = error
                 context = ScanContext(root=Path("."), git_root=Path("."), staged_paths=())
                 entry = IndexBlob(b"safe.txt", "0" * 40)
-                with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=process), \\
-                     patch("codeguard.scanners.blob_reader.threading.Event", return_value=Mock()), \\
-                     patch("codeguard.scanners.blob_reader.threading.Timer", return_value=timer), \\
-                     patch("codeguard.scanners.blob_reader.time.monotonic", return_value=100.0), \\
+                with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=process), \
+                     patch("codeguard.scanners.blob_reader.threading.Event", return_value=Mock()), \
+                     patch("codeguard.scanners.blob_reader.threading.Timer", return_value=timer), \
+                     patch("codeguard.scanners.blob_reader.time.monotonic", return_value=100.0), \
                      patch("codeguard.scanners.blob_reader.os.name", "nt"):
                     with self.assertRaises(CodeGuardError) as caught:
                         read_index_blob(context, entry)
@@ -203,8 +203,8 @@ class BlobReaderTimerCleanupTests(unittest.TestCase):
         timer.cancel.side_effect = RuntimeError("PRIVATE_TIMER_CANCEL")
         context = ScanContext(root=Path("."), git_root=Path("."), staged_paths=())
         entry = IndexBlob(b"safe.txt", "0" * 40)
-        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=process), \\
-             patch("codeguard.scanners.blob_reader.threading.Timer", return_value=timer), \\
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=process), \
+             patch("codeguard.scanners.blob_reader.threading.Timer", return_value=timer), \
              patch("codeguard.scanners.blob_reader.os.name", "nt"):
             process.stdout = Mock()
             process.stdout.read.side_effect = [b"safe-content", b""]

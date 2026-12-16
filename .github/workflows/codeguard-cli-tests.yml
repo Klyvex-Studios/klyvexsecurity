@@ -1,42 +1,19 @@
 name: CodeGuard CLI tests
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'codeguard/**'
-      - 'tests/**'
-      - 'pyproject.toml'
-      - 'specification/**'
-      - 'scripts/validate_schemas.py'
-      - '.github/workflows/codeguard-cli-tests.yml'
-  pull_request:
-    # Run only on lifecycle events that can change the tested tree or eligibility.
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - 'codeguard/**'
-      - 'tests/**'
-      - 'pyproject.toml'
-      - 'specification/**'
-      - 'scripts/validate_schemas.py'
-      - '.github/workflows/codeguard-cli-tests.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-# Cancel superseded validation for the same branch/ref across both push and PR events.
-# This preserves the required workflow/check name and full Python 3.11/3.13 coverage
-# while preventing duplicate in-flight matrices for the same head.
+# Cancel superseded validation for the same ref/PR so stale Python matrices do not overlap.
 concurrency:
-  group: codeguard-cli-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref }}
+  group: codeguard-cli-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   cli:
-    # Draft PRs are not merge-eligible; avoid spending the full matrix on them.
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
-    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:

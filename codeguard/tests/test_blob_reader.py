@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import itertools
 import os
 import shutil
 import subprocess
@@ -21,7 +22,7 @@ DUMMY_OID = "a" * 40
 def fake_process(data: bytes, *, code: int = 0, running: bool = False):
     proc = Mock()
     proc.stdout = io.BytesIO(data)
-    proc.returncode = None if type(code) is int and code == 0 else code
+    proc.returncode = None if (running or (os.name == "posix" and type(code) is int and code == 0)) else code
     proc.pid = 12345
     proc.poll.return_value = None if running else code
     proc.wait.return_value = code
@@ -706,7 +707,7 @@ class BlobReaderBoundaryTests(unittest.TestCase):
             def cancel(self):
                 pass
 
-        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc), \\
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc), \
              patch("codeguard.scanners.blob_reader.threading.Timer", StartedTimer):
             with self.assertRaisesRegex(
                 CodeGuardError, r"^Unable to read local Git-index blob\.$"
@@ -720,6 +721,77 @@ class BlobReaderBoundaryTests(unittest.TestCase):
         cleanup_timeout = proc.wait.call_args.kwargs["timeout"]
         self.assertGreaterEqual(cleanup_timeout, 0.0)
         self.assertLessEqual(cleanup_timeout, 1.0)
+
+    def test_overflow_from_watchdog_setup_is_sanitized_and_reaped(self):
+        # Platform/runtime overflow failures after Popen must not leak details
+        # or bypass child cleanup.
+        proc = fake_process(b"PRIVATE_BLOB_BYTES", running=True)
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc), \
+             patch("codeguard.scanners.blob_reader.time.monotonic", side_effect=OverflowError("PRIVATE_OVERFLOW")):
+            with self.assertRaises(CodeGuardError) as caught:
+                read_index_blob(self.context, self.entry)
+        self.assertEqual(str(caught.exception), "Unable to read local Git-index blob.")
+        self.assertNotIn("PRIVATE_OVERFLOW", str(caught.exception))
+        proc.kill.assert_called()
+        proc.wait.assert_called()
+        cleanup_timeout = proc.wait.call_args.kwargs["timeout"]
+        self.assertGreaterEqual(cleanup_timeout, 0.0)
+        self.assertLessEqual(cleanup_timeout, 1.0)
+        self.assertTrue(proc.stdout.closed)
+
+
+    def test_cleanup_wait_uses_remaining_deadline_after_slow_read(self):
+        # Cleanup must reuse the read deadline instead of adding a fresh full
+        # timeout after stdout consumption has already consumed most of it.
+        proc = fake_process(b"synthetic-private-data", running=True)
+        monotonic_values = itertools.chain([100.0, 100.6, 100.9, 100.95], itertools.repeat(100.95))
+        waitid_ctx = (
+            patch("codeguard.scanners.blob_reader.os.waitid", side_effect=OSError("still running"))
+            if os.name == "posix"
+            else patch("codeguard.scanners.blob_reader.os.waitid", side_effect=OSError("still running"), create=True)
+        )
+        with patch("codeguard.scanners.blob_reader.GIT_TIMEOUT_SECONDS", 1), \
+             patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc), \
+             waitid_ctx, \
+             patch("codeguard.scanners.blob_reader.time.monotonic", side_effect=lambda: next(monotonic_values)):
+            with self.assertRaises(CodeGuardError):
+                read_index_blob(self.context, self.entry)
+        self.assertTrue(proc.wait.call_args)
+        cleanup_timeout = proc.wait.call_args.kwargs["timeout"]
+        self.assertGreaterEqual(cleanup_timeout, 0.0)
+        self.assertLessEqual(cleanup_timeout, 1.0)
+        self.assertLess(cleanup_timeout, 1.0)
+
+
+    def test_timer_cancel_failure_does_not_skip_child_cleanup(self):
+        # A timer implementation may fail while being cancelled after the
+        # reader has already failed. Cleanup must still kill, reap, and close
+        # the child process without exposing the timer failure.
+        proc = fake_process(b"private-timer-fixture", running=True)
+
+        class CancelFailTimer:
+            daemon = True
+
+            def __init__(self, delay, callback):
+                self.callback = callback
+
+            def start(self):
+                pass
+
+            def cancel(self):
+                raise RuntimeError("PRIVATE_TIMER_CANCEL_FAILURE")
+
+        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc), \
+             patch("codeguard.scanners.blob_reader.threading.Timer", CancelFailTimer), \
+             patch("codeguard.scanners.blob_reader.time.monotonic", side_effect=itertools.chain([100.0, 111.0], itertools.repeat(111.1))):
+            with self.assertRaises(CodeGuardError) as caught:
+                read_index_blob(self.context, self.entry)
+
+        self.assertEqual(str(caught.exception), "Unable to read local Git-index blob.")
+        self.assertNotIn("PRIVATE_TIMER_CANCEL_FAILURE", str(caught.exception))
+        proc.kill.assert_called()
+        proc.wait.assert_called()
+        self.assertTrue(proc.stdout.closed)
 
 
 @unittest.skipUnless(shutil.which("git"), "Git is required")
@@ -750,69 +822,6 @@ class BlobReaderGitFixtureTests(unittest.TestCase):
             self.assertEqual(read_index_blob(context, entry, max_bytes=12).content, b"x" * 12)
             skipped = read_index_blob(context, entry, max_bytes=11)
             self.assertEqual((skipped.status, skipped.content), ("oversize", None))
-
-    def test_overflow_from_watchdog_setup_is_sanitized_and_reaped(self):
-        # Platform/runtime overflow failures after Popen must not leak details
-        # or bypass child cleanup.
-        proc = fake_process(b"PRIVATE_BLOB_BYTES", running=True)
-        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc), \\
-             patch("codeguard.scanners.blob_reader.time.monotonic", side_effect=OverflowError("PRIVATE_OVERFLOW")):
-            with self.assertRaises(CodeGuardError) as caught:
-                read_index_blob(self.context, self.entry)
-        self.assertEqual(str(caught.exception), "Unable to read local Git-index blob.")
-        self.assertNotIn("PRIVATE_OVERFLOW", str(caught.exception))
-        proc.kill.assert_called()
-        proc.wait.assert_called()
-        self.assertEqual(proc.wait.call_args.kwargs["timeout"], 0.0)
-        self.assertTrue(proc.stdout.closed)
-
-
-    def test_cleanup_wait_uses_remaining_deadline_after_slow_read(self):
-        # Cleanup must reuse the read deadline instead of adding a fresh full
-        # timeout after stdout consumption has already consumed most of it.
-        proc = fake_process(b"synthetic-private-data", running=True)
-        monotonic_values = iter([100.0, 100.6, 100.9, 100.95])
-        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc), \\
-             patch("codeguard.scanners.blob_reader.time.monotonic", side_effect=lambda: next(monotonic_values)):
-            with self.assertRaises(CodeGuardError):
-                read_index_blob(self.context, self.entry)
-        self.assertTrue(proc.wait.call_args)
-        cleanup_timeout = proc.wait.call_args.kwargs["timeout"]
-        self.assertGreaterEqual(cleanup_timeout, 0.0)
-        self.assertLessEqual(cleanup_timeout, 1.0)
-        self.assertLess(cleanup_timeout, 1.0)
-
-
-    def test_timer_cancel_failure_does_not_skip_child_cleanup(self):
-        # A timer implementation may fail while being cancelled after the
-        # reader has already failed. Cleanup must still kill, reap, and close
-        # the child process without exposing the timer failure.
-        proc = fake_process(b"private-timer-fixture", running=True)
-
-        class CancelFailTimer:
-            daemon = True
-
-            def __init__(self, delay, callback):
-                self.callback = callback
-
-            def start(self):
-                pass
-
-            def cancel(self):
-                raise RuntimeError("PRIVATE_TIMER_CANCEL_FAILURE")
-
-        with patch("codeguard.scanners.blob_reader.subprocess.Popen", return_value=proc), \\
-             patch("codeguard.scanners.blob_reader.threading.Timer", CancelFailTimer), \\
-             patch("codeguard.scanners.blob_reader.time.monotonic", side_effect=[100.0, 101.0, 101.1]):
-            with self.assertRaises(CodeGuardError) as caught:
-                read_index_blob(self.context, self.entry)
-
-        self.assertEqual(str(caught.exception), "Unable to read local Git-index blob.")
-        self.assertNotIn("PRIVATE_TIMER_CANCEL_FAILURE", str(caught.exception))
-        proc.kill.assert_called()
-        proc.wait.assert_called()
-        self.assertTrue(proc.stdout.closed)
-
 
 if __name__ == "__main__":
     unittest.main()
