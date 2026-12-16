@@ -98,6 +98,30 @@ class GitPathScannerTests(unittest.TestCase):
         self.assertTrue(all(item["confidence"] == "possible" for item in data))
 
 
+    def test_nested_mixed_case_sensitive_paths_never_leave_json(self):
+        # Git paths can contain nested components and mixed-case extensions.
+        # The scanner must still classify by basename and emit only digests.
+        nested = self.root / "nested"
+        nested.mkdir()
+        candidates = (".ENV.Production", "id_ed25519")
+        for name in candidates:
+            (nested / name).write_text("SYNTHETIC_ONLY_NO_REAL_KEYS", encoding="utf-8")
+        self.git("add", *(f"nested/{name}" for name in candidates))
+        code, output, errors = self.invoke("scan")
+        self.assertEqual(code, EXIT_OK)
+        # Future advisory rules may add independent low-severity findings.
+        # This regression only asserts Git-path privacy and classification.
+        findings = [
+            f for f in json.loads(output)["findings"]
+            if f["rule_id"] == "KLY-GIT-001"
+        ]
+        self.assertEqual(len(findings), 2)
+        self.assertEqual({f["severity"] for f in findings}, {"high"})
+        self.assertEqual(len({f["metadata"]["path_sha256"] for f in findings}), 2)
+        for name in candidates:
+            self.assertNotIn(name, output + errors)
+        self.assertNotIn("SYNTHETIC_ONLY_NO_REAL_KEYS", output + errors)
+
     def test_filename_boundary_false_positive_matrix(self):
         # A bounded synthetic matrix: these are classification expectations,
         # not an estimate of the false-positive rate on real repositories.
@@ -200,6 +224,21 @@ class GitPathScannerTests(unittest.TestCase):
             self.assertNotIn(name, output + errors)
         self.assertNotIn("SYNTHETIC_FIXTURE_ONLY", output + errors)
         self.assertEqual(output, self.invoke("scan")[1])
+
+
+    def test_sensitive_artifact_staged_only_redacts_path(self):
+        nested = self.root / "nested"
+        nested.mkdir()
+        path = nested / "client.p12"
+        path.write_text("SYNTHETIC_STAGED_CONTENT", encoding="utf-8")
+        self.git("add", "nested/client.p12")
+        code, output, errors = self.invoke("staged")
+        self.assertEqual(code, EXIT_OK)
+        findings = [f for f in json.loads(output)["findings"] if f["rule_id"] == "KLY-GIT-001"]
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]["severity"], "high")
+        self.assertNotIn("nested/client.p12", output + errors)
+        self.assertNotIn("SYNTHETIC_STAGED_CONTENT", output + errors)
 
 
 if __name__ == "__main__":
