@@ -30,10 +30,6 @@ on:
         description: Explicitly authorize another paid Gemini run for a previously attempted PR/head
         type: boolean
         default: false
-  schedule:
-    # Re-check eligible roots after new CI; scheduled paid review is explicit opt-in.
-    # This avoids hourly model/runner consumption when the queue is not enabled.
-    - cron: '43 * * * *'
   workflow_run:
     workflows: ["Klyvex comprehensive validation"]
     types: [completed]
