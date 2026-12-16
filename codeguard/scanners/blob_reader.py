@@ -32,26 +32,35 @@ def read_index_blob(
     """Read an index object, never a working-tree path, with bounded stdout."""
     if context.git_root is None:
         raise CodeGuardError("Git-index blob reading requires a Git repository.")
-    if (not isinstance(entry, IndexBlob) or not isinstance(entry.object_id, str)
+    if (type(entry) is not IndexBlob or not isinstance(entry.object_id, str)
             or not _OID.fullmatch(entry.object_id)):
         raise CodeGuardError("Invalid local Git-index object identifier.")
     if type(max_bytes) is not int or not 0 < max_bytes <= MAX_BLOB_BYTES:
         raise CodeGuardError("Invalid Git-index blob read limit.")
-    # Allocate watchdog state before spawning Git: initialization failures must
-    # never leave a child process outside the cleanup scope.
+    # Allocate all watchdog state before spawning Git: initialization failures
+    # must never leave a child process outside the cleanup scope.
     try:
         expired = threading.Event()
-    except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+        read_finished = threading.Event()
+    except (AttributeError, OSError, OverflowError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
         raise CodeGuardError("Unable to read local Git-index blob.") from None
     try:
+        git_root = os.fspath(context.git_root)
         process = subprocess.Popen(
-            ["git", "-C", str(context.git_root), "cat-file", "blob", entry.object_id],
+            ["git", "-C", git_root, "cat-file", "blob", entry.object_id],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
+            # Prevent inherited descriptors from keeping the Git-index pipe
+            # alive in unrelated descendants, especially on non-POSIX hosts.
+            close_fds=True,
             start_new_session=(os.name == "posix"),
+            creationflags=(
+                getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+                if os.name == "nt" else 0
+            ),
         )
-    except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+    except (AttributeError, OSError, OverflowError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
         raise CodeGuardError("Unable to read local Git-index blob.") from None
 
     def kill_child_group() -> None:
@@ -68,6 +77,17 @@ def read_index_blob(
                     os.killpg(pid, signal.SIGKILL)
                 except (OSError, ValueError, TypeError, RuntimeError):
                     pass
+        if os.name == "nt":
+            # Keep Windows descendants in a dedicated process group when the
+            # platform exposes the creation flag. CTRL_BREAK is best-effort;
+            # process.kill() below remains the authoritative fallback.
+            try:
+                ctrl_break = getattr(signal, "CTRL_BREAK_EVENT", None)
+                if ctrl_break is not None:
+                    process.send_signal(ctrl_break)
+            except (AttributeError, OSError, ValueError, TypeError, RuntimeError,
+                    subprocess.SubprocessError):
+                pass
         try:
             process.kill()
         except (AttributeError, OSError, ValueError, TypeError, RuntimeError,
@@ -79,29 +99,44 @@ def read_index_blob(
 
     def on_timeout() -> None:
         nonlocal timed_out
+        # A callback already queued while cleanup begins must not kill a
+        # completed/reaped child or race with descriptor teardown.
+        try:
+            completed = read_finished.is_set()
+        except (AttributeError, OSError, OverflowError, ValueError, TypeError,
+                RuntimeError, subprocess.SubprocessError):
+            # A broken completion probe must fail closed: continue timeout
+            # enforcement rather than abandoning the child and pipe.
+            completed = False
+        if completed:
+            return
         # The deadline is authoritative even if process-state inspection fails.
         # A failed poll must not terminate the watchdog thread without trying
         # to stop the child, leaving the main thread blocked in stdout.read().
         timed_out = True
         try:
             expired.set()
-        except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+        except (AttributeError, OSError, OverflowError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
             # A broken event must not prevent watchdog child termination.
             pass
         kill_child_group()
 
+    deadline = None
     timer = None
-    timer_started = False
+    timer_created = False
     try:
         # Clock failures after Popen must enter cleanup, not strand Git.
         deadline = time.monotonic() + GIT_TIMEOUT_SECONDS
         timer = threading.Timer(GIT_TIMEOUT_SECONDS, on_timeout)
+        # Treat a constructed timer as cleanup-owned before configuring it;
+        # daemon-property failures must still reach timer.cancel() in finally.
+        timer_created = True
         timer.daemon = True
         # A partially started timer may raise after scheduling its callback.
-        timer_started = True
+        # Cleanup must cancel any constructed timer even when start() fails.
         timer.start()
         if process.stdout is None:
-            raise CodeGuardError("Unable to read local Git-index blob.")
+            raise CodeGuardError("Unable to read local Git-index blob.") from None
         # A short read is not EOF. Keep consuming until EOF or the byte cap.
         chunks = []
         total = 0
@@ -194,10 +229,18 @@ def read_index_blob(
         if timed_out or expired.is_set() or time.monotonic() >= deadline:
             raise CodeGuardError("Unable to read local Git-index blob.")
         return BlobRead(status="read", content=output)
-    except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+    except (AttributeError, OSError, OverflowError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
         raise CodeGuardError("Unable to read local Git-index blob.") from None
     finally:
-        if timer_started:
+        # Publish completion before cancellation/kill so a queued watchdog
+        # callback cannot race with cleanup of a completed read. A broken
+        # synchronization primitive must not abort the remaining cleanup.
+        try:
+            read_finished.set()
+        except (AttributeError, OSError, OverflowError, ValueError, TypeError,
+                RuntimeError, subprocess.SubprocessError):
+            pass
+        if timer_created and timer is not None:
             try:
                 timer.cancel()
             except (AttributeError, RuntimeError, ValueError, TypeError, OSError, subprocess.SubprocessError):
@@ -211,17 +254,41 @@ def read_index_blob(
         # synthetic process handles. Cleanup must not add a second full Git
         # timeout after the shared deadline has already expired.
         try:
-            process.wait(timeout=1)
+            # Killing first is best-effort. Reaping is still required even when
+            # the shared read deadline has expired; timeout=0 can leave a
+            # killed child as a zombie and make repeated scans accumulate
+            # unreaped subprocesses. If the child is already known to have
+            # exited, reap immediately; otherwise keep the cleanup wait bounded.
+            try:
+                exited = process.poll()
+            except (AttributeError, subprocess.SubprocessError, OSError, ValueError, TypeError, RuntimeError):
+                exited = None
+            # Treat only a real integer return code as authoritative exit
+            # evidence. Synthetic adapters and broken process wrappers may
+            # return sentinels/Mocks; those still require the bounded reap
+            # window so cleanup does not regress to wait(timeout=0).
+            if type(exited) is int:
+                cleanup_timeout = 0.0
+            else:
+                remaining = 0.0
+                if deadline is not None:
+                    try:
+                        remaining = max(0.0, min(1.0, deadline - time.monotonic()))
+                    except (AttributeError, OSError, OverflowError, ValueError, TypeError, RuntimeError,
+                            subprocess.SubprocessError):
+                        pass
+                cleanup_timeout = max(0.1, remaining)
+            process.wait(timeout=cleanup_timeout)
         except (AttributeError, subprocess.SubprocessError, OSError, ValueError, TypeError, RuntimeError):
             pass
         # A broken Popen.stdout descriptor accessor must not mask the original
         # sanitized read or timer failure during best-effort cleanup.
         try:
             stdout = process.stdout
-        except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+        except (AttributeError, OSError, OverflowError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
             stdout = None
         if stdout is not None:
             try:
                 stdout.close()
-            except (AttributeError, OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
+            except (AttributeError, OSError, OverflowError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError):
                 pass
