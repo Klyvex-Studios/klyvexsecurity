@@ -1,0 +1,130 @@
+name: Klyvex Vertex AI advisory PR reviews
+
+on:
+  pull_request:
+    # Limit validation to lifecycle events that can change review eligibility; avoid duplicate edit/close triggers.
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - '.github/workflows/vertex-pr-review.yml'
+      - 'scripts/vertex_pr_review.py'
+      - 'tests/test_vertex_pr_review.py'
+      - 'tests/test_vertex_review_preflight.py'
+      - 'scripts/gemini_merge_gate.py'
+      - 'tests/test_gemini_merge_gate.py'
+      - 'scripts/vertex_batch_review.py'
+      - 'tests/test_vertex_batch_review.py'
+      - '.github/workflows/vertex-batch-review.yml'
+      - '.github/scripts/independent-critical-review.cjs'
+      - '.github/scripts/test-independent-critical-review.cjs'
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Open in-repository PR number to review (e.g. 22)
+        type: number
+        required: true
+      dry_run:
+        description: Safe preview only; no model request or comment
+        type: boolean
+        default: true
+      force_rereview:
+        description: Explicitly authorize another paid Gemini run for a previously attempted PR/head
+        type: boolean
+        default: false
+  workflow_run:
+    workflows: ["Klyvex comprehensive validation"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+# Pull-request validations are independent from the paid reviewer/audit queue.
+# One shared paid-review group remains for manual/scheduled inference only.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('klyvex-reviewer-validation-pr-{0}', github.event.pull_request.number) || 'klyvex-vertex-advisory-review' }}
+  # Cancel superseded pull-request validation only; preserve manually/scheduled
+  # paid-review runs so an explicit release review is not interrupted.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  validate-reviewer:
+    # Draft PRs keep the check name but do not consume reviewer-validation minutes.
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 pinned
+        with:
+          persist-credentials: false
+      - name: Unit tests without external credentials
+        run: |
+          python3 -m unittest discover -s tests -p 'test_vertex_pr_review.py'
+          python3 -m unittest discover -s tests -p 'test_vertex_review_preflight.py' -v
+          python3 -m unittest discover -s tests -p 'test_gemini_merge_gate.py' -v
+          python3 -m unittest discover -s tests -p 'test_vertex_batch_review.py' -v
+      - name: Check syntax
+        run: python3 -m py_compile scripts/vertex_pr_review.py scripts/gemini_merge_gate.py scripts/vertex_batch_review.py
+
+  review:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.pr_number > 0) ||
+      (github.event_name == 'schedule' && vars.KLYVEX_VERTEX_REVIEW_ENABLED == 'true') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.event == 'pull_request' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_sha != '' &&
+       github.event.workflow_run.repository.full_name == github.repository &&
+       github.event.workflow_run.pull_requests &&
+       github.event.workflow_run.pull_requests[0] &&
+       github.event.workflow_run.pull_requests[0].number > 0 &&
+       vars.KLYVEX_VERTEX_REVIEW_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      checks: read
+      pull-requests: write
+      issues: write
+      statuses: write
+      id-token: write
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      REVIEW_MODE: ${{ github.event_name == 'workflow_run' && 'workflow_run' || github.event_name == 'workflow_dispatch' && 'manual' || 'scheduled' }}
+      PR_NUMBER: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.pull_requests[0].number || inputs.pr_number || '0' }}
+      TRIGGERED_CI_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || '' }}
+      TRIGGERED_CI_BRANCH: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_branch || '' }}
+      TRIGGERED_CI_PR_NUMBER: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.pull_requests[0].number || '' }}
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
+      FORCE_REREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.force_rereview && 'true' || 'false' }}
+      KLYVEX_GCP_PROJECT_ID: ${{ vars.KLYVEX_GCP_PROJECT_ID }}
+      MAX_ESTIMATED_USD: ${{ vars.KLYVEX_VERTEX_MAX_USD_PER_RUN || '0.30' }}
+      KLYVEX_VERTEX_AUTOMERGE_ENABLED: ${{ vars.KLYVEX_VERTEX_AUTOMERGE_ENABLED || 'false' }}
+    steps:
+      - name: Checkout trusted main, never execute PR code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 pinned
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Run local guard tests
+        run: |
+          python3 -m unittest discover -s tests -p 'test_vertex_pr_review.py'
+          python3 -m unittest discover -s tests -p 'test_gemini_merge_gate.py'
+          python3 -m unittest discover -s tests -p 'test_vertex_batch_review.py'
+      - name: Check exact-head release eligibility before paid authentication
+        id: preflight
+        if: github.event_name != 'workflow_dispatch'
+        run: python3 scripts/vertex_pr_review.py --preflight
+      - name: Authenticate to GCP without storing keys
+        if: (github.event_name == 'workflow_dispatch' && inputs.dry_run != true) || steps.preflight.outputs.review == 'true'
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0 pinned
+        with:
+          project_id: ${{ vars.KLYVEX_GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.KLYVEX_GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.KLYVEX_GCP_REVIEW_SERVICE_ACCOUNT }}
+      - name: Install short-lived Google auth client
+        if: (github.event_name == 'workflow_dispatch' && inputs.dry_run != true) || steps.preflight.outputs.review == 'true'
+        run: python3 -m pip install --disable-pip-version-check 'google-auth>=2.35,<3'
+      - name: Inspect one PR and publish advisory findings only
+        if: github.event_name == 'workflow_dispatch' || steps.preflight.outputs.review == 'true'
+        run: python3 scripts/vertex_pr_review.py
