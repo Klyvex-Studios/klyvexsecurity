@@ -98,9 +98,9 @@ class GeminiGateTests(unittest.TestCase):
         broken["check_runs"][0]["conclusion"] = "failure"
         with self.assertRaises(RuntimeError):
             gate.check_ci(lambda *args: broken, REPO, SHA, ())
-        absent = checks()
-        with self.assertRaises(RuntimeError):
-            gate.check_ci(lambda *args: absent, REPO, SHA, ("codeguard/core.py",))
+        base_only = checks()
+        self.assertEqual(gate.check_ci(lambda *args: base_only, REPO, SHA, ("codeguard/core.py",)),
+                         gate.BASE_CHECKS)
         other = checks()
         other["check_runs"].append({"name": "mystery-security-job", "status": "completed",
                                     "conclusion": "failure"})
