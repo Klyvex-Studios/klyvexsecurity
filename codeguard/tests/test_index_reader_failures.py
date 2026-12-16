@@ -1421,5 +1421,33 @@ class IndexReaderFailureTests(unittest.TestCase):
         process.stdout.close.assert_called_once()
 
 
+    def test_monotonic_clock_failure_after_spawn_is_sanitized_and_reaped(self):
+        # A clock adapter can fail after Popen has created the child. The
+        # scanner must preserve the sanitized public error and still perform
+        # process/pipe cleanup rather than leaking the clock exception.
+        from unittest.mock import Mock
+        from codeguard.scanners import index_blobs
+
+        process = Mock()
+        process.pid = 12345
+        process.stdout.read.return_value = b""
+        with patch.object(index_blobs.subprocess, "Popen", return_value=process), \
+             patch.object(index_blobs.time, "monotonic",
+                          side_effect=RuntimeError("PRIVATE_CLOCK_STATE")), \
+             patch.object(index_blobs.os, "killpg") as kill_group:
+            with self.assertRaises(CodeGuardError) as caught:
+                _read_index_output(".")
+        self.assertEqual(
+            str(caught.exception),
+            "Unable to enumerate local Git-index objects.",
+        )
+        self.assertIsNone(caught.exception.__cause__)
+        self.assertTrue(caught.exception.__suppress_context__)
+        kill_group.assert_called()
+        process.kill.assert_called()
+        process.wait.assert_called()
+        process.stdout.close.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()
