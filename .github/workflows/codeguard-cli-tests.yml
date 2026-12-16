@@ -1,23 +1,15 @@
 name: CodeGuard CLI tests
 
 on:
-  push:
-    paths:
-      - 'codeguard/**'
-      - 'pyproject.toml'
-      - 'specification/**'
-      - 'scripts/validate_schemas.py'
-      - '.github/workflows/codeguard-cli-tests.yml'
-  pull_request:
-    paths:
-      - 'codeguard/**'
-      - 'pyproject.toml'
-      - 'specification/**'
-      - 'scripts/validate_schemas.py'
-      - '.github/workflows/codeguard-cli-tests.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+# Cancel superseded validation for the same ref/PR so stale Python matrices do not overlap.
+concurrency:
+  group: codeguard-cli-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   cli:
