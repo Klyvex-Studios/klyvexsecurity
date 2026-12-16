@@ -1,0 +1,27 @@
+{
+  "schema_version": "0.1.0",
+  "intelligence_version": "2026.12.16.1",
+  "ecosystems": {
+    "npm": {
+      "upgrade_command_template": "npm install {package}@{fixed_version}",
+      "lockfile_guidance": "Commit an up-to-date package-lock.json so CodeGuard can verify exact resolved versions instead of manifest ranges.",
+      "audit_complement": "Review transitive resolutions with npm ls {package} after upgrading."
+    },
+    "Packagist": {
+      "upgrade_command_template": "composer require {package}:^{fixed_version} --with-all-dependencies",
+      "lockfile_guidance": "Commit an up-to-date composer.lock so CodeGuard can verify exact resolved versions instead of composer.json constraints.",
+      "audit_complement": "Verify transitive requirements with composer why {package} after upgrading."
+    },
+    "PyPI": {
+      "upgrade_command_template": "Upgrade {package} to >={fixed_version} in pyproject.toml or requirements.txt and regenerate pinned hashes.",
+      "lockfile_guidance": "Pin exact dependency versions (for example package==version) in requirements.txt or lockfiles so CodeGuard can confirm resolved versions.",
+      "audit_complement": "Confirm the installed environment matches your manifest after updating."
+    }
+  },
+  "operational_guidance": {
+    "stale_advisory_bundle": "Refresh the local Klyvex advisory bundle from an authorized signed release and verify its SHA-256 manifest before relying on dependency scan results.",
+    "unavailable_advisory_bundle": "Restore a verified local advisory bundle under intelligence/advisories/index.json and re-run CodeGuard; do not treat missing intelligence as zero vulnerabilities.",
+    "hash_mismatch": "Discard the modified or corrupted local advisory bundle, fetch a clean versioned snapshot, and confirm its SHA-256 digest matches the published integrity manifest.",
+    "unsupported_ecosystem": "Audit unsupported ecosystem manifests with an ecosystem-native vulnerability tool until CodeGuard adds deterministic parser and advisory support."
+  }
+}
