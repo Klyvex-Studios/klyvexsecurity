@@ -1,0 +1,6 @@
+{
+  "name": "klyvex-fixture-xss-001-express-safe",
+  "dependencies": {
+    "express": "^4.19.0"
+  }
+}

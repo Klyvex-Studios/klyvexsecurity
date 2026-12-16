@@ -1,0 +1,7 @@
+{
+  "name": "klyvex-fixture-file-001-express-safe",
+  "dependencies": {
+    "express": "^4.19.0",
+    "multer": "^1.4.5"
+  }
+}

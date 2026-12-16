@@ -1,0 +1,6 @@
+{
+  "name": "klyvex-fixture-sql-001-node-safe",
+  "dependencies": {
+    "express": "^4.19.0"
+  }
+}
