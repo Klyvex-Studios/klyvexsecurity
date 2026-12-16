@@ -145,15 +145,15 @@ test('unresolved review threads prevent critical review success', async () => {
   assert.equal(f.calls.failures.length, 1);
 });
 test('failed security lint prevents critical review success', async () => {
-  const f=fixture({checkOverrides:{'Workflow security lint':{conclusion:'failure'}}});
+  const f=fixture({checkOverrides:{'GitHub Actions security lint':{conclusion:'failure'}}});
   await reviewer(f);
   assert.equal(f.calls.statuses.length, 0);
   assert.equal(f.calls.failures.length, 1);
 });
-test('CodeGuard source change requires both additional CLI checks', async () => {
+test('skipped required Python check prevents critical review success', async () => {
   const f=fixture({
     changedFiles:[{filename:'codeguard/core.py'}],
-    checkOverrides:{'cli (3.13)':{conclusion:'skipped'}},
+    checkOverrides:{'Backend and security checks (Python 3.11)':{conclusion:'skipped'}},
   });
   await reviewer(f);
   assert.equal(f.calls.statuses.length, 0);

@@ -1,23 +1,7 @@
 name: CodeGuard CLI tests
 
 on:
-  # Branch pushes are validated on main only; PR updates already provide exact-head
-  # validation for feature branches, avoiding duplicate push + pull_request matrices.
-  push:
-    branches: [main]
-    paths:
-      - 'codeguard/**'
-      - 'pyproject.toml'
-      - 'specification/**'
-      - 'scripts/validate_schemas.py'
-      - '.github/workflows/codeguard-cli-tests.yml'
-  pull_request:
-    paths:
-      - 'codeguard/**'
-      - 'pyproject.toml'
-      - 'specification/**'
-      - 'scripts/validate_schemas.py'
-      - '.github/workflows/codeguard-cli-tests.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
