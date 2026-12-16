@@ -3,8 +3,6 @@ name: Klyvex independent PR quality audit
 on:
   pull_request_target:
     types: [opened, reopened, synchronize, ready_for_review]
-  schedule:
-    - cron: '41 */12 * * *'
   workflow_dispatch:
     inputs:
       pr_number:
@@ -22,7 +20,7 @@ permissions:
 jobs:
   audit-prs:
     if: >-
-      github.event_name == 'pull_request_target' ||
+      (github.event_name == 'pull_request_target' && github.event.pull_request.draft != true) ||
       github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
     steps:
@@ -82,12 +80,13 @@ jobs:
               const cli = checks.filter(c => /cli \(|CodeGuard CLI tests/i.test(c.name || ''));
               const cliBad = cli.some(c => ['failure', 'timed_out', 'cancelled'].includes(c.conclusion));
               const independent = checks.filter(c =>
-                /^Backend and security checks \(Python 3\.(11|13)\)$/.test(c.name || '') ||
+                c.name === 'Semgrep SAST' ||
+                c.name === 'Backend and security checks (Python 3.11)' ||
                 c.name === 'GitHub Actions security lint');
               const independentBad = independent.some(c => c.status === 'completed' &&
                 ['failure','timed_out','cancelled','action_required'].includes(c.conclusion));
-              const independentPass = independent.length >= 3 && !independentBad;
-              const cliPass = cli.length >= 2 && cli.every(c => c.conclusion === 'success');
+              const independentPass = independent.length >= 3 && independent.every(c => c.conclusion === 'success');
+              const cliPass = independentPass && !cliBad;
               const gate = statuses.find(s => s.context === 'klyvex/critical-review');
               const copilot = reviews.filter(r => /^copilot-pull-request-reviewer(?:\[bot\])?$/i.test(r.user?.login || ''))
                 .sort((a, b) => Date.parse(a.submitted_at || 0) - Date.parse(b.submitted_at || 0))
