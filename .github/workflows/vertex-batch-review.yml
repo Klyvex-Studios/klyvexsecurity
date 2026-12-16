@@ -1,0 +1,101 @@
+name: Klyvex Gemini stack-wide audit (no merges)
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/vertex-batch-review.yml'
+      - 'scripts/vertex_batch_review.py'
+      - 'tests/test_vertex_batch_review.py'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Preview PR selection without Gemini calls or GitHub writes
+        type: boolean
+        default: true
+      retry_prior_batch_claims:
+        description: Explicit paid recovery after status-only claims without audit findings (may charge twice)
+        type: boolean
+        default: false
+  # Advisory scans are on demand; required release review remains separate.
+
+permissions:
+  contents: read
+
+# Serializes with the legacy reviewer so no two jobs pay for the same head.
+# Pull-request validation should never displace the paid reviewer or its own CI.
+# Preserve the same shared group for trusted-main paid inference runs.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('klyvex-batch-validation-pr-{0}', github.event.pull_request.number) || 'klyvex-vertex-advisory-review' }}
+  cancel-in-progress: false
+
+jobs:
+  validate-batch:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 pinned
+        with:
+          persist-credentials: false
+      - name: Offline batch review safety tests
+        run: |
+          python3 -m unittest discover -s tests -p 'test_vertex_batch_review.py' -v
+          python3 -m py_compile scripts/vertex_batch_review.py
+
+  audit:
+    if: github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      statuses: write
+      id-token: write
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      # Gemini is last resort: no paid diagnostics before Semgrep + CI pass.
+      KLYVEX_REQUIRE_FREE_GATES: 'true'
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
+      GITHUB_REPOSITORY: ${{ github.repository }}
+      BATCH_SHARD: ${{ matrix.shard }}
+      BATCH_SHARD_COUNT: '6'
+      BATCH_MAX_PRS: '2'
+      MAX_ESTIMATED_USD: ${{ vars.KLYVEX_VERTEX_MAX_USD_PER_RUN || '0.25' }}
+      BATCH_MAX_ESTIMATED_USD: '0.50'
+      KLYVEX_GCP_PROJECT_ID: ${{ vars.KLYVEX_GCP_PROJECT_ID }}
+    steps:
+      - name: Checkout trusted main, NEVER execute untrusted PR code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 pinned
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Validate offline cost controls and syntax
+        run: |
+          python3 -m unittest discover -s tests -p 'test_vertex_batch_review.py'
+          python3 -m unittest discover -s tests -p 'test_vertex_pr_review.py'
+          python3 -m py_compile scripts/vertex_batch_review.py scripts/vertex_pr_review.py
+      - name: Authenticate to GCP using OIDC, no stored keys
+        if: inputs.dry_run != true
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3 pinned
+        with:
+          project_id: ${{ vars.KLYVEX_GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.KLYVEX_GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.KLYVEX_GCP_REVIEW_SERVICE_ACCOUNT }}
+      - name: Install Google auth client only for paid runs
+        if: inputs.dry_run != true
+        run: python3 -m pip install --disable-pip-version-check 'google-auth>=2.35,<3'
+      - name: Audit this shard of open and draft PRs (NEVER merge)
+        env:
+          # Fail closed: previously billed/status-only audit attempts must never
+          # be retried automatically. Explicit manual recovery remains gated.
+          AUTO_RECOVER_LEGACY_BATCH_CLAIMS: 'false'
+          # Manual paid recovery is only visible to the actual review process.
+          # Unit tests and GCP auth never inherit this opt-in switch.
+          RETRY_PRIOR_BATCH_CLAIMS: ${{ github.event_name == 'workflow_dispatch' && inputs.retry_prior_batch_claims && 'true' || 'false' }}
+        run: python3 scripts/vertex_batch_review.py
