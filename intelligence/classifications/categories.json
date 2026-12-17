@@ -1,0 +1,34 @@
+{
+  "schema_version": "0.1.0",
+  "intelligence_version": "2026.12.16.1",
+  "categories": {
+    "dependency-vulnerability": {
+      "title": "Known Vulnerable Dependency",
+      "description": "A project manifest or lockfile references a package version matching an affected range in the local advisory snapshot.",
+      "scope": ["codeguard"],
+      "default_rule_id": "KLY-DEP-001",
+      "cwe_examples": ["CWE-1395"]
+    },
+    "advisory-intelligence-status": {
+      "title": "Dependency Intelligence Degraded or Unavailable",
+      "description": "Local dependency advisory intelligence is missing, untrusted, corrupted, hash-mismatched, stale beyond TTL, or a project manifest could not be safely parsed.",
+      "scope": ["codeguard"],
+      "default_rule_id": "KLY-DEP-002",
+      "cwe_examples": ["CWE-755"]
+    },
+    "unsupported-dependency-ecosystem": {
+      "title": "Unsupported Dependency Ecosystem Manifest",
+      "description": "A recognized dependency manifest or lockfile belongs to an ecosystem or lockfile format not evaluated by CodeGuard v0.1.",
+      "scope": ["codeguard"],
+      "default_rule_id": "KLY-DEP-003",
+      "cwe_examples": []
+    },
+    "secrets-management": {
+      "title": "Secrets and Credential Hygiene",
+      "description": "Potential secret exposure, tracked credential artifacts, or missing ignore policy coverage.",
+      "scope": ["codeguard"],
+      "default_rule_id": "KLY-GIT-001",
+      "cwe_examples": ["CWE-798", "CWE-312"]
+    }
+  }
+}
