@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Deterministic, metadata-only Git path checks.
 
 A name match is an indication to review, not proof of exposed credentials.

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Local project discovery, configuration and scanner orchestration.
 
 No vulnerability scanners are installed in the Issue #4 skeleton. A clean-looking

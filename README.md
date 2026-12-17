@@ -1,145 +1,189 @@
 # Klyvex Shield
 
-Klyvex Shield is a deterministic-first developer security and incident-intelligence ecosystem for web applications.
+**Klyvex Shield** is a deterministic-first, local-first developer security and defensive incident-intelligence ecosystem for web applications.
 
-The project is being designed around two complementary products:
+Klyvex Shield operates **locally without requiring a Klyvex-managed server, live network calls, or AI API keys**. Core security findings, runtime correlation, risk scoring, and incident timelines are produced strictly from explicit, reproducible rules and shared Draft 2020-12 JSON schemas (`specification/`).
 
-- **Klyvex CodeGuard** — local developer security scanning for secrets, Git mistakes, risky deployment artifacts, configuration issues, dependency concerns, and selected language-aware security patterns.
-- **Klyvex Shield Runtime** — application-level security telemetry, deterministic detection, correlation, risk scoring, and explainable incident generation while an application is running.
+## Components (v0.1)
 
-The core product is intended to work **local-first** without requiring a Klyvex-managed server, permanent external service, or AI API key. AI, RAG, hosted monitoring, and ML are optional later layers rather than the authority for core detection.
+| Component | Path | Runtime Requirements | Third-Party Runtime Dependencies | Status |
+| --- | --- | --- | --- | --- |
+| **Klyvex CodeGuard CLI** | `codeguard/` | Python `>= 3.11`, Git | **None (0)** | v0.1 Ready (default scanners) / Experimental opt-in rules |
+| **PHP Shield Runtime** | `runtime/php/` | PHP `>= 8.1` | **None (0)** | v0.1 MVP Ready |
+| **Node.js Shield Runtime** | `runtime/node/` | Node.js `>= 20.0.0` | **None (0)** | v0.1 Ready (100% PHP parity verified) |
+| **Passive Back to Sender** | `codeguard/back_to_sender.py` | Python `>= 3.11` | **None (0)** | v0.1 Ready (strictly passive/defensive) |
+| **Offline Intelligence** | `intelligence/` | Local JSON snapshots | **None (0)** | v0.1 Compact OSV + GHSA bundle (`CC-BY-4.0`) |
+| **Shared Schemas** | `specification/` | JSON Schema Draft 2020-12 | **None (0)** | v0.1 Frozen (`0.1.0`) |
 
-## Current status
+---
 
-This repository is in the **Phase 0 / Phase 1 bootstrap stage**. The immediate goal is to freeze the v0.1 product boundary and shared specification before implementing scanner logic.
+## Quick Start
 
-The first serious release is intentionally narrow. It is not intended to become a WAF, SIEM, antivirus product, full SAST platform, or AI SOC in its first version.
-
-## Planned repository layout
-
-```text
-klyvexsecurity/
-├── README.md
-├── LICENSE
-├── docs/
-│   ├── PRODUCT_SCOPE.md
-│   ├── ARCHITECTURE.md
-│   ├── THREAT_MODEL.md
-│   ├── PRIVACY_MODEL.md
-│   ├── RULE_SPECIFICATION.md
-│   ├── TELEMETRY_SPEC.md
-│   ├── CONFIDENCE_MODEL.md
-│   ├── ROADMAP.md
-│   └── SECURITY_BOUNDARIES.md
-├── specification/
-│   ├── finding.schema.json
-│   ├── event.schema.json
-│   ├── rule.schema.json
-│   ├── incident.schema.json
-│   └── risk.schema.json
-├── codeguard/
-├── runtime/
-│   ├── php/
-│   └── node/
-├── intelligence/
-├── tests/
-│   ├── fixtures/
-│   ├── safe/
-│   └── vulnerable/
-└── scripts/
-```
-
-## v0.1 priorities
-
-The initial CodeGuard rule pack is expected to focus on a small set of high-value checks such as:
-
-1. Sensitive environment files, credentials, or secrets tracked by Git.
-2. Sensitive test or production data committed to the repository.
-3. Missing or weak detectable CSRF protection in supported frameworks.
-4. Sensitive routes lacking detectable application-level rate limiting.
-5. Suspicious dynamic-execution or backdoor-like code constructs.
-6. Insecure session-cookie and session configuration.
-7. Weak session lifecycle handling.
-8. Untrusted input reaching HTML output without adequate escaping.
-9. Untrusted input reaching dynamic SQL without adequate parameterization.
-10. Unsafe file-upload handling.
-11. User-controlled filesystem paths and path-traversal risk.
-
-These are **candidate v0.1 rules**, not claims that Klyvex can automatically prove every vulnerability. Each rule must define the evidence it requires, confidence logic, false-positive conditions, remediation, safe fixtures, vulnerable fixtures, and tests before being enabled.
-
-## Core engineering principles
-
-### Deterministic-first
-
-Security conclusions should be reproducible from explicit rules, evidence, thresholds, and correlation logic. The same normalized evidence and rule version should produce the same result. AI may later explain or summarize findings, but it should not be required to decide whether a core rule matched.
-
-### Explainable findings
-
-A finding should answer:
-
-- What was detected?
-- Which rule produced the finding?
-- What evidence was used?
-- How confident is Klyvex?
-- What is the severity?
-- What should the developer review or change?
-
-### Local-first
-
-Core scanning and runtime detection should be able to operate without sending source code, secrets, or telemetry to Klyvex infrastructure.
-
-### Privacy minimization
-
-Klyvex should collect and store only what is necessary to support the relevant security evidence. Secrets, passwords, authorization headers, session cookies, private keys, and raw credentials should not be stored in findings or telemetry by default.
-
-### Shared specification, native implementations
-
-PHP and Node.js support will be implemented separately, but both must share the same conceptual schemas for events, rules, findings, risk, classifications, and incidents.
-
-## Planned CLI modes
+### 1. CodeGuard CLI (Python `>= 3.11`)
 
 ```bash
-klyvex scan
-klyvex dev
-klyvex staged
-klyvex ci
+# Install editable local CLI (zero runtime dependencies)
+python -m pip install -e .
+
+# Run a full project scan (text or deterministic JSON)
+klyvex scan --project . --format text
+klyvex scan --project . --format json
+
+# Inspect only Git-staged changes (ideal for pre-commit hooks)
+klyvex staged --project . --format json
+
+# Run with policy-based CI exit status (uses [codeguard].fail_on)
+klyvex ci --project . --format json
+
+# Incremental local watch mode (baseline + debounced single-file rescans)
+klyvex dev --project . --once --format json
+klyvex dev --project . --interval 0.5 --debounce 0.25
 ```
 
-- `scan` — full project scan.
-- `dev` — incremental watch mode.
-- `staged` — inspect changes selected for commit.
-- `ci` — automation-friendly output and policy-based exit codes.
+#### Configuration (`.klyvex.toml`)
 
-## High-level roadmap
+Place an optional, non-symlink `.klyvex.toml` at your project root. Invalid or unknown keys fail closed with exit code `3`.
 
-1. Product boundary, threat model, privacy model, and initial rules.
-2. Shared language-neutral schemas and test scenarios.
-3. CodeGuard CLI and project discovery.
-4. Git, secret, sensitive-file, configuration, and dependency checks.
-5. Initial language-aware security rules.
-6. Incremental watch mode and CI/pre-commit flows.
-7. PHP Shield Runtime MVP.
-8. Initial detection and false-positive validation.
-9. Passive Back to Sender evidence reconstruction.
-10. Node.js Runtime implementation and parity testing.
-11. Hardening, documentation, performance measurement, and release preparation.
+```toml
+[codeguard]
+# Allowed values: "informational", "low", "medium", "high" (default), "critical"
+fail_on = "high"
+```
 
-See `docs/ROADMAP.md` for the detailed engineering sequence.
+#### CLI Exit Codes
 
-## Back to Sender
+| Exit Code | Constant | Meaning |
+| ---: | --- | --- |
+| `0` | `EXIT_OK` | Scan completed (or `ci` found no findings at or above `fail_on`). |
+| `1` | `EXIT_INTERNAL` | Unexpected internal scanner failure (sanitized stderr message). |
+| `2` | `EXIT_POLICY` | `klyvex ci` found one or more findings at or above `[codeguard].fail_on`. |
+| `3` | `EXIT_CONFIG` | Invalid project path, malformed/symlink `.klyvex.toml`, or invalid staged Git state. |
 
-Back to Sender is a **defensive analysis feature**. It is intended to preserve evidence, reconstruct suspicious activity, group related events, and build incident timelines. It must not automatically attack, exploit, probe, or retaliate against an apparent source. Any replay capability must be restricted to a designated environment owned by or explicitly authorized for the user.
+### 2. PHP Shield Runtime (`runtime/php`, PHP `>= 8.1`)
 
-## Development rule
+```php
+<?php
+require_once __DIR__ . '/runtime/php/autoload.php';
 
-Do not broaden a task into "detect every vulnerability." A rule enters the product only after its scope, evidence, limitations, and validation strategy are written down.
+use Klyvex\Shield\ShieldRuntime;
+use Klyvex\Shield\Storage\InMemoryStorageAdapter;
+
+$runtime = new ShieldRuntime([
+    'application_id' => 'my_php_app',
+    'hmac_key'       => getenv('KLYVEX_HMAC_KEY'), // >= 16 bytes, fail-closed
+    'storage'        => new InMemoryStorageAdapter(),
+]);
+
+$result = $runtime->recordLoginFailure([
+    'source'  => $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1',
+    'account' => 'user@example.test',
+    'route'   => '/login',
+    'method'  => 'POST',
+]);
+// Raw IP/email/tokens are pseudonymized or stripped; deterministic risk & incidents returned.
+```
+
+Run the PHP runtime test suite:
+
+```bash
+php runtime/php/tests/run_tests.php
+```
+
+### 3. Node.js Shield Runtime (`runtime/node`, Node.js `>= 20.0.0`)
+
+```js
+'use strict';
+const { ShieldRuntime, InMemoryStorageAdapter } = require('./runtime/node');
+const { createExpressAdapter } = require('./runtime/node/express');
+
+const runtime = new ShieldRuntime({
+  application_id: 'my_node_app',
+  hmac_key: process.env.KLYVEX_HMAC_KEY, // >= 16 bytes, fail-closed
+  storage: new InMemoryStorageAdapter(),
+});
+
+const result = runtime.recordLoginFailure({
+  source: '127.0.0.1',
+  account: 'user@example.test',
+  route: '/login',
+  method: 'POST',
+});
+```
+
+Run the Node.js runtime test suite and cross-language PHP/Node parity suite:
+
+```bash
+cd runtime/node && npm test && cd ../..
+python -B -m unittest tests/test_node_php_parity.py -v
+```
+
+See [`docs/PHP_NODE_PARITY_REPORT.md`](docs/PHP_NODE_PARITY_REPORT.md) for the verified 10-scenario PHP/Node equivalence report.
+
+---
+
+## Scanners & Rule Coverage
+
+CodeGuard ships **15 static rules** and Shield Runtime ships **5 deterministic runtime rules** (20 rules total), validated in [`docs/VALIDATION_AND_FP_REPORT.md`](docs/VALIDATION_AND_FP_REPORT.md):
+
+| Area | Rules | Default CLI Registration | Notes |
+| --- | --- | --- | --- |
+| **Git Sensitive Paths & Artifacts** | `KLY-GIT-001` | Default-on (`scan`, `staged`, `ci`, `dev`) | Metadata-only filename classification (`path_sha256` only; never emits raw paths or file contents). |
+| **Git Ignore-Policy Coverage** | `KLY-GIT-002` | Default-on (`scan`, `ci`, `dev`) | Evaluates 8 fixed `.env` probes against tracked, clean `.gitignore` files. |
+| **Git-Index Secret Assignments** | `KLY-GIT-003` | Opt-in (`experimental_hold`) | Bounded Git-index blob assignment checks with redaction (`codeguard/scanners/secret_assignments.py`). |
+| **Offline Dependency Advisories** | `KLY-DEP-001`, `KLY-DEP-002`, `KLY-DEP-003` | Programmatic scanner (`default_on_ready`) | Zero-network matching against SHA-256-verified OSV/GHSA snapshot (`npm`, `Packagist`, `PyPI`); fail-safe staleness/parse/unsupported notices. |
+| **Language & Framework Rules** | `KLY-SESSION-001`, `KLY-SESSION-002`, `KLY-FILE-001`, `KLY-FILE-002`, `KLY-SQL-001`, `KLY-XSS-001`, `KLY-CSRF-001`, `KLY-RATE-001`, `KLY-CODE-001` | Opt-in (`enabled_by_default = False`) | Bounded single-file checks (`256 KiB`/file, `5,000` files max); explicit Laravel & Express adapters for CSRF/rate-limit. See [`docs/CODEGUARD_LANGUAGE_RULES.md`](docs/CODEGUARD_LANGUAGE_RULES.md). |
+| **Shield Runtime Rules (PHP & Node)** | `KLY-RT-001` .. `KLY-RT-005` | Default-on in `ShieldRuntime` | Bounded sliding-window correlation for auth brute force, authz denials, admin auth abuse, malformed bursts, and session lifecycle anomalies with versioned threshold tuning. |
+
+## Passive Back to Sender Defensive Analysis
+
+`codeguard/back_to_sender.py` implements **strictly passive, local, deterministic defensive analysis** over normalized Klyvex runtime events and incidents:
+
+- Tamper-evident evidence preservation (`evidence_sha256`, `bundle_sha256`) with deep secret/PII redaction and hard memory bounds (`10,000` events, `1,000` incidents).
+- Chronological timeline reconstruction with operational phase labels.
+- Pseudonymous activity clustering (`pseudonymous_behavioral_grouping` — never claims real-world identity attribution).
+- Observable defensive indicators separating confirmed telemetry from behavioral heuristics.
+- Sanitized JSON and Markdown case reports.
+- Optional **offline dry-run** replay planner (`network_execution_enabled = False`) strictly gated to explicitly authorized local/private/reserved staging environments.
+
+**Explicit non-goal:** Back to Sender performs zero network I/O and never scans, probes, exploits, or retaliates against any external source. See [`docs/BACK_TO_SENDER_ANALYSIS.md`](docs/BACK_TO_SENDER_ANALYSIS.md).
+
+---
+
+## Supported Language, Framework & Ecosystem Matrix
+
+| Surface | Supported in v0.1 | Explicitly Unsupported / Out of Scope in v0.1 |
+| --- | --- | --- |
+| **CodeGuard CLI & Git Scanners** | Any Git repository (cross-platform Linux, macOS, Windows); Python `>= 3.11` | Non-Git SCMs (Mercurial, SVN), full Git history rewriting |
+| **Dependency Advisories** | `npm` (`package-lock.json`, `package.json`), `Packagist` (`composer.lock`, `composer.json`), `PyPI` (`requirements.txt`, `pyproject.toml`) | Cargo, Go, Maven/Gradle, Bundler, NuGet, `yarn.lock`, `pnpm-lock.yaml`, `poetry.lock`, `uv.lock` (explicitly surfaced via `KLY-DEP-003`) |
+| **Language Rules (Opt-In)** | PHP, JavaScript, TypeScript; explicit framework adapters for **Laravel** and **Express** (`KLY-CSRF-001`, `KLY-RATE-001`) | Whole-program interprocedural AST/CFG taint analysis; Symfony, Fastify, NestJS, Django, Rails (reported as unsupported rather than guessed) |
+| **Shield Runtime** | PHP `>= 8.1` (`runtime/php`), Node.js `>= 20.0.0` (`runtime/node` + Express/`node:http` adapter) | In-line request blocking / WAF, packet capture, SIEM replacement, Python/Go/Java runtimes |
+
+### Explicit Coverage Boundaries
+
+Klyvex Shield reports **bounded, deterministic observations**, never universal proof that an application is secure or vulnerable:
+
+- Static scans cannot observe upstream TLS termination, WAFs, CDNs, reverse-proxy cookie rewrites, or runtime environment overrides.
+- Offline dependency scanning depends on the freshness and completeness of the local verified snapshot (`intelligence/advisories/index.json`).
+- Zero findings from registered scanners never guarantees the absence of vulnerabilities.
+
+---
+
+## Documentation & Governance
+
+- **[v0.1 Release Readiness Review](docs/V0_1_RELEASE_READINESS.md)** — package sizes, benchmarks, dependency audit, SPDX audit, and honest v0.1 readiness status.
+- **[Detection Validation & False-Positive Report](docs/VALIDATION_AND_FP_REPORT.md)** — 20-rule synthetic validation metrics, threshold tuning, canary redaction audit, and graduation decisions.
+- **[PHP & Node.js Runtime Parity Report](docs/PHP_NODE_PARITY_REPORT.md)** — verified 10-scenario equivalence matrix and platform-idiomatic differences.
+- **[Dependency Advisory Strategy](docs/DEPENDENCY_ADVISORY_STRATEGY.md)** — OSV/GHSA source selection, CC-BY-4.0 boundary, SHA-256 verification, and fail-safe degradation.
+- **[Incremental Watch Mode](docs/CODEGUARD_WATCH_MODE.md)** — `klyvex dev` architecture, memory caps, and benchmark verification.
+- **[Language & Framework Rules](docs/CODEGUARD_LANGUAGE_RULES.md)** — experimental opt-in rule catalog and adapter boundaries.
+- **[Passive Back to Sender Analysis](docs/BACK_TO_SENDER_ANALYSIS.md)** — evidence preservation, clustering, case reports, and offline replay gates.
+- **[Release Process](docs/RELEASE_PROCESS.md)** — signed Git tags, SHA-256 checksum manifests, OIDC publishing, and intelligence updates.
+- **[Engineering Roadmap](docs/ROADMAP.md)** — completed v0.1 phases and deferred post-v0.1 roadmap.
+- **[Contributing Guide](CONTRIBUTING.md)** — local setup, testing, rule admission criteria, and SPDX policy.
+- **[Security Policy](SECURITY.md)** — coordinated vulnerability disclosure, supported versions, and safe harbor.
 
 ## License
 
-Klyvex Shield is licensed under the **Mozilla Public License 2.0 (MPL-2.0)**. See [`LICENSE`](LICENSE) for the full license text.
+Core Klyvex Shield source code is licensed under the **Mozilla Public License 2.0 (MPL-2.0)**. See [`LICENSE`](LICENSE).
 
-New source files should use the SPDX identifier `MPL-2.0` or the standard MPL 2.0 source-file notice where appropriate.
-
-## Repository state
-
-The repository is private while the initial architecture and implementation are being developed. The core Klyvex Shield codebase is now designated for release under MPL-2.0; the timing and process for making the repository public will be decided separately during release hardening.
+Offline dependency advisory data under `intelligence/advisories/` is distributed separately under **CC-BY-4.0** with upstream attribution to OSV and GitHub Advisory Database (see [`intelligence/README.md`](intelligence/README.md)).

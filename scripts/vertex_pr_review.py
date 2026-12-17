@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Bounded, advisory-only Vertex AI review of GitHub PR diffs (trusted main only)."""
 from __future__ import annotations
 

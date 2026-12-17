@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Experimental local Git-index assignment indicator, disabled by default."""
 from __future__ import annotations
 

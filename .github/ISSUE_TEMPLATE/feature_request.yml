@@ -1,0 +1,49 @@
+name: Feature Request
+description: Propose an enhancement or new capability aligned with Klyvex Shield's local-first, deterministic scope.
+title: "[Feature]: "
+labels: ["enhancement", "triage"]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      description: Which component does this request apply to?
+      options:
+        - CodeGuard CLI
+        - PHP Runtime
+        - Node.js Runtime
+        - Dependency Intelligence
+        - Back to Sender
+        - CI & Docs
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: Describe the developer or defender workflow gap this feature addresses.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: Describe the proposed design, CLI/API ergonomics, and deterministic behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: security_privacy
+    attributes:
+      label: Security, Privacy & Scope Impact
+      description: Explain how this preserves local-first execution, secret redaction, fail-closed guarantees, and strictly defensive boundaries.
+    validations:
+      required: true
+  - type: checkboxes
+    id: acknowledgments
+    attributes:
+      label: Scope Checks
+      options:
+        - label: I confirm this proposal does not introduce offensive, probing, or retaliatory behavior.
+          required: true
+        - label: I confirm no real secrets or sensitive data are included in this issue.
+          required: true

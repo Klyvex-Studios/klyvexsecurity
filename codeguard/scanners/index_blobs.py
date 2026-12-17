@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Internal Git-index inventory; excludes symlinks and non-zero conflict stages."""
 from __future__ import annotations
 

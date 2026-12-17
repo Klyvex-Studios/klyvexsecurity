@@ -1,0 +1,55 @@
+name: Security Rule Proposal
+description: Propose a new deterministic CodeGuard or Shield Runtime detection rule with explicit evidence and boundaries.
+title: "[Rule]: "
+labels: ["security-rule", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every Klyvex Shield rule requires explicit evidence criteria, confidence bounds, false-positive exclusions, and synthetic safe/vulnerable fixtures (see `docs/RULE_SPECIFICATION.md`).
+  - type: input
+    id: rule_id_category
+    attributes:
+      label: Target Rule ID / Category
+      description: Suggested rule ID (e.g., `KLY-SESSION-003` or `KLY-RT-006`) and category.
+      placeholder: "KLY-<AREA>-<NNN> / <category>"
+    validations:
+      required: true
+  - type: input
+    id: target_stack
+    attributes:
+      label: Target Language / Framework / Surface
+      description: Specify CodeGuard vs. PHP/Node Runtime and exact supported languages or frameworks.
+      placeholder: "CodeGuard — PHP (Laravel) / JS & TS (Express)"
+    validations:
+      required: true
+  - type: textarea
+    id: required_evidence
+    attributes:
+      label: Required Evidence & Confidence Logic
+      description: What exact observable signals must be present? What confidence tier (`confirmed`, `likely`, `possible`, `requires_review`) is honest?
+    validations:
+      required: true
+  - type: textarea
+    id: fp_exclusions
+    attributes:
+      label: False-Positive Exclusions & Coverage Boundaries
+      description: List safe patterns that must be excluded and known false-negative limits that cannot be observed statically or at runtime.
+    validations:
+      required: true
+  - type: textarea
+    id: synthetic_fixtures
+    attributes:
+      label: Synthetic Fixture Idea (Safe & Vulnerable)
+      description: Provide minimal, 100% synthetic safe and vulnerable examples (zero real secrets or third-party proprietary code).
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Rule Policy Confirmation
+      options:
+        - label: I confirm all examples are 100% synthetic and contain no real secrets or customer data.
+          required: true
+        - label: "I understand new heuristic rules begin as opt-in (`enabled_by_default: false`) until validated."
+          required: true

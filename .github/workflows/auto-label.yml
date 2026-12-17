@@ -1,0 +1,59 @@
+name: Klyvex auto-label issues and PRs
+
+on:
+  issues:
+    types: [opened, edited]
+  pull_request_target:
+    types: [opened, edited, synchronize]
+  pull_request:
+    paths:
+      - '.github/workflows/auto-label.yml'
+      - '.github/scripts/auto-label.*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auto-label-${{ github.event_name }}-${{ github.event.pull_request.number || github.event.issue.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-auto-label:
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft != true
+    name: Validate auto-label script
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out candidate PR revision without retained credentials
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 pinned
+        with:
+          persist-credentials: false
+      - name: Check auto-label script syntax
+        run: node --check .github/scripts/auto-label.cjs
+      - name: Run auto-label unit tests
+        run: node --test .github/scripts/auto-label.test.cjs
+
+  apply-labels:
+    if: github.event_name == 'issues' || github.event_name == 'pull_request_target'
+    name: Apply deterministic labels
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Check out trusted default-branch auto-labeler (never untrusted PR code)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 pinned
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Classify and apply labels via GitHub API
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8 pinned
+        with:
+          script: |
+            await require('./.github/scripts/auto-label.cjs')({
+              github, context, core,
+            });

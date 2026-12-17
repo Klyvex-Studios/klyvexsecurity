@@ -1,0 +1,42 @@
+name: False Positive Report
+description: Report a rule finding that incorrectly flagged safe code, configuration, or benign runtime traffic.
+title: "[FP]: "
+labels: ["false-positive", "triage"]
+body:
+  - type: input
+    id: rule_id
+    attributes:
+      label: Rule ID & Version
+      description: Exact Klyvex rule ID and version from the finding or incident (e.g., `KLY-GIT-001` `0.1.0`).
+      placeholder: "KLY-SESSION-001 (0.1.0)"
+    validations:
+      required: true
+  - type: input
+    id: severity_confidence
+    attributes:
+      label: Reported Severity & Confidence
+      description: Exact `severity` and `confidence` values reported by Klyvex Shield.
+      placeholder: "high / likely"
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Sanitized Minimal Reproduction
+      description: Provide the smallest synthetic code snippet, manifest, or normalized event sequence that reproduces the false positive. Strip all real secrets, URLs, and proprietary details.
+    validations:
+      required: true
+  - type: textarea
+    id: rationale
+    attributes:
+      label: Why This Case Is Safe
+      description: Explain the mitigation, framework convention, or environment context that makes this safe, and whether Klyvex can observe it deterministically.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy Confirmation
+      options:
+        - label: I confirm this reproduction is sanitized and contains NO raw secrets, credentials, keys, tokens, or PII.
+          required: true

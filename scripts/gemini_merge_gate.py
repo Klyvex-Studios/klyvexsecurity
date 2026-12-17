@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Trusted-main deterministic release gate for a Gemini-assessed Klyvex PR.
 
 The model cannot grant GitHub human approval. This module may write an honestly
