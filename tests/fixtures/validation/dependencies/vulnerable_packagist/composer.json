@@ -1,0 +1,9 @@
+{
+  "name": "klyvex/validation-vulnerable-packagist",
+  "type": "project",
+  "require": {
+    "php": "^8.2",
+    "guzzlehttp/guzzle": "^7.4.0",
+    "twig/twig": "^3.4.0"
+  }
+}

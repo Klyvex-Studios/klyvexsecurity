@@ -1,0 +1,10 @@
+{
+  "name": "klyvex-validation-safe-npm",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "express": "^4.19.2",
+    "lodash": "^4.17.21",
+    "semver": "^7.5.2"
+  }
+}

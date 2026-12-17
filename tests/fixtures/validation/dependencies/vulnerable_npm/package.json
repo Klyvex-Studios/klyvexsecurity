@@ -1,0 +1,10 @@
+{
+  "name": "klyvex-validation-vulnerable-npm",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "express": "^4.19.0",
+    "lodash": "^4.17.20",
+    "semver": "^7.5.1"
+  }
+}
