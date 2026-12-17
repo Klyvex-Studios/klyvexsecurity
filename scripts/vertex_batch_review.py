@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Advisory-only Gemini audit of ALL open PRs, including draft stack children.
 
 Runs against trusted main only. Never sets klyvex/critical-review, approves,

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Conservative local Git ignore-policy coverage check.
 
 Checks effective Git ignore behavior for fixed representative filenames.

@@ -1,0 +1,60 @@
+name: Bug Report
+description: Report a reproducible defect in Klyvex Shield (never use for undisclosed security vulnerabilities).
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! If you found an undisclosed **security vulnerability** in Klyvex Shield itself, stop and use [GitHub Private Vulnerability Reporting](https://github.com/Klyvex-Studios/klyvexsecurity/security/advisories/new) instead (see `SECURITY.md`).
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      description: Which part of Klyvex Shield is affected?
+      options:
+        - CodeGuard CLI
+        - PHP Runtime
+        - Node.js Runtime
+        - Dependency Intelligence
+        - Back to Sender
+        - CI & Docs
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear, concise description of the bug and what you expected to happen instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      description: Provide minimal, sanitized steps or synthetic fixture code to reproduce the issue.
+      placeholder: |
+        1. Run `klyvex scan --project ./sample --format json`
+        2. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include OS and relevant runtime versions.
+      placeholder: |
+        - OS: (e.g., Ubuntu 24.04 / Windows 11 / macOS 15)
+        - Python / PHP / Node.js version:
+        - Klyvex Shield version or commit SHA:
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy & Secret Redaction Confirmation
+      options:
+        - label: I confirm this report contains NO raw secrets, real credentials, private keys, session tokens, or customer PII.
+          required: true
+        - label: I confirm this is not an undisclosed security vulnerability in Klyvex Shield itself.
+          required: true

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
 """Validate Klyvex shared JSON Schemas and representative examples."""
 
 from __future__ import annotations

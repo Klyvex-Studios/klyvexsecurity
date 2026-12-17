@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a Security Vulnerability (Private)
+    url: https://github.com/Klyvex-Studios/klyvexsecurity/security/advisories/new
+    about: Do NOT open a public issue for undisclosed security vulnerabilities. Follow SECURITY.md and report privately via GitHub Security Advisories.
+  - name: Security Policy & Disclosure Guide
+    url: https://github.com/Klyvex-Studios/klyvexsecurity/blob/main/SECURITY.md
+    about: Read supported versions, disclosure timelines, and safe-harbor scope before reporting security issues.
+  - name: Documentation & Coverage Boundaries
+    url: https://github.com/Klyvex-Studios/klyvexsecurity/blob/main/docs/V0_1_RELEASE_READINESS.md
+    about: Review supported ecosystems, rule coverage boundaries, and v0.1 release-readiness documentation.

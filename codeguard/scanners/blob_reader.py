@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Internal bounded reader for Git-index regular blobs (Issue #5).
 
 Callers must not print or serialize returned bytes. This is not a detector.
