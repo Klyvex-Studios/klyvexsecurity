@@ -36,7 +36,7 @@ def build_manifest(root: Path = ROOT, *, release_tag: str | None = None) -> dict
     php_pkg = _load_json(root / "composer.json")
     py_pkg = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
     advisory_path = root / "intelligence" / "advisories" / "index.json"
-    advisory_bytes = advisory_path.read_bytes()
+    advisory_bytes = advisory_path.read_bytes().replace(b"\r\n", b"\n")
     advisory_data = json.loads(advisory_bytes.decode("utf-8"))
     advisory_sha256 = hashlib.sha256(advisory_bytes).hexdigest()
 

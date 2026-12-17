@@ -32,7 +32,7 @@
   },
   "intelligence": {
     "version": "2026.12.16.1",
-    "sha256": "f7a168fb4a14019c862753ae0757aeeff551aa6e05ab2a9e938aca24e3b2589d",
+    "sha256": "a04981efba53cce7892667537ced71c436d8079fa8b0d5d5320521226072c418",
     "advisory_count": 9,
     "ttl_seconds": 604800
   }
