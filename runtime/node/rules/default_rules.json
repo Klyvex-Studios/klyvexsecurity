@@ -1,0 +1,195 @@
+[
+  {
+    "schema_version": "0.1.0",
+    "id": "KLY-RT-001",
+    "version": "0.1.0",
+    "name": "Repeated authentication failures",
+    "description": "Detects repeated login failures correlated by pseudonymous source or account key within a bounded sliding window.",
+    "category": "auth.brute_force",
+    "scope": ["runtime"],
+    "languages": ["javascript", "typescript"],
+    "frameworks": [],
+    "severity": "high",
+    "default_confidence": "likely",
+    "required_evidence": [
+      "event_type:auth.login_failure",
+      "correlation_key:source_key_or_account_key",
+      "window_threshold_exceeded"
+    ],
+    "conditions": {
+      "event_types": ["auth.login_failure"],
+      "mode": "threshold",
+      "correlation_keys": ["source_key", "account_key"],
+      "threshold": 5,
+      "window_seconds": 300,
+      "classification": "authentication_abuse"
+    },
+    "exclusions": [],
+    "risk_contribution": 35,
+    "remediation": "Verify application and edge rate limiting on login endpoints, enforce progressive backoff or lockout controls, and inspect the pseudonymous source/account timeline.",
+    "false_positive_notes": [
+      "Shared NAT egress gateways may group multiple legitimate users under a single source key.",
+      "Automated test suites running against non-isolated environments can trigger login failure thresholds."
+    ],
+    "references": [
+      "https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html"
+    ],
+    "enabled_by_default": true,
+    "experimental": false
+  },
+  {
+    "schema_version": "0.1.0",
+    "id": "KLY-RT-002",
+    "version": "0.1.0",
+    "name": "Repeated authorization denials",
+    "description": "Detects repeated protected-resource or permission denials for a pseudonymous account or source key within a bounded window.",
+    "category": "authorization.abuse",
+    "scope": ["runtime"],
+    "languages": ["javascript", "typescript"],
+    "frameworks": [],
+    "severity": "medium",
+    "default_confidence": "likely",
+    "required_evidence": [
+      "event_type:authorization.denied",
+      "correlation_key:account_key_or_source_key",
+      "window_threshold_exceeded"
+    ],
+    "conditions": {
+      "event_types": ["authorization.denied"],
+      "mode": "threshold",
+      "correlation_keys": ["account_key", "source_key"],
+      "threshold": 5,
+      "window_seconds": 300,
+      "classification": "authorization_abuse"
+    },
+    "exclusions": [],
+    "risk_contribution": 25,
+    "remediation": "Review RBAC/ABAC policy enforcement on the affected routes, confirm least-privilege role assignments, and investigate potential horizontal or vertical privilege probing.",
+    "false_positive_notes": [
+      "Stale frontend clients polling endpoints after a role downgrade can produce bursts of 403 responses."
+    ],
+    "references": [
+      "https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html"
+    ],
+    "enabled_by_default": true,
+    "experimental": false
+  },
+  {
+    "schema_version": "0.1.0",
+    "id": "KLY-RT-003",
+    "version": "0.1.0",
+    "name": "Administrative authentication failure burst",
+    "description": "Detects a burst of failed administrative authentication attempts correlated by pseudonymous source or account key.",
+    "category": "admin.auth_abuse",
+    "scope": ["runtime"],
+    "languages": ["javascript", "typescript"],
+    "frameworks": [],
+    "severity": "critical",
+    "default_confidence": "likely",
+    "required_evidence": [
+      "event_type:admin.auth_failure",
+      "correlation_key:source_key_or_account_key",
+      "window_threshold_exceeded"
+    ],
+    "conditions": {
+      "event_types": ["admin.auth_failure"],
+      "mode": "threshold",
+      "correlation_keys": ["source_key", "account_key"],
+      "threshold": 3,
+      "window_seconds": 300,
+      "classification": "admin_authentication_abuse"
+    },
+    "exclusions": [],
+    "risk_contribution": 60,
+    "remediation": "Restrict administrative endpoints by network allowlist/VPN, enforce phishing-resistant MFA, and verify strict rate limiting on admin login routes.",
+    "false_positive_notes": [
+      "Credential rotation mistakes by an administrator can trigger a small burst of failed admin logins."
+    ],
+    "references": [
+      "https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html"
+    ],
+    "enabled_by_default": true,
+    "experimental": false
+  },
+  {
+    "schema_version": "0.1.0",
+    "id": "KLY-RT-004",
+    "version": "0.1.0",
+    "name": "Malformed request burst",
+    "description": "Detects repeated malformed requests from a pseudonymous source key within a short sliding window.",
+    "category": "request.malformed_burst",
+    "scope": ["runtime"],
+    "languages": ["javascript", "typescript"],
+    "frameworks": [],
+    "severity": "medium",
+    "default_confidence": "possible",
+    "required_evidence": [
+      "event_type:request.malformed",
+      "correlation_key:source_key",
+      "window_threshold_exceeded"
+    ],
+    "conditions": {
+      "event_types": ["request.malformed"],
+      "mode": "threshold",
+      "correlation_keys": ["source_key"],
+      "threshold": 10,
+      "window_seconds": 120,
+      "classification": "malformed_request_abuse"
+    },
+    "exclusions": [],
+    "risk_contribution": 20,
+    "remediation": "Verify strict schema/input validation at request boundaries, check for automated fuzzing or parser probing, and confirm upstream request size and rate controls.",
+    "false_positive_notes": [
+      "Broken API client deployments or schema version mismatches can generate malformed request bursts."
+    ],
+    "references": [
+      "https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html"
+    ],
+    "enabled_by_default": true,
+    "experimental": false
+  },
+  {
+    "schema_version": "0.1.0",
+    "id": "KLY-RT-005",
+    "version": "0.1.0",
+    "name": "Session lifecycle anomaly",
+    "description": "Detects missing session identifier rotation after authentication or rapid session invalidation bursts within a bounded window.",
+    "category": "session.anomaly",
+    "scope": ["runtime"],
+    "languages": ["javascript", "typescript"],
+    "frameworks": [],
+    "severity": "high",
+    "default_confidence": "possible",
+    "required_evidence": [
+      "session_lifecycle_events",
+      "correlation_key:session_key_or_account_key_or_source_key"
+    ],
+    "conditions": {
+      "event_types": [
+        "session.created",
+        "session.rotated",
+        "session.invalidated",
+        "auth.login_success",
+        "admin.auth_success",
+        "admin.action"
+      ],
+      "mode": "session_anomaly",
+      "correlation_keys": ["session_key", "account_key", "source_key"],
+      "threshold": 3,
+      "window_seconds": 300,
+      "rotation_grace_seconds": 60,
+      "classification": "session_anomaly"
+    },
+    "exclusions": [],
+    "risk_contribution": 35,
+    "remediation": "Ensure session regeneration (e.g., req.session.regenerate()) is called immediately upon authentication or privilege elevation, and investigate unexpected repeated session invalidations for fixation or replay indicators.",
+    "false_positive_notes": [
+      "Stateless token-only flows that do not use server-managed sessions should omit session_key or disable session rotation checks where not applicable."
+    ],
+    "references": [
+      "https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html"
+    ],
+    "enabled_by_default": true,
+    "experimental": false
+  }
+]

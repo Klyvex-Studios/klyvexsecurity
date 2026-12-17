@@ -1,0 +1,27 @@
+{
+  "name": "@klyvex/shield-runtime-node",
+  "version": "0.1.0",
+  "description": "Local-first, zero-dependency Klyvex Shield Runtime for Node.js with exact semantic parity to the PHP Shield Runtime.",
+  "license": "MPL-2.0",
+  "type": "commonjs",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./express": "./src/adapters/expressAdapter.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "test": "node --test tests/runtime.test.cjs"
+  },
+  "dependencies": {},
+  "keywords": [
+    "klyvex",
+    "shield",
+    "security",
+    "runtime",
+    "telemetry",
+    "privacy"
+  ]
+}
