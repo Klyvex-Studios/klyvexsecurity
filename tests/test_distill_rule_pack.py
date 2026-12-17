@@ -34,6 +34,61 @@ class DistillRulePackTests(unittest.TestCase):
         self.assertEqual(rule["dos"], ["use prepared statements with bound parameters."])
         self.assertEqual(rule["donts"], ["concatenate request inputs into SQL strings."])
 
+    def test_distills_owasp_api_idor_and_race_condition_sections(self) -> None:
+        owasp_sample = """API1:2023 Broken Object Level Authorization (IDOR / BOLA, CWE-639)
+Vulnerable:
+- Passing client-supplied record IDs directly into ORM queries without checking ownership.
+How to Prevent:
+- Enforce server-side object ownership checks against the authenticated session user on every endpoint.
+
+## Race Conditions & Idempotency (CWE-362)
+Anti-pattern:
+- Checking account balance and deducting funds in two separate non-atomic queries.
+Remediation:
+- Use atomic database transactions, row-level locks, and idempotency keys on state-changing payments.
+"""
+        pack = distill_rule_pack.distill_text(
+            owasp_sample,
+            pack_id="owasp-api-pack",
+            pack_version="2026.12.17.1",
+        )
+        self.assertEqual(len(pack["rules"]), 2)
+        bola = pack["rules"][0]
+        self.assertEqual(bola["category"], "authorization")
+        self.assertEqual(bola["severity"], "high")
+        self.assertEqual(bola["cwe"], ["CWE-639"])
+        self.assertEqual(bola["owasp"], ["API1:2023"])
+
+        race = pack["rules"][1]
+        self.assertEqual(race["category"], "race-condition")
+        self.assertEqual(race["cwe"], ["CWE-362"])
+
+    def test_batch_input_dir_with_measure_ram(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            src_dir = tmp_path / "pdfs_txt"
+            src_dir.mkdir()
+            (src_dir / "a.md").write_text(
+                "## Stored XSS (CWE-79)\n"
+                "NEVER render raw database HTML with unescaped templates.\n"
+                "ALWAYS contextually escape output and enforce CSP.\n",
+                encoding="utf-8",
+            )
+            (src_dir / "b.txt").write_text(
+                "1. Upstream Reverse Proxy Headers\n"
+                "AVOID trusting X-Forwarded-For without trusted proxy allowlists.\n"
+                "ENFORCE HSTS, Secure/HttpOnly cookies, and trusted proxy rules.\n",
+                encoding="utf-8",
+            )
+            dst = tmp_path / "batch.json"
+            rc = distill_rule_pack.main(
+                ["--input-dir", str(src_dir), "--output", str(dst), "--pack-id", "batch-pack", "--measure-ram"]
+            )
+            self.assertEqual(rc, 0)
+            data = json.loads(dst.read_text(encoding="utf-8"))
+            self.assertEqual(len(data["rules"]), 2)
+            self.assertEqual({r["category"] for r in data["rules"]}, {"xss", "transport-and-headers"})
+
     def test_cli_rejects_missing_or_oversized_and_writes_valid_json(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)

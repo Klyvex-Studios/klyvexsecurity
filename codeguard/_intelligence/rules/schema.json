@@ -45,6 +45,10 @@
             "type": "array",
             "items": { "type": "string", "pattern": "^CWE-[0-9]+$" }
           },
+          "owasp": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^(?:API|A)[0-9]{1,2}:[0-9]{4}$" }
+          },
           "languages": {
             "type": "array",
             "minItems": 1,
