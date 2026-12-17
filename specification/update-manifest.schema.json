@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://klyvex.dev/specification/update-manifest.schema.json",
+  "$id": "https://security.klyvex-studios.tech/specification/update-manifest.schema.json",
   "title": "Klyvex Security Update Manifest",
   "type": "object",
   "additionalProperties": false,

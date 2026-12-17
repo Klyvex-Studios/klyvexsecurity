@@ -4,11 +4,16 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "klyvex-codeguard"
-version = "0.1.0.dev0"
-description = "Klyvex CodeGuard local-first CLI skeleton"
+version = "0.1.0"
+description = "Klyvex Security (CodeGuard) local-first deterministic developer security CLI"
 requires-python = ">=3.11"
 license = {text = "MPL-2.0"}
 dependencies = []
+
+[project.urls]
+Homepage = "https://security.klyvex-studios.tech"
+Repository = "https://github.com/Klyvex-Studios/klyvexsecurity"
+Issues = "https://github.com/Klyvex-Studios/klyvexsecurity/issues"
 
 [project.scripts]
 klyvex = "codeguard.cli:main"
@@ -16,3 +21,6 @@ klyvex = "codeguard.cli:main"
 [tool.setuptools.packages.find]
 include = ["codeguard*"]
 exclude = ["codeguard.tests*"]
+
+[tool.setuptools.package-data]
+codeguard = ["_intelligence/README.md", "_intelligence/**/*.json"]

@@ -70,11 +70,33 @@ class CodeGuardCLITests(unittest.TestCase):
         document = json.loads(output)
         self.assertEqual(document["schema_version"], "0.1.0")
         self.assertEqual(document["findings"], [])
-        self.assertEqual(document["scanners"], [])
-        self.assertIn("does not imply security", document["coverage_notice"])
+        self.assertEqual(document["scanners"], ["dependency-inventory"])
+        self.assertIn("coverage is limited", document["coverage_notice"])
         self.assertEqual(output, self.invoke(
             "scan", "--project", str(self.root), "--format", "json"
         )[1])
+
+        # Explicit empty registry still reports zero scanners and non-assurance notice.
+        status_empty, output_empty, _ = self.invoke(
+            "scan", "--project", str(self.root), "--format", "json",
+            registry=ScannerRegistry(),
+        )
+        self.assertEqual(status_empty, EXIT_OK)
+        empty_doc = json.loads(output_empty)
+        self.assertEqual(empty_doc["scanners"], [])
+        self.assertIn("does not imply security", empty_doc["coverage_notice"])
+
+    def test_default_scan_reports_dependency_findings(self):
+        (self.root / "requirements.txt").write_text("requests==2.30.0\n", encoding="utf-8")
+        status, output, errors = self.invoke(
+            "scan", "--project", str(self.root), "--format", "json"
+        )
+        self.assertEqual(status, EXIT_OK)
+        self.assertEqual(errors, "")
+        document = json.loads(output)
+        self.assertIn("dependency-inventory", document["scanners"])
+        rule_ids = {item["rule_id"] for item in document["findings"]}
+        self.assertIn("KLY-DEP-001", rule_ids)
 
     def test_dev_once_runs_baseline_and_exits_cleanly(self):
         (self.root / "app.py").write_text("x = 1\n", encoding="utf-8")
@@ -91,7 +113,7 @@ class CodeGuardCLITests(unittest.TestCase):
         self.assertTrue(document["watch"]["baseline"])
         self.assertEqual(document["watch"]["tracked_file_count"], 1)
         self.assertFalse(document["watch"]["truncated"]["any"])
-        self.assertIn("does not imply security", document["coverage_notice"])
+        self.assertIn("coverage is limited", document["coverage_notice"])
         # Byte-for-byte deterministic JSON output across repeated --once runs.
         self.assertEqual(
             output,

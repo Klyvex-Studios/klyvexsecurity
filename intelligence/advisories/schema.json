@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://klyvex.dev/intelligence/advisories/schema.json",
+  "$id": "https://security.klyvex-studios.tech/intelligence/advisories/schema.json",
   "title": "Klyvex Compact Dependency Advisory Bundle",
   "description": "Compact, independently versioned offline dependency advisory snapshot consumed by CodeGuard without network access.",
   "type": "object",

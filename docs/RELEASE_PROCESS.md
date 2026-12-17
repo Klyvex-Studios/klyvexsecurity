@@ -1,6 +1,6 @@
 # Klyvex Shield Release & Publishing Process
 
-This document defines the reproducible, integrity-verified release procedure for **Klyvex Shield** (`codeguard`, `runtime/php`, `runtime/node`, and `intelligence` advisory snapshots).
+This document defines the reproducible, integrity-verified release procedure for **Klyvex Shield** (`codeguard`, `runtime/php`, `runtime/node`, and `intelligence` advisory snapshots). Official documentation and homepage: <https://security.klyvex-studios.tech>.
 
 ## 1. Versioning Policy
 
@@ -8,7 +8,7 @@ Klyvex Shield uses independent versioning across its artifacts so security intel
 
 | Artifact | Versioning Scheme | Source of Truth |
 | --- | --- | --- |
-| Core repository & packages (`klyvex-codeguard`, `klyvex-studios/klyvex-security`, `klyvex-security`) | **SemVer** (`v0.1.0`, `v0.1.1`, ...) | `pyproject.toml`, `runtime/node/package.json`, Git tags (`vX.Y.Z`) |
+| Core repository & packages (`klyvex-codeguard`, `klyvex-studios/klyvex-security`, `klyvex-security`) | **SemVer** (`v0.1.0`, `v0.1.1`, ...) | `pyproject.toml`, `composer.json`, `runtime/php/composer.json`, `runtime/node/package.json`, Git tags (`vX.Y.Z`) |
 | Shared JSON Schemas (`specification/`) | **SemVer** (`0.1.0`) | `schema_version` across `specification/*.schema.json` |
 | Static & Runtime Detection Rules | **SemVer** (`0.1.0`, `0.1.1-tuned`) | Per-rule `version` / `rule_version` metadata |
 | Offline Dependency Advisory Snapshots (`intelligence/advisories/`) | **CalVer** (`YYYY.MM.DD.N`) | `intelligence_version` inside `intelligence/advisories/index.json` |
@@ -20,8 +20,8 @@ Klyvex Shield uses independent versioning across its artifacts so security intel
 Before cutting any release tag (`vX.Y.Z`), verify all gates on a clean checkout of `main`:
 
 1. **All CI checks green on exact release commit:** Semgrep SAST, multi-language quality (`scripts/comprehensive_quality.py`), Zizmor workflow security lint, and PHP/Node parity tests.
-2. **Version alignment:** Confirm version strings match across `pyproject.toml` (remove `.dev0` for stable tags), `runtime/node/package.json`, and release notes.
-3. **Zero third-party runtime dependencies:** Re-verify `pyproject.toml`, `runtime/php/composer.json`, and `runtime/node/package.json` declare zero production runtime dependencies.
+2. **Version alignment:** Confirm version strings match across `pyproject.toml` (remove `.dev0` for stable tags), `composer.json`, `runtime/php/composer.json`, `runtime/node/package.json`, `updates/manifest.json` (`python -B scripts/generate_update_manifest.py --check`), and release notes, and verify homepage URLs point to `https://security.klyvex-studios.tech`.
+3. **Zero third-party runtime dependencies:** Re-verify `pyproject.toml`, `composer.json`, `runtime/php/composer.json`, and `runtime/node/package.json` declare zero production runtime dependencies.
 4. **SPDX & license hygiene:** Run `python -B -m unittest tests/test_release_readiness.py -v` and confirm `LICENSE` (MPL-2.0) and `intelligence/README.md` (CC-BY-4.0 attribution) are intact.
 5. **Advisory snapshot freshness:** Confirm `intelligence/advisories/index.json` passes schema validation and has a matching `.sha256` digest.
 6. **Secret & artifact hygiene:** Run `klyvex scan --project . --format json` and confirm zero tracked secrets, `.env` files, or build artifacts exist in `git status`.

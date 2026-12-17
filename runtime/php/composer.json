@@ -4,7 +4,7 @@
   "description": "Local-first, zero-dependency Klyvex Shield Runtime for PHP with exact semantic parity to Node.js and built-in signed manifest update checks.",
   "type": "library",
   "license": "MPL-2.0",
-  "homepage": "https://github.com/Klyvex-Studios/klyvexsecurity",
+  "homepage": "https://security.klyvex-studios.tech",
   "require": {
     "php": ">=8.1"
   },

@@ -111,6 +111,24 @@ class ReleaseReadinessTests(unittest.TestCase):
         self.assertEqual(node_manifest.get("dependencies", {}), {})
         self.assertEqual(node_manifest.get("devDependencies", {}), {})
 
+    def test_packaged_intelligence_matches_canonical_bundle(self) -> None:
+        canonical = ROOT / "intelligence"
+        packaged = ROOT / "codeguard" / "_intelligence"
+        self.assertTrue(packaged.is_dir(), "codeguard/_intelligence must exist for wheel packaging.")
+        canonical_files = sorted(
+            p.relative_to(canonical).as_posix() for p in canonical.rglob("*") if p.is_file()
+        )
+        packaged_files = sorted(
+            p.relative_to(packaged).as_posix() for p in packaged.rglob("*") if p.is_file()
+        )
+        self.assertEqual(canonical_files, packaged_files)
+        for rel in canonical_files:
+            self.assertEqual(
+                (canonical / rel).read_bytes().replace(b"\r\n", b"\n"),
+                (packaged / rel).read_bytes().replace(b"\r\n", b"\n"),
+                f"Packaged intelligence file out of sync: {rel}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

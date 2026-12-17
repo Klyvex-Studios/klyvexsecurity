@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://klyvex.dev/specification/incident.schema.json",
+  "$id": "https://security.klyvex-studios.tech/specification/incident.schema.json",
   "title": "Klyvex Incident",
   "type": "object",
   "additionalProperties": false,

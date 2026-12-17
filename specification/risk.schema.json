@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://klyvex.dev/specification/risk.schema.json",
+  "$id": "https://security.klyvex-studios.tech/specification/risk.schema.json",
   "title": "Klyvex Risk Summary",
   "type": "object",
   "additionalProperties": false,

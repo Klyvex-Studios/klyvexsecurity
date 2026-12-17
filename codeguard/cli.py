@@ -117,6 +117,9 @@ def _default_registry_for(command: str, context) -> ScannerRegistry:
         if command in ("scan", "ci", "dev"):
             from .scanners.ignore_coverage import scanner as ignore_scanner
             registry.register(ignore_scanner())
+    if command in ("scan", "ci", "dev"):
+        from .scanners.dependency_inventory import scanner as dependency_scanner
+        registry.register(dependency_scanner())
     return registry
 
 

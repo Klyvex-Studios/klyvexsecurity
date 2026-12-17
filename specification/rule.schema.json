@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://klyvex.dev/specification/rule.schema.json",
+  "$id": "https://security.klyvex-studios.tech/specification/rule.schema.json",
   "title": "Klyvex Rule",
   "type": "object",
   "additionalProperties": false,

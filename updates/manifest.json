@@ -23,7 +23,7 @@
     },
     "pypi": {
       "name": "klyvex-codeguard",
-      "version": "0.1.0.dev0",
+      "version": "0.1.0",
       "min_runtime": ">=3.11",
       "registry_url": "https://pypi.org/pypi/klyvex-codeguard/json",
       "install_command": "pip install klyvex-codeguard",

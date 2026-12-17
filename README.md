@@ -1,6 +1,9 @@
-# Klyvex Shield
+# Klyvex Security (Klyvex Shield)
 
-**Klyvex Shield** is a deterministic-first, local-first developer security and defensive incident-intelligence ecosystem for web applications.
+**Klyvex Security** (**Klyvex Shield**) is a deterministic-first, local-first developer security and defensive incident-intelligence ecosystem for web applications.
+
+- **Website:** <https://security.klyvex-studios.tech>
+- **AI Coding Agents:** See [`AGENTS.md`](AGENTS.md) for non-interactive CLI execution, JSON parsing, strict privacy redaction, and automated `gh issue create` reporting.
 
 Klyvex Shield operates **locally without requiring a Klyvex-managed server, live network calls, or AI API keys**. Core security findings, runtime correlation, risk scoring, and incident timelines are produced strictly from explicit, reproducible rules and shared Draft 2020-12 JSON schemas (`specification/`).
 
@@ -151,7 +154,7 @@ CodeGuard ships **15 static rules** and Shield Runtime ships **5 deterministic r
 | **Git Sensitive Paths & Artifacts** | `KLY-GIT-001` | Default-on (`scan`, `staged`, `ci`, `dev`) | Metadata-only filename classification (`path_sha256` only; never emits raw paths or file contents). |
 | **Git Ignore-Policy Coverage** | `KLY-GIT-002` | Default-on (`scan`, `ci`, `dev`) | Evaluates 8 fixed `.env` probes against tracked, clean `.gitignore` files. |
 | **Git-Index Secret Assignments** | `KLY-GIT-003` | Opt-in (`experimental_hold`) | Bounded Git-index blob assignment checks with redaction (`codeguard/scanners/secret_assignments.py`). |
-| **Offline Dependency Advisories** | `KLY-DEP-001`, `KLY-DEP-002`, `KLY-DEP-003` | Programmatic scanner (`default_on_ready`) | Zero-network matching against SHA-256-verified OSV/GHSA snapshot (`npm`, `Packagist`, `PyPI`); fail-safe staleness/parse/unsupported notices. |
+| **Offline Dependency Advisories** | `KLY-DEP-001`, `KLY-DEP-002`, `KLY-DEP-003` | Default-on (`scan`, `ci`, `dev`) | Zero-network matching against SHA-256-verified OSV/GHSA snapshot (`npm`, `Packagist`, `PyPI`); fail-safe staleness/parse/unsupported notices. |
 | **Language & Framework Rules** | `KLY-SESSION-001`, `KLY-SESSION-002`, `KLY-FILE-001`, `KLY-FILE-002`, `KLY-SQL-001`, `KLY-XSS-001`, `KLY-CSRF-001`, `KLY-RATE-001`, `KLY-CODE-001` | Opt-in (`enabled_by_default = False`) | Bounded single-file checks (`256 KiB`/file, `5,000` files max); explicit Laravel & Express adapters for CSRF/rate-limit. See [`docs/CODEGUARD_LANGUAGE_RULES.md`](docs/CODEGUARD_LANGUAGE_RULES.md). |
 | **Shield Runtime Rules (PHP & Node)** | `KLY-RT-001` .. `KLY-RT-005` | Default-on in `ShieldRuntime` | Bounded sliding-window correlation for auth brute force, authz denials, admin auth abuse, malformed bursts, and session lifecycle anomalies with versioned threshold tuning. |
 
@@ -191,6 +194,9 @@ Klyvex Shield reports **bounded, deterministic observations**, never universal p
 
 ## Documentation & Governance
 
+- **[AI Agent Guide (`AGENTS.md`)](AGENTS.md)** — non-interactive install/run commands, JSON output contracts, mandatory secret redaction, and automated GitHub issue reporting.
+- **[Vulnerability & Secure Coding Do's and Don'ts](docs/VULNERABILITY_DOS_AND_DONTS.md)** ([PDF](docs/Klyvex-Security-Vulnerability-Dos-and-Donts.pdf)) — deterministic rule boundaries, safe knowledge distillation workflow, and concrete Do's/Don'ts across all 20 v0.1 rules.
+- **[Hybrid Protection Architecture](docs/HYBRID_PROTECTION_ARCHITECTURE.md)** — open-core vs. private server boundaries, Kerckhoffs's principle, MPL-2.0 source obligations, and client integrity hardening.
 - **[v0.1 Release Readiness Review](docs/V0_1_RELEASE_READINESS.md)** — package sizes, benchmarks, dependency audit, SPDX audit, and honest v0.1 readiness status.
 - **[Detection Validation & False-Positive Report](docs/VALIDATION_AND_FP_REPORT.md)** — 20-rule synthetic validation metrics, threshold tuning, canary redaction audit, and graduation decisions.
 - **[PHP & Node.js Runtime Parity Report](docs/PHP_NODE_PARITY_REPORT.md)** — verified 10-scenario equivalence matrix and platform-idiomatic differences.

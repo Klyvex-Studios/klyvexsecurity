@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://klyvex.dev/specification/event.schema.json",
+  "$id": "https://security.klyvex-studios.tech/specification/event.schema.json",
   "title": "Klyvex Runtime Event",
   "type": "object",
   "additionalProperties": false,

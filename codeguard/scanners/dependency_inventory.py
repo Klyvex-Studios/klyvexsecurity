@@ -42,14 +42,20 @@ RULE_UNSUPPORTED_ECOSYSTEM = "KLY-DEP-003"
 RULE_VERSION = "0.1.0"
 
 SUPPORTED_ECOSYSTEMS = ("npm", "Packagist", "PyPI")
-DEFAULT_ADVISORY_PATH = (
-    Path(__file__).resolve().parents[2] / "intelligence" / "advisories" / "index.json"
-)
+_REPO_INTELLIGENCE_DIR = Path(__file__).resolve().parents[2] / "intelligence"
+_PACKAGED_INTELLIGENCE_DIR = Path(__file__).resolve().parents[1] / "_intelligence"
+
+
+def _default_intelligence_dir() -> Path:
+    if (_REPO_INTELLIGENCE_DIR / "advisories" / "index.json").is_file():
+        return _REPO_INTELLIGENCE_DIR
+    return _PACKAGED_INTELLIGENCE_DIR
+
+
+_DEFAULT_INTELLIGENCE_DIR = _default_intelligence_dir()
+DEFAULT_ADVISORY_PATH = _DEFAULT_INTELLIGENCE_DIR / "advisories" / "index.json"
 DEFAULT_REMEDIATION_PATH = (
-    Path(__file__).resolve().parents[2]
-    / "intelligence"
-    / "remediation"
-    / "dependency_guidance.json"
+    _DEFAULT_INTELLIGENCE_DIR / "remediation" / "dependency_guidance.json"
 )
 
 _UNSUPPORTED_MANIFESTS: tuple[tuple[str, str, str], ...] = (

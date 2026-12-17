@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://klyvex.dev/specification/finding.schema.json",
+  "$id": "https://security.klyvex-studios.tech/specification/finding.schema.json",
   "title": "Klyvex Finding",
   "type": "object",
   "additionalProperties": false,
