@@ -1,0 +1,6 @@
+{
+  "name": "klyvex-fixture/session-001-laravel-safe",
+  "require": {
+    "laravel/framework": "^11.0"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "klyvex-fixture/rate-001-laravel-vuln",
+  "require": {
+    "laravel/framework": "^11.0"
+  }
+}

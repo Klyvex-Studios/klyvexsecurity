@@ -1,0 +1,7 @@
+{
+  "name": "klyvex-fixture-session-002-express-safe",
+  "dependencies": {
+    "express": "^4.19.0",
+    "express-session": "^1.18.0"
+  }
+}

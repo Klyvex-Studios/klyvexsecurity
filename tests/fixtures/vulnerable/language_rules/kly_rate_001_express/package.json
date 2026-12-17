@@ -1,0 +1,6 @@
+{
+  "name": "klyvex-fixture-rate-001-express-vuln",
+  "dependencies": {
+    "express": "^4.19.0"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "klyvex-fixture-csrf-001-express-safe",
+  "dependencies": {
+    "express": "^4.19.0",
+    "express-session": "^1.18.0",
+    "csrf-csrf": "^3.0.0"
+  }
+}
