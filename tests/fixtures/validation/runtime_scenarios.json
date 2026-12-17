@@ -1,0 +1,309 @@
+{
+  "schema_version": "0.1.0",
+  "description": "Authorized synthetic runtime validation scenarios and threshold tuning matrices for PHP Shield Runtime (KLY-RT-001 .. KLY-RT-005).",
+  "base_timestamp": 1791032400,
+  "baseline_scenarios": [
+    {
+      "id": "rt_safe_normal_traffic",
+      "label": "safe",
+      "rule_id": "ALL",
+      "description": "Benign browsing, rotated logins, and sub-threshold occasional errors across all event types.",
+      "events": [
+        {"event_type": "request.observed", "offset_s": 0, "payload": {"source": "198.51.100.10", "route": "/health", "method": "GET", "status_code": 200}},
+        {"event_type": "session.created", "offset_s": 1, "payload": {"source": "198.51.100.10", "session": "safe-sess-01", "route": "/login", "method": "GET", "status_code": 200}},
+        {"event_type": "auth.login_success", "offset_s": 3, "payload": {"source": "198.51.100.10", "account": "alice@example.test", "session": "safe-sess-01", "route": "/login", "method": "POST", "status_code": 200, "features": {"session_rotated": true}}},
+        {"event_type": "auth.login_failure", "offset_s": 5, "payload": {"source": "198.51.100.11", "account": "bob@example.test", "route": "/login", "method": "POST", "status_code": 401}},
+        {"event_type": "auth.login_failure", "offset_s": 10, "payload": {"source": "198.51.100.11", "account": "bob@example.test", "route": "/login", "method": "POST", "status_code": 401}},
+        {"event_type": "auth.login_failure", "offset_s": 15, "payload": {"source": "198.51.100.11", "account": "bob@example.test", "route": "/login", "method": "POST", "status_code": 401}},
+        {"event_type": "auth.login_failure", "offset_s": 20, "payload": {"source": "198.51.100.11", "account": "bob@example.test", "route": "/login", "method": "POST", "status_code": 401}},
+        {"event_type": "authorization.denied", "offset_s": 25, "payload": {"source": "198.51.100.12", "account": "carol@example.test", "route": "/api/reports", "method": "GET", "status_code": 403}},
+        {"event_type": "authorization.denied", "offset_s": 30, "payload": {"source": "198.51.100.12", "account": "carol@example.test", "route": "/api/reports", "method": "GET", "status_code": 403}},
+        {"event_type": "admin.auth_failure", "offset_s": 35, "payload": {"source": "198.51.100.13", "account": "ops@example.test", "route": "/admin/login", "method": "POST", "status_code": 401}},
+        {"event_type": "admin.auth_failure", "offset_s": 40, "payload": {"source": "198.51.100.13", "account": "ops@example.test", "route": "/admin/login", "method": "POST", "status_code": 401}},
+        {"event_type": "request.malformed", "offset_s": 45, "payload": {"source": "198.51.100.14", "route": "/api/orders", "method": "POST", "status_code": 400}},
+        {"event_type": "request.malformed", "offset_s": 47, "payload": {"source": "198.51.100.14", "route": "/api/orders", "method": "POST", "status_code": 400}},
+        {"event_type": "session.invalidated", "offset_s": 50, "payload": {"source": "198.51.100.10", "account": "alice@example.test", "session": "safe-sess-01", "route": "/logout", "method": "POST", "status_code": 204}}
+      ],
+      "expected": {
+        "incident_count": 0,
+        "rule_ids": []
+      }
+    },
+    {
+      "id": "rt_safe_window_expiry",
+      "label": "safe",
+      "rule_id": "KLY-RT-001",
+      "description": "Four failures followed by a fifth after the 300s sliding window expires must produce zero incidents.",
+      "events": [
+        {"event_type": "auth.login_failure", "offset_s": 0, "payload": {"source": "198.51.100.20", "account": "dave@example.test", "route": "/login", "method": "POST", "status_code": 401}},
+        {"event_type": "auth.login_failure", "offset_s": 10, "payload": {"source": "198.51.100.20", "account": "dave@example.test", "route": "/login", "method": "POST", "status_code": 401}},
+        {"event_type": "auth.login_failure", "offset_s": 20, "payload": {"source": "198.51.100.20", "account": "dave@example.test", "route": "/login", "method": "POST", "status_code": 401}},
+        {"event_type": "auth.login_failure", "offset_s": 30, "payload": {"source": "198.51.100.20", "account": "dave@example.test", "route": "/login", "method": "POST", "status_code": 401}},
+        {"event_type": "auth.login_failure", "offset_s": 340, "payload": {"source": "198.51.100.20", "account": "dave@example.test", "route": "/login", "method": "POST", "status_code": 401}}
+      ],
+      "expected": {
+        "incident_count": 0,
+        "rule_ids": []
+      }
+    },
+    {
+      "id": "rt_safe_rotated_session",
+      "label": "safe",
+      "rule_id": "KLY-RT-005",
+      "description": "Pre-created session rotated immediately after login before privileged admin action must produce zero incidents.",
+      "events": [
+        {"event_type": "session.created", "offset_s": 0, "payload": {"source": "198.51.100.25", "session": "rot-sess-ok", "route": "/login", "method": "GET", "status_code": 200}},
+        {"event_type": "auth.login_success", "offset_s": 2, "payload": {"source": "198.51.100.25", "account": "erin@example.test", "session": "rot-sess-ok", "route": "/login", "method": "POST", "status_code": 200}},
+        {"event_type": "session.rotated", "offset_s": 3, "payload": {"source": "198.51.100.25", "account": "erin@example.test", "session": "rot-sess-ok", "route": "/login", "method": "POST", "status_code": 200}},
+        {"event_type": "admin.action", "offset_s": 5, "payload": {"source": "198.51.100.25", "account": "erin@example.test", "session": "rot-sess-ok", "route": "/admin/settings", "method": "POST", "status_code": 200, "outcome": "success"}}
+      ],
+      "expected": {
+        "incident_count": 0,
+        "rule_ids": []
+      }
+    },
+    {
+      "id": "rt_attack_kly_rt_001_brute_force",
+      "label": "vulnerable",
+      "rule_id": "KLY-RT-001",
+      "description": "Six login failures within 25s trigger KLY-RT-001 high-risk incident while redacting canary secrets and PII.",
+      "repeat_event": {
+        "count": 6,
+        "step_s": 5,
+        "event_type": "auth.login_failure",
+        "payload": {
+          "source": "203.0.113.77",
+          "account": "canary.victim@example.test",
+          "route": "/login?token=klyvex_canary_query_leak_4455",
+          "method": "POST",
+          "status_code": 401,
+          "password": "KLYVEX_CANARY_RT_PASSWORD_77889900",
+          "authorization": "Bearer klyvex_canary_bearer_token_99887766",
+          "features": {
+            "api_key": "sk_live_klyvexcanary0011223344",
+            "reason_class": "invalid_credentials"
+          }
+        }
+      },
+      "expected": {
+        "incident_count": 1,
+        "rule_ids": ["KLY-RT-001"],
+        "rule_version": "0.1.0",
+        "classification": "authentication_abuse",
+        "risk_score": 35,
+        "risk_band": "high"
+      }
+    },
+    {
+      "id": "rt_attack_kly_rt_002_authz_probe",
+      "label": "vulnerable",
+      "rule_id": "KLY-RT-002",
+      "description": "Five authorization denials within 20s trigger KLY-RT-002 medium-risk incident.",
+      "repeat_event": {
+        "count": 5,
+        "step_s": 4,
+        "event_type": "authorization.denied",
+        "payload": {
+          "source": "203.0.113.82",
+          "account": "probe.user@example.test",
+          "route": "/api/v1/admin/export",
+          "method": "GET",
+          "status_code": 403,
+          "features": {"permission_class": "admin.export"}
+        }
+      },
+      "expected": {
+        "incident_count": 1,
+        "rule_ids": ["KLY-RT-002"],
+        "rule_version": "0.1.0",
+        "classification": "authorization_abuse",
+        "risk_score": 25,
+        "risk_band": "medium"
+      }
+    },
+    {
+      "id": "rt_attack_kly_rt_003_admin_burst",
+      "label": "vulnerable",
+      "rule_id": "KLY-RT-003",
+      "description": "Three administrative auth failures within 10s trigger KLY-RT-003 critical-risk incident.",
+      "repeat_event": {
+        "count": 3,
+        "step_s": 3,
+        "event_type": "admin.auth_failure",
+        "payload": {
+          "source": "203.0.113.83",
+          "account": "root.admin@example.test",
+          "route": "/admin/login",
+          "method": "POST",
+          "status_code": 401
+        }
+      },
+      "expected": {
+        "incident_count": 1,
+        "rule_ids": ["KLY-RT-003"],
+        "rule_version": "0.1.0",
+        "classification": "admin_authentication_abuse",
+        "risk_score": 60,
+        "risk_band": "critical"
+      }
+    },
+    {
+      "id": "rt_attack_kly_rt_004_malformed_burst",
+      "label": "vulnerable",
+      "rule_id": "KLY-RT-004",
+      "description": "Ten malformed requests within 20s trigger KLY-RT-004 medium-risk incident.",
+      "repeat_event": {
+        "count": 10,
+        "step_s": 2,
+        "event_type": "request.malformed",
+        "payload": {
+          "source": "203.0.113.84",
+          "route": "/api/v1/search",
+          "method": "POST",
+          "status_code": 400,
+          "features": {"parse_error_class": "invalid_json"}
+        }
+      },
+      "expected": {
+        "incident_count": 1,
+        "rule_ids": ["KLY-RT-004"],
+        "rule_version": "0.1.0",
+        "classification": "malformed_request_abuse",
+        "risk_score": 20,
+        "risk_band": "medium"
+      }
+    },
+    {
+      "id": "rt_attack_kly_rt_005_unrotated_session",
+      "label": "vulnerable",
+      "rule_id": "KLY-RT-005",
+      "description": "Unrotated pre-existing session reused for admin action triggers KLY-RT-005 high-risk incident.",
+      "events": [
+        {"event_type": "session.created", "offset_s": 0, "payload": {"source": "203.0.113.85", "session": "raw-canary-session-id-4455", "route": "/login", "method": "GET", "status_code": 200}},
+        {"event_type": "auth.login_success", "offset_s": 3, "payload": {"source": "203.0.113.85", "account": "fixation@example.test", "session": "raw-canary-session-id-4455", "route": "/login", "method": "POST", "status_code": 200}},
+        {"event_type": "admin.action", "offset_s": 8, "payload": {"source": "203.0.113.85", "account": "fixation@example.test", "session": "raw-canary-session-id-4455", "route": "/admin/roles", "method": "POST", "status_code": 200}}
+      ],
+      "expected": {
+        "incident_count": 1,
+        "rule_ids": ["KLY-RT-005"],
+        "rule_version": "0.1.0",
+        "classification": "session_anomaly",
+        "risk_score": 35,
+        "risk_band": "high",
+        "trigger_mode": "missing_session_rotation"
+      }
+    },
+    {
+      "id": "rt_attack_kly_rt_005_rapid_invalidation",
+      "label": "vulnerable",
+      "rule_id": "KLY-RT-005",
+      "description": "Three rapid session invalidations within 6s trigger KLY-RT-005 high-risk incident.",
+      "events": [
+        {"event_type": "session.invalidated", "offset_s": 0, "payload": {"source": "203.0.113.86", "account": "churn@example.test", "session": "churn-s1", "route": "/logout", "method": "POST", "status_code": 204}},
+        {"event_type": "session.invalidated", "offset_s": 2, "payload": {"source": "203.0.113.86", "account": "churn@example.test", "session": "churn-s2", "route": "/logout", "method": "POST", "status_code": 204}},
+        {"event_type": "session.invalidated", "offset_s": 4, "payload": {"source": "203.0.113.86", "account": "churn@example.test", "session": "churn-s3", "route": "/logout", "method": "POST", "status_code": 204}}
+      ],
+      "expected": {
+        "incident_count": 1,
+        "rule_ids": ["KLY-RT-005"],
+        "rule_version": "0.1.0",
+        "classification": "session_anomaly",
+        "risk_score": 35,
+        "risk_band": "high",
+        "trigger_mode": "rapid_invalidation"
+      }
+    }
+  ],
+  "threshold_tuning_scenarios": [
+    {
+      "rule_id": "KLY-RT-001",
+      "rationale": "Shared office NAT egress can produce 6-8 concurrent benign login mistakes; raising threshold from 5 to 10 in v0.1.1-tuned suppresses NAT noise while catching sustained brute force.",
+      "baseline": {"rule_version": "0.1.0", "threshold": 5, "window_seconds": 300},
+      "tuned": {"rule_version": "0.1.1-tuned", "threshold": 10, "window_seconds": 300},
+      "benign_burst": {
+        "count": 6,
+        "step_s": 10,
+        "event_type": "auth.login_failure",
+        "payload": {"source": "198.51.100.201", "route": "/login", "method": "POST", "status_code": 401}
+      },
+      "attack_burst": {
+        "count": 12,
+        "step_s": 4,
+        "event_type": "auth.login_failure",
+        "payload": {"source": "203.0.113.201", "account": "target@example.test", "route": "/login", "method": "POST", "status_code": 401}
+      }
+    },
+    {
+      "rule_id": "KLY-RT-002",
+      "rationale": "Stale SPA clients polling after role downgrade can emit 6 consecutive 403s; raising threshold from 5 to 10 with a tighter 180s window in v0.1.1-tuned filters stale polls while catching privilege probing.",
+      "baseline": {"rule_version": "0.1.0", "threshold": 5, "window_seconds": 300},
+      "tuned": {"rule_version": "0.1.1-tuned", "threshold": 10, "window_seconds": 180},
+      "benign_burst": {
+        "count": 6,
+        "step_s": 10,
+        "event_type": "authorization.denied",
+        "payload": {"source": "198.51.100.202", "account": "downgraded@example.test", "route": "/api/v1/billing", "method": "GET", "status_code": 403}
+      },
+      "attack_burst": {
+        "count": 12,
+        "step_s": 3,
+        "event_type": "authorization.denied",
+        "payload": {"source": "203.0.113.202", "account": "prober@example.test", "route": "/api/v1/admin/users", "method": "GET", "status_code": 403}
+      }
+    },
+    {
+      "rule_id": "KLY-RT-003",
+      "rationale": "During credential rotation an operator may mistype 3 admin logins; tuning threshold from 3 to 4 in v0.1.1-tuned allows brief rotation friction while still alerting at critical severity on 6-attempt bursts.",
+      "baseline": {"rule_version": "0.1.0", "threshold": 3, "window_seconds": 300},
+      "tuned": {"rule_version": "0.1.1-tuned", "threshold": 4, "window_seconds": 300},
+      "benign_burst": {
+        "count": 3,
+        "step_s": 15,
+        "event_type": "admin.auth_failure",
+        "payload": {"source": "198.51.100.203", "account": "oncall@example.test", "route": "/admin/login", "method": "POST", "status_code": 401}
+      },
+      "attack_burst": {
+        "count": 6,
+        "step_s": 3,
+        "event_type": "admin.auth_failure",
+        "payload": {"source": "203.0.113.203", "account": "root@example.test", "route": "/admin/login", "method": "POST", "status_code": 401}
+      }
+    },
+    {
+      "rule_id": "KLY-RT-004",
+      "rationale": "Broken mobile/API clients after a schema deploy can produce 12 malformed payloads; raising threshold from 10 to 25 in v0.1.1-tuned filters client rollout noise while catching fuzzers.",
+      "baseline": {"rule_version": "0.1.0", "threshold": 10, "window_seconds": 120},
+      "tuned": {"rule_version": "0.1.1-tuned", "threshold": 25, "window_seconds": 120},
+      "benign_burst": {
+        "count": 12,
+        "step_s": 4,
+        "event_type": "request.malformed",
+        "payload": {"source": "198.51.100.204", "route": "/api/v1/orders", "method": "POST", "status_code": 400}
+      },
+      "attack_burst": {
+        "count": 30,
+        "step_s": 2,
+        "event_type": "request.malformed",
+        "payload": {"source": "203.0.113.204", "route": "/api/v1/search", "method": "POST", "status_code": 400}
+      }
+    },
+    {
+      "rule_id": "KLY-RT-005",
+      "rationale": "Users closing multiple browser tabs or switching accounts can emit 3 rapid invalidations; raising threshold from 3 to 5 in a 180s window (v0.1.1-tuned) reduces logout noise while catching rapid invalidation anomalies.",
+      "baseline": {"rule_version": "0.1.0", "threshold": 3, "window_seconds": 300},
+      "tuned": {"rule_version": "0.1.1-tuned", "threshold": 5, "window_seconds": 180},
+      "benign_burst": {
+        "count": 3,
+        "step_s": 5,
+        "event_type": "session.invalidated",
+        "payload": {"source": "198.51.100.205", "account": "multitab@example.test", "route": "/logout", "method": "POST", "status_code": 204}
+      },
+      "attack_burst": {
+        "count": 6,
+        "step_s": 2,
+        "event_type": "session.invalidated",
+        "payload": {"source": "203.0.113.205", "account": "anomaly@example.test", "route": "/logout", "method": "POST", "status_code": 204}
+      }
+    }
+  ]
+}

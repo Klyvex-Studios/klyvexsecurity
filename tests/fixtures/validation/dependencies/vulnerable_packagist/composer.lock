@@ -1,0 +1,16 @@
+{
+  "_readme": [
+    "Synthetic validation fixture lockfile for Klyvex CodeGuard."
+  ],
+  "packages": [
+    {
+      "name": "guzzlehttp/guzzle",
+      "version": "7.4.4"
+    },
+    {
+      "name": "twig/twig",
+      "version": "3.4.2"
+    }
+  ],
+  "packages-dev": []
+}
