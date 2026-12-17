@@ -59,14 +59,25 @@ fail_on = "high"
 | `2` | `EXIT_POLICY` | `klyvex ci` found one or more findings at or above `[codeguard].fail_on`. |
 | `3` | `EXIT_CONFIG` | Invalid project path, malformed/symlink `.klyvex.toml`, or invalid staged Git state. |
 
-### 2. PHP Shield Runtime (`runtime/php`, PHP `>= 8.1`)
+### 2. PHP Shield Runtime (`klyvex-studios/klyvex-security`, PHP `>= 8.1`)
+
+Install via Composer (or use `runtime/php/autoload.php` directly):
+
+```bash
+composer require klyvex-studios/klyvex-security
+
+# Check for package & intelligence updates via the HTTPS update endpoint
+vendor/bin/klyvex-security check-update
+vendor/bin/klyvex-security update --apply
+```
 
 ```php
 <?php
-require_once __DIR__ . '/runtime/php/autoload.php';
+require_once __DIR__ . '/vendor/autoload.php'; // or __DIR__ . '/runtime/php/autoload.php'
 
 use Klyvex\Shield\ShieldRuntime;
 use Klyvex\Shield\Storage\InMemoryStorageAdapter;
+use Klyvex\Shield\UpdateClient;
 
 $runtime = new ShieldRuntime([
     'application_id' => 'my_php_app',
@@ -89,12 +100,22 @@ Run the PHP runtime test suite:
 php runtime/php/tests/run_tests.php
 ```
 
-### 3. Node.js Shield Runtime (`runtime/node`, Node.js `>= 20.0.0`)
+### 3. Node.js Shield Runtime (`klyvex-security`, Node.js `>= 20.0.0`)
+
+Install via npm:
+
+```bash
+npm install klyvex-security
+
+# Check for package & intelligence updates via the HTTPS update endpoint
+npx klyvex-security check-update
+npx klyvex-security update --apply
+```
 
 ```js
 'use strict';
-const { ShieldRuntime, InMemoryStorageAdapter } = require('./runtime/node');
-const { createExpressAdapter } = require('./runtime/node/express');
+const { ShieldRuntime, InMemoryStorageAdapter, UpdateClient } = require('klyvex-security');
+const { createExpressAdapter } = require('klyvex-security/express');
 
 const runtime = new ShieldRuntime({
   application_id: 'my_node_app',

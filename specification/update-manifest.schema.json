@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://klyvex.dev/specification/update-manifest.schema.json",
+  "title": "Klyvex Security Update Manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_at",
+    "release_tag",
+    "endpoint",
+    "release_notes_url",
+    "packages",
+    "intelligence"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "release_tag": {
+      "type": "string",
+      "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$"
+    },
+    "endpoint": {
+      "type": "string",
+      "pattern": "^https://"
+    },
+    "release_notes_url": {
+      "type": "string",
+      "pattern": "^https://"
+    },
+    "packages": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["npm", "composer", "pypi"],
+      "properties": {
+        "npm": { "$ref": "#/$defs/packageEntry" },
+        "composer": { "$ref": "#/$defs/packageEntry" },
+        "pypi": { "$ref": "#/$defs/packageEntry" }
+      }
+    },
+    "intelligence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "sha256", "advisory_count", "ttl_seconds"],
+      "properties": {
+        "version": { "type": "string", "minLength": 1 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "advisory_count": { "type": "integer", "minimum": 0 },
+        "ttl_seconds": { "type": "integer", "minimum": 60 }
+      }
+    }
+  },
+  "$defs": {
+    "packageEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version",
+        "min_runtime",
+        "registry_url",
+        "install_command",
+        "update_command"
+      ],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:[-.][0-9A-Za-z.-]+)?$"
+        },
+        "min_runtime": { "type": "string", "minLength": 1 },
+        "registry_url": { "type": "string", "pattern": "^https://" },
+        "install_command": { "type": "string", "minLength": 1 },
+        "update_command": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

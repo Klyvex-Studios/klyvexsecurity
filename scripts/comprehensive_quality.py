@@ -179,19 +179,33 @@ def php_checks() -> None:
         ran_suite = True
     composer = ROOT / "composer.json"
     if composer.is_file():
-        if not (ROOT / "composer.lock").is_file():
-            emit("PHP dependencies", "fail", "Missing composer.lock")
-        elif shutil.which("composer"):
-            command("PHP dependency install", ["composer", "install",
-                    "--no-plugins", "--no-scripts", "--no-interaction",
-                    "--prefer-dist"], timeout=600)
-            if (ROOT / "vendor/bin/phpunit").is_file():
-                command("PHP PHPUnit", [php_bin, "vendor/bin/phpunit"], timeout=600)
-                ran_suite = True
+        try:
+            composer_data = json.loads(composer.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            emit("PHP Composer manifest", "fail", "Invalid composer.json")
+            return
+        req = composer_data.get("require") or {}
+        req_dev = composer_data.get("require-dev") or {}
+        has_third_party_deps = any(
+            not (k == "php" or k.startswith(("ext-", "lib-", "composer-")))
+            for k in (*req.keys(), *req_dev.keys())
+        )
+        if has_third_party_deps:
+            if not (ROOT / "composer.lock").is_file():
+                emit("PHP dependencies", "fail", "Missing composer.lock")
+            elif shutil.which("composer"):
+                command("PHP dependency install", ["composer", "install",
+                        "--no-plugins", "--no-scripts", "--no-interaction",
+                        "--prefer-dist"], timeout=600)
+                if (ROOT / "vendor/bin/phpunit").is_file():
+                    command("PHP PHPUnit", [php_bin, "vendor/bin/phpunit"], timeout=600)
+                    ran_suite = True
+                elif not ran_suite:
+                    emit("PHP unit coverage", "fail", "PHP implementation has no PHPUnit executable")
             else:
-                emit("PHP unit coverage", "fail", "PHP implementation has no PHPUnit executable")
+                emit("PHP dependencies", "fail", "Composer CLI is unavailable")
         else:
-            emit("PHP dependencies", "fail", "Composer CLI is unavailable")
+            emit("PHP Composer manifest", "pass", "Zero third-party PHP runtime dependencies")
     elif not ran_suite:
         emit("PHP unit coverage", "fail", "PHP implementation lacks Composer/test configuration")
 

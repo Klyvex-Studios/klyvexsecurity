@@ -1,27 +1,51 @@
 {
-  "name": "@klyvex/shield-runtime-node",
+  "name": "klyvex-security",
   "version": "0.1.0",
-  "description": "Local-first, zero-dependency Klyvex Shield Runtime for Node.js with exact semantic parity to the PHP Shield Runtime.",
+  "description": "Local-first, zero-dependency Klyvex Shield Runtime for Node.js with exact semantic parity to PHP and built-in signed manifest update checks.",
   "license": "MPL-2.0",
   "type": "commonjs",
   "main": "./src/index.js",
+  "bin": {
+    "klyvex-security": "./bin/klyvex-security.cjs"
+  },
   "exports": {
     ".": "./src/index.js",
-    "./express": "./src/adapters/expressAdapter.js"
+    "./express": "./src/adapters/expressAdapter.js",
+    "./updater": "./src/UpdateClient.js"
   },
+  "files": [
+    "bin/",
+    "rules/",
+    "src/",
+    "README.md"
+  ],
   "engines": {
     "node": ">=20.0.0"
   },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Klyvex-Studios/klyvexsecurity.git",
+    "directory": "runtime/node"
+  },
+  "homepage": "https://github.com/Klyvex-Studios/klyvexsecurity#readme",
+  "bugs": {
+    "url": "https://github.com/Klyvex-Studios/klyvexsecurity/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
-    "test": "node --test tests/runtime.test.cjs"
+    "test": "node --test tests/runtime.test.cjs tests/updater.test.cjs"
   },
   "dependencies": {},
   "keywords": [
     "klyvex",
+    "klyvex-security",
     "shield",
     "security",
     "runtime",
     "telemetry",
-    "privacy"
+    "privacy",
+    "express"
   ]
 }

@@ -221,7 +221,7 @@ class PhpRuntimeTests(unittest.TestCase):
 
     def test_composer_manifest_and_default_rules_match_schema(self) -> None:
         composer = json.loads((PHP_RUNTIME_DIR / "composer.json").read_text(encoding="utf-8"))
-        self.assertEqual(composer["name"], "klyvex/shield-runtime-php")
+        self.assertEqual(composer["name"], "klyvex-studios/klyvex-security")
         self.assertEqual(composer["license"], "MPL-2.0")
         self.assertEqual(composer["autoload"]["psr-4"]["Klyvex\\Shield\\"], "src/")
         self.assertEqual(list(composer["require"].keys()), ["php"])

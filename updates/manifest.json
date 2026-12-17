@@ -1,0 +1,39 @@
+{
+  "schema_version": "0.1.0",
+  "generated_at": "2026-12-16T00:00:00Z",
+  "release_tag": "v0.1.0",
+  "endpoint": "https://github.com/Klyvex-Studios/klyvexsecurity/releases/latest/download/manifest.json",
+  "release_notes_url": "https://github.com/Klyvex-Studios/klyvexsecurity/releases/tag/v0.1.0",
+  "packages": {
+    "npm": {
+      "name": "klyvex-security",
+      "version": "0.1.0",
+      "min_runtime": ">=20.0.0",
+      "registry_url": "https://registry.npmjs.org/klyvex-security/latest",
+      "install_command": "npm install klyvex-security",
+      "update_command": "npm install klyvex-security@latest"
+    },
+    "composer": {
+      "name": "klyvex-studios/klyvex-security",
+      "version": "0.1.0",
+      "min_runtime": ">=8.1",
+      "registry_url": "https://repo.packagist.org/p2/klyvex-studios/klyvex-security.json",
+      "install_command": "composer require klyvex-studios/klyvex-security",
+      "update_command": "composer update klyvex-studios/klyvex-security"
+    },
+    "pypi": {
+      "name": "klyvex-codeguard",
+      "version": "0.1.0.dev0",
+      "min_runtime": ">=3.11",
+      "registry_url": "https://pypi.org/pypi/klyvex-codeguard/json",
+      "install_command": "pip install klyvex-codeguard",
+      "update_command": "pip install --upgrade klyvex-codeguard"
+    }
+  },
+  "intelligence": {
+    "version": "2026.12.16.1",
+    "sha256": "f7a168fb4a14019c862753ae0757aeeff551aa6e05ab2a9e938aca24e3b2589d",
+    "advisory_count": 9,
+    "ttl_seconds": 604800
+  }
+}

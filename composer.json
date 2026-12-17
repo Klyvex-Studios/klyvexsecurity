@@ -1,0 +1,36 @@
+{
+  "name": "klyvex-studios/klyvex-security",
+  "version": "0.1.0",
+  "description": "Local-first, zero-dependency Klyvex Shield Runtime for PHP with exact semantic parity to Node.js and built-in signed manifest update checks.",
+  "type": "library",
+  "license": "MPL-2.0",
+  "homepage": "https://github.com/Klyvex-Studios/klyvexsecurity",
+  "keywords": [
+    "klyvex",
+    "klyvex-security",
+    "shield",
+    "security",
+    "runtime",
+    "telemetry",
+    "privacy"
+  ],
+  "support": {
+    "issues": "https://github.com/Klyvex-Studios/klyvexsecurity/issues",
+    "source": "https://github.com/Klyvex-Studios/klyvexsecurity"
+  },
+  "require": {
+    "php": ">=8.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Klyvex\\Shield\\": "runtime/php/src/"
+    }
+  },
+  "bin": [
+    "runtime/php/bin/klyvex-security"
+  ],
+  "scripts": {
+    "test": "php runtime/php/tests/run_tests.php"
+  },
+  "minimum-stability": "stable"
+}

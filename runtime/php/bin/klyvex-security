@@ -1,0 +1,177 @@
+#!/usr/bin/env php
+<?php
+// SPDX-License-Identifier: MPL-2.0
+
+declare(strict_types=1);
+
+$autoloadCandidates = [
+    dirname(__DIR__, 4) . '/vendor/autoload.php',
+    dirname(__DIR__, 2) . '/vendor/autoload.php',
+    dirname(__DIR__) . '/autoload.php',
+];
+
+$loaded = false;
+foreach ($autoloadCandidates as $candidate) {
+    if (is_file($candidate)) {
+        require_once $candidate;
+        $loaded = true;
+        break;
+    }
+}
+if (!$loaded) {
+    fwrite(STDERR, "klyvex-security error: unable to locate autoloader.\n");
+    exit(1);
+}
+
+use Klyvex\Shield\ShieldRuntime;
+use Klyvex\Shield\UpdateClient;
+
+$args = array_slice($argv, 1);
+$command = ($args !== [] && !str_starts_with($args[0], '-')) ? $args[0] : 'help';
+$asJson = false;
+$apply = false;
+$allowInsecureLocalhost = false;
+$endpoint = null;
+
+$start = ($command === 'help' && $args !== [] && str_starts_with($args[0], '-')) ? 0 : 1;
+for ($i = $start; $i < count($args); $i++) {
+    $arg = $args[$i];
+    if ($arg === '--json') {
+        $asJson = true;
+    } elseif ($arg === '--apply') {
+        $apply = true;
+    } elseif ($arg === '--allow-insecure-localhost') {
+        $allowInsecureLocalhost = true;
+    } elseif ($arg === '--endpoint' && isset($args[$i + 1])) {
+        $endpoint = $args[++$i];
+    } elseif ($arg === '-h' || $arg === '--help') {
+        $command = 'help';
+    } elseif ($arg === '-v' || $arg === '--version') {
+        $command = 'version';
+    }
+}
+
+$emit = static function (array $data, array $lines) use ($asJson): void {
+    if ($asJson) {
+        echo json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n";
+        return;
+    }
+    foreach ($lines as $line) {
+        echo $line . "\n";
+    }
+};
+
+try {
+    if ($command === 'help') {
+        $emit(
+            [
+                'package' => UpdateClient::PACKAGE_NAME,
+                'version' => UpdateClient::PACKAGE_VERSION,
+                'commands' => ['version', 'selftest', 'check-update', 'update'],
+            ],
+            [
+                UpdateClient::PACKAGE_NAME . ' v' . UpdateClient::PACKAGE_VERSION . ' — Klyvex Shield Runtime (PHP)',
+                '',
+                'Usage:',
+                '  klyvex-security version [--json]',
+                '  klyvex-security selftest [--json]',
+                '  klyvex-security check-update [--endpoint <https-url>] [--json]',
+                '  klyvex-security update [--apply] [--endpoint <https-url>] [--json]',
+                '',
+                'Default update endpoint: ' . UpdateClient::DEFAULT_UPDATE_ENDPOINT,
+            ]
+        );
+        exit(0);
+    }
+
+    if ($command === 'version') {
+        $envEndpoint = getenv('KLYVEX_UPDATE_ENDPOINT');
+        $resolvedEndpoint = $endpoint
+            ?? (is_string($envEndpoint) && $envEndpoint !== '' ? $envEndpoint : UpdateClient::DEFAULT_UPDATE_ENDPOINT);
+        $data = [
+            'package' => UpdateClient::PACKAGE_NAME,
+            'version' => UpdateClient::PACKAGE_VERSION,
+            'php' => PHP_VERSION,
+            'update_endpoint' => $resolvedEndpoint,
+        ];
+        $emit($data, [
+            sprintf('%s %s (PHP %s)', $data['package'], $data['version'], $data['php']),
+            'Update endpoint: ' . $data['update_endpoint'],
+        ]);
+        exit(0);
+    }
+
+    if ($command === 'selftest') {
+        $runtime = new ShieldRuntime([
+            'application_id' => 'klyvex_selftest',
+            'hmac_key' => 'klyvex-selftest-ephemeral-hmac-key-0001',
+        ]);
+        $last = null;
+        for ($i = 0; $i < 5; $i++) {
+            $last = $runtime->recordLoginFailure([
+                'source' => '198.51.100.10',
+                'account' => 'selftest@example.test',
+                'route' => '/login',
+                'occurred_at' => sprintf('2026-12-17T00:00:0%dZ', $i),
+                'features' => ['password' => 'MUST_BE_REDACTED_VALUE'],
+            ]);
+        }
+        $serialized = (string) json_encode($last);
+        $leaked = str_contains($serialized, 'MUST_BE_REDACTED_VALUE')
+            || str_contains($serialized, '198.51.100.10');
+        $incident = is_array($last) ? ($last['incident'] ?? null) : null;
+        $ok = !$leaked && is_array($incident) && in_array('KLY-RT-001', $incident['rule_ids'] ?? [], true);
+        $summary = [
+            'ok' => $ok,
+            'package' => UpdateClient::PACKAGE_NAME,
+            'version' => UpdateClient::PACKAGE_VERSION,
+            'incident_created' => is_array($incident),
+            'risk_band' => is_array($last) ? ($last['risk']['band'] ?? 'unknown') : 'unknown',
+            'redaction_verified' => !$leaked,
+        ];
+        $emit($summary, [
+            'Klyvex Shield selftest: ' . ($ok ? 'PASS' : 'FAIL'),
+            sprintf('Incident created: %s (risk band: %s)', $summary['incident_created'] ? 'true' : 'false', $summary['risk_band']),
+            'Privacy redaction verified: ' . ($summary['redaction_verified'] ? 'true' : 'false'),
+        ]);
+        exit($ok ? 0 : 1);
+    }
+
+    if ($command === 'check-update') {
+        $client = new UpdateClient([
+            'endpoint' => $endpoint,
+            'allow_insecure_localhost' => $allowInsecureLocalhost,
+        ]);
+        $result = $client->checkUpdate();
+        $emit($result, [
+            'Package: ' . $result['package'],
+            sprintf('Installed: %s | Latest: %s (%s)', $result['current_version'], $result['latest_version'], $result['status']),
+            sprintf('Source: %s (%s)', $result['source'], $result['endpoint']),
+            $result['update_command'] !== null ? 'Run: ' . $result['update_command'] : 'Already up to date.',
+        ]);
+        exit(0);
+    }
+
+    if ($command === 'update') {
+        $client = new UpdateClient([
+            'endpoint' => $endpoint,
+            'allow_insecure_localhost' => $allowInsecureLocalhost,
+        ]);
+        $result = $client->applyUpdate(dryRun: !$apply);
+        $emit($result, [
+            sprintf('Status: %s (%s -> %s)', $result['status'], $result['current_version'], $result['target_version']),
+            $result['command'] !== null
+                ? ($result['dry_run']
+                    ? 'Dry run — re-run with --apply or execute: ' . $result['command']
+                    : 'Executed: ' . $result['command'])
+                : 'No update required.',
+        ]);
+        exit(0);
+    }
+
+    fwrite(STDERR, "Unknown command: {$command}. Run 'klyvex-security --help'.\n");
+    exit(2);
+} catch (\Throwable $e) {
+    fwrite(STDERR, 'klyvex-security error: ' . $e->getMessage() . "\n");
+    exit(1);
+}

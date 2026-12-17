@@ -8,7 +8,7 @@ Klyvex Shield uses independent versioning across its artifacts so security intel
 
 | Artifact | Versioning Scheme | Source of Truth |
 | --- | --- | --- |
-| Core repository & packages (`klyvex-codeguard`, `klyvex/shield-runtime-php`, `@klyvex/shield-runtime-node`) | **SemVer** (`v0.1.0`, `v0.1.1`, ...) | `pyproject.toml`, `runtime/node/package.json`, Git tags (`vX.Y.Z`) |
+| Core repository & packages (`klyvex-codeguard`, `klyvex-studios/klyvex-security`, `klyvex-security`) | **SemVer** (`v0.1.0`, `v0.1.1`, ...) | `pyproject.toml`, `runtime/node/package.json`, Git tags (`vX.Y.Z`) |
 | Shared JSON Schemas (`specification/`) | **SemVer** (`0.1.0`) | `schema_version` across `specification/*.schema.json` |
 | Static & Runtime Detection Rules | **SemVer** (`0.1.0`, `0.1.1-tuned`) | Per-rule `version` / `rule_version` metadata |
 | Offline Dependency Advisory Snapshots (`intelligence/advisories/`) | **CalVer** (`YYYY.MM.DD.N`) | `intelligence_version` inside `intelligence/advisories/index.json` |
@@ -64,7 +64,7 @@ Build clean distributions from the signed tag checkout (never from a dirty worki
 # Python sdist & wheel (CodeGuard CLI)
 python -m build --sdist --wheel --outdir dist/
 
-# Node.js tarball (@klyvex/shield-runtime-node)
+# Node.js tarball (klyvex-security)
 npm pack ./runtime/node --pack-destination dist/
 
 # Offline intelligence snapshot copy
@@ -108,13 +108,13 @@ All registry publishing workflows must use **Trusted Publishing (GitHub Actions 
 - Publish exclusively from a tag-triggered workflow with `permissions: id-token: write, contents: read` using SHA-pinned `pypa/gh-action-pypi-publish`.
 - Verify PyPI displays the **Sigstore / PEP 740 attestation** badge and compare uploaded `.whl`/`.tar.gz` SHA-256 digests against `SHA256SUMS.txt`.
 
-### 5.2 npm (`@klyvex/shield-runtime-node`)
+### 5.2 npm (`klyvex-security`)
 
 - Publish from the protected `release` workflow with `permissions: id-token: write, contents: read` and npm provenance enabled (`npm publish --provenance --access public` inside `runtime/node/`).
-- Prefer npm Trusted Publishing (OIDC) or granular short-lived publish automation tokens bound to `@klyvex/shield-runtime-node` with 2FA enforcement.
+- Prefer npm Trusted Publishing (OIDC) or granular short-lived publish automation tokens bound to `klyvex-security` with 2FA enforcement.
 - Verify provenance via `npm audit signatures` after publication.
 
-### 5.3 Packagist (`klyvex/shield-runtime-php`)
+### 5.3 Packagist (`klyvex-studios/klyvex-security`)
 
 - Packagist tracks signed Git tags directly from GitHub (`runtime/php/` split tag or dedicated mirror repository when packaged separately from the monorepo, because Composer resolves `composer.json` at repository root).
 - Configure the GitHub-to-Packagist webhook for automatic tag sync on signed `vX.Y.Z` releases and verify `composer.json` metadata (`name`, `license: MPL-2.0`, `php >= 8.1`, PSR-4 `Klyvex\\Shield\\`) before tagging.
@@ -143,7 +143,7 @@ Offline dependency advisory bundles (`intelligence/advisories/index.json`) updat
 After publishing a release:
 
 1. Install `klyvex-codeguard` in a clean virtual environment and run `klyvex scan --project . --format json`.
-2. Install `@klyvex/shield-runtime-node` in a clean Node `>= 20` directory and verify `require('@klyvex/shield-runtime-node')` and `require('@klyvex/shield-runtime-node/express')` load with zero dependencies.
-3. Install `klyvex/shield-runtime-php` in a clean PHP `>= 8.1` directory and verify PSR-4 autoloading and `ShieldRuntime` smoke test.
+2. Install `klyvex-security` in a clean Node `>= 20` directory and verify `require('klyvex-security')` and `require('klyvex-security/express')` load with zero dependencies.
+3. Install `klyvex-studios/klyvex-security` in a clean PHP `>= 8.1` directory and verify PSR-4 autoloading and `ShieldRuntime` smoke test.
 4. Confirm `SHA256SUMS.txt` matches every published artifact byte-for-byte.
 5. Publish any coordinated security advisories (if the release includes security fixes) per [`SECURITY.md`](../SECURITY.md).

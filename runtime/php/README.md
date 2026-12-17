@@ -27,14 +27,31 @@ Local-first, deterministic PHP 8.1+ runtime MVP implementing the shared Klyvex S
   - Bounded local retention for events and incidents.
   - `JsonFileStorageAdapter` uses atomic temp-file + rename writes and fails closed on symlinks, path traversal, or corrupted JSON.
 
+## Installation & Built-in Updates
+
+```bash
+composer require klyvex-studios/klyvex-security
+
+# Verify runtime & privacy redaction
+vendor/bin/klyvex-security selftest
+
+# Check the HTTPS update manifest (override via KLYVEX_UPDATE_ENDPOINT)
+vendor/bin/klyvex-security check-update
+
+# Dry-run or apply upgrade cleanly via Composer
+vendor/bin/klyvex-security update
+vendor/bin/klyvex-security update --apply
+```
+
 ## Quick Usage
 
 ```php
 <?php
-require_once __DIR__ . '/runtime/php/autoload.php';
+require_once __DIR__ . '/vendor/autoload.php'; // or __DIR__ . '/runtime/php/autoload.php'
 
 use Klyvex\Shield\ShieldRuntime;
 use Klyvex\Shield\Storage\JsonFileStorageAdapter;
+use Klyvex\Shield\UpdateClient;
 
 $runtime = new ShieldRuntime([
     'application_id' => 'my_php_app',

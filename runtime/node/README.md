@@ -29,6 +29,22 @@ Local-first, deterministic Node.js 20+ runtime implementing the shared Klyvex Sh
 - **Optional Express / HTTP Middleware Adapter** (`createExpressAdapter`):
   - Zero-dependency middleware helper for Express or standard `node:http` handlers that observes response status codes without ever reading request bodies, cookies, authorization headers, or query parameters.
 
+## Installation & Built-in Updates
+
+```bash
+npm install klyvex-security
+
+# Verify runtime & privacy redaction
+npx klyvex-security selftest
+
+# Check the HTTPS update manifest (override via KLYVEX_UPDATE_ENDPOINT)
+npx klyvex-security check-update
+
+# Dry-run or apply upgrade cleanly via npm
+npx klyvex-security update
+npx klyvex-security update --apply
+```
+
 ## Quick Usage
 
 ```js
@@ -38,7 +54,8 @@ const {
   ShieldRuntime,
   JsonFileStorageAdapter,
   createExpressAdapter,
-} = require('@klyvex/shield-runtime-node');
+  UpdateClient,
+} = require('klyvex-security');
 
 const runtime = new ShieldRuntime({
   application_id: 'my_node_app',

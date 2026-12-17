@@ -14,8 +14,8 @@ Klyvex Shield v0.1 ships three self-contained local components with zero third-p
 | Component | Package Name | Install / Load Path | Minimum Runtime | Configuration Surface |
 | --- | --- | --- | --- | --- |
 | **CodeGuard CLI** | `klyvex-codeguard` (`pyproject.toml`) | `python -m pip install -e .` (exposes `klyvex`) | Python `>= 3.11` (+ Git for Git modes) | Optional non-symlink `.klyvex.toml` with `[codeguard].fail_on` (`informational`/`low`/`medium`/`high`/`critical`); fails closed (`EXIT_CONFIG = 3`) on unknown keys or symlinks |
-| **PHP Shield Runtime** | `klyvex/shield-runtime-php` (`runtime/php/composer.json`) | PSR-4 `Klyvex\Shield\` via Composer or `runtime/php/autoload.php` | PHP `>= 8.1` | Array config (`application_id`, `hmac_key >= 16 bytes`, `rules_path`, `rule_tuning`, correlation bounds, storage adapter) |
-| **Node.js Shield Runtime** | `@klyvex/shield-runtime-node` (`runtime/node/package.json`) | CommonJS `require('@klyvex/shield-runtime-node')` + `./express` export | Node.js `>= 20.0.0` | Identical snake_case options (plus camelCase aliases) with fail-closed HMAC key & rule validation |
+| **PHP Shield Runtime** | `klyvex-studios/klyvex-security` (`runtime/php/composer.json`) | PSR-4 `Klyvex\Shield\` via Composer or `runtime/php/autoload.php` | PHP `>= 8.1` | Array config (`application_id`, `hmac_key >= 16 bytes`, `rules_path`, `rule_tuning`, correlation bounds, storage adapter) |
+| **Node.js Shield Runtime** | `klyvex-security` (`runtime/node/package.json`) | CommonJS `require('klyvex-security')` + `./express` export | Node.js `>= 20.0.0` | Identical snake_case options (plus camelCase aliases) with fail-closed HMAC key & rule validation |
 
 CLI commands (`klyvex scan`, `klyvex staged`, `klyvex ci`, `klyvex dev`) support deterministic `--format text` and `--format json` output and deterministic exit codes (`0` OK, `1` internal error, `2` CI policy failure, `3` configuration/input error).
 
@@ -120,8 +120,8 @@ Measured via PHP `hrtime(true)` over **2,000 mixed runtime events** with correla
 | Package | Manifest | Production Runtime Dependencies | Verification |
 | --- | --- | --- | --- |
 | `klyvex-codeguard` | `pyproject.toml` | **`[]` (0 third-party packages; Python stdlib only)** | Verified (`dependencies = []`; build backend `setuptools>=68`) |
-| `klyvex/shield-runtime-php` | `runtime/php/composer.json` | **`0` third-party packages (`php >= 8.1` only)** | Verified (`require` contains only `"php": ">=8.1"`) |
-| `@klyvex/shield-runtime-node` | `runtime/node/package.json` | **`{}` (0 third-party packages; Node built-ins `node:crypto`/`node:fs`/`node:path` only)** | Verified (`dependencies: {}`, zero `devDependencies`) |
+| `klyvex-studios/klyvex-security` | `runtime/php/composer.json` | **`0` third-party packages (`php >= 8.1` only)** | Verified (`require` contains only `"php": ">=8.1"`) |
+| `klyvex-security` | `runtime/node/package.json` | **`{}` (0 third-party packages; Node built-ins `node:crypto`/`node:fs`/`node:path` only)** | Verified (`dependencies: {}`, zero `devDependencies`) |
 
 ### 7.2 Pinned CI & Development Toolchain Versions
 

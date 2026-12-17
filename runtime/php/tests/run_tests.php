@@ -13,6 +13,7 @@ use Klyvex\Shield\Exception\StorageException;
 use Klyvex\Shield\PrivacyRedactor;
 use Klyvex\Shield\RuleLoader;
 use Klyvex\Shield\ShieldRuntime;
+use Klyvex\Shield\UpdateClient;
 use Klyvex\Shield\Storage\InMemoryStorageAdapter;
 use Klyvex\Shield\Storage\JsonFileStorageAdapter;
 
@@ -649,6 +650,64 @@ runTest('JsonFileStorageAdapter persists atomically, bounds retention, and fails
         @unlink($storePath);
         @rmdir($tmpDir);
     }
+});
+
+runTest('UpdateClient validates HTTPS, compares SemVer, checks manifest, and falls back to Packagist', static function (): void {
+    assertSameValue(1, UpdateClient::compareSemver('0.2.0', '0.1.0'), '0.2.0 > 0.1.0');
+    assertSameValue(0, UpdateClient::compareSemver('v0.1.0', '0.1.0'), 'v0.1.0 == 0.1.0');
+    assertSameValue(1, UpdateClient::compareSemver('0.1.0', '0.1.0-rc.1'), 'release > prerelease');
+    assertThrows(ShieldException::class, static fn () => UpdateClient::parseSemver('0.1.0; rm -rf /'), 'Rejects injection in SemVer');
+    assertThrows(ShieldException::class, static fn () => UpdateClient::validateEndpointUrl('http://example.com/manifest.json'), 'Rejects plain HTTP');
+    assertThrows(ShieldException::class, static fn () => UpdateClient::validateEndpointUrl('https://u:p@example.com/manifest.json'), 'Rejects embedded credentials');
+
+    $manifestClient = new UpdateClient([
+        'current_version' => '0.1.0',
+        'endpoint' => 'https://updates.example.test/manifest.json',
+        'fetcher' => static fn (string $url): array => [
+            'schema_version' => '0.1.0',
+            'release_tag' => 'v0.2.0',
+            'release_notes_url' => 'https://github.com/Klyvex-Studios/klyvexsecurity/releases/tag/v0.2.0',
+            'packages' => [
+                'composer' => ['name' => UpdateClient::PACKAGE_NAME, 'version' => '0.2.0'],
+            ],
+            'intelligence' => [
+                'version' => '2026.12.20.1',
+                'sha256' => str_repeat('b', 64),
+                'advisory_count' => 11,
+            ],
+        ],
+    ]);
+    $check = $manifestClient->checkUpdate();
+    assertSameValue('update_available', $check['status'], 'Detects newer version in manifest');
+    assertSameValue('manifest', $check['source'], 'Reports manifest source');
+    assertSameValue('composer require klyvex-studios/klyvex-security:^0.2.0', $check['update_command'], 'Builds safe Composer command');
+
+    $dry = $manifestClient->applyUpdate(dryRun: true);
+    assertSameValue(false, $dry['applied'], 'Dry-run does not execute');
+    assertSameValue('composer require klyvex-studios/klyvex-security:^0.2.0', $dry['command'], 'Dry-run returns exact command');
+
+    $fallbackClient = new UpdateClient([
+        'current_version' => '0.1.0',
+        'endpoint' => 'https://updates.example.test/manifest.json',
+        'fallback_endpoint' => 'https://repo.packagist.org/p2/klyvex-studios/klyvex-security.json',
+        'fetcher' => static function (string $url): array {
+            if (str_contains($url, 'manifest.json')) {
+                throw new ShieldException('Primary endpoint unavailable');
+            }
+            return [
+                'packages' => [
+                    UpdateClient::PACKAGE_NAME => [
+                        ['version' => 'v0.1.0'],
+                        ['version' => 'v0.1.5'],
+                    ],
+                ],
+            ];
+        },
+    ]);
+    $fb = $fallbackClient->checkUpdate();
+    assertSameValue('update_available', $fb['status'], 'Fallback detects newer Packagist version');
+    assertSameValue('packagist', $fb['source'], 'Fallback reports packagist source');
+    assertSameValue('0.1.5', $fb['latest_version'], 'Picks highest SemVer from Packagist v2 response');
 });
 
 echo sprintf("\nPHP Shield Runtime Tests: %d passed, %d failed.\n", $passed, $failed);

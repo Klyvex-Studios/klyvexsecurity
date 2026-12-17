@@ -625,7 +625,7 @@ class NodeRuntimeAndParityTests(unittest.TestCase):
 
     def test_package_manifest_zero_deps_and_default_rules_parity(self) -> None:
         pkg = json.loads(NODE_PACKAGE_JSON.read_text(encoding="utf-8"))
-        self.assertEqual(pkg["name"], "@klyvex/shield-runtime-node")
+        self.assertEqual(pkg["name"], "klyvex-security")
         self.assertEqual(pkg["license"], "MPL-2.0")
         self.assertEqual(pkg["version"], "0.1.0")
         self.assertEqual(pkg["engines"]["node"], ">=20.0.0")

@@ -170,7 +170,7 @@ Status: **completed (v0.1)**
 
 Deliverables (`runtime/node/`, `docs/PHP_NODE_PARITY_REPORT.md`):
 
-- Zero-dependency native Node.js `>= 20.0.0` implementation (`@klyvex/shield-runtime-node`) plus Express/`node:http` middleware adapter.
+- Zero-dependency native Node.js `>= 20.0.0` implementation (`klyvex-security`) plus Express/`node:http` middleware adapter.
 - 15 native `node:test` unit tests and 10 shared cross-language PHP/Node parity scenarios (`tests/test_node_php_parity.py`).
 - Verified 100% semantic parity and JSON Schema Draft 2020-12 compliance.
 

@@ -13,6 +13,7 @@ const { InMemoryStorageAdapter } = require('./storage/InMemoryStorageAdapter');
 const { JsonFileStorageAdapter } = require('./storage/JsonFileStorageAdapter');
 const { ShieldRuntime } = require('./ShieldRuntime');
 const { createExpressAdapter } = require('./adapters/expressAdapter');
+const updater = require('./UpdateClient');
 
 module.exports = {
   ShieldRuntime,
@@ -26,5 +27,6 @@ module.exports = {
   InMemoryStorageAdapter,
   JsonFileStorageAdapter,
   createExpressAdapter,
+  ...updater,
   ...errors,
 };

@@ -1,0 +1,136 @@
+name: Klyvex package release and update manifest
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release tag to validate/publish (e.g. v0.1.0)
+        type: string
+        required: true
+        default: 'v0.1.0'
+      dry_run:
+        description: Validate and pack without publishing to npm/Packagist/Releases
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: klyvex-package-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate-packages:
+    name: Validate npm, Composer, and update manifest
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
+    steps:
+      - name: Checkout exact release revision without retained credentials
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 pinned
+        with:
+          persist-credentials: false
+      - name: Configure Python 3.11
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5 pinned
+        with:
+          python-version: '3.11'
+      - name: Verify update manifest matches package versions
+        run: python -B scripts/generate_update_manifest.py --check --tag "$RELEASE_TAG"
+      - name: Test Node.js package and verify npm tarball
+        working-directory: runtime/node
+        run: |
+          npm test
+          npm pack --dry-run
+      - name: Test PHP Composer package and CLI binary
+        run: |
+          php -l runtime/php/bin/klyvex-security
+          php runtime/php/tests/run_tests.php
+          php runtime/php/bin/klyvex-security selftest --json
+      - name: Run Python packaging and cross-runtime parity tests
+        run: python -B -m unittest tests/test_package_updates.py tests/test_node_php_parity.py -v
+
+  publish-npm:
+    name: Publish klyvex-security to npm
+    needs: validate-packages
+    if: github.event_name == 'push' || inputs.dry_run != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+    steps:
+      - name: Checkout release revision without retained credentials
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 pinned
+        with:
+          persist-credentials: false
+      - name: Publish npm package with provenance when NPM_TOKEN is configured
+        working-directory: runtime/node
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "NPM_TOKEN secret is not configured; skipping live npm publish."
+            exit 0
+          fi
+          printf '//registry.npmjs.org/:_authToken=%s\n' "$NODE_AUTH_TOKEN" > "$HOME/.npmrc"
+          chmod 600 "$HOME/.npmrc"
+          npm publish --provenance --access public
+
+  notify-packagist:
+    name: Notify Packagist for klyvex-studios/klyvex-security
+    needs: validate-packages
+    if: github.event_name == 'push' || inputs.dry_run != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    env:
+      PACKAGIST_USERNAME: ${{ secrets.PACKAGIST_USERNAME }}
+      PACKAGIST_TOKEN: ${{ secrets.PACKAGIST_TOKEN }}
+      REPO_URL: https://github.com/Klyvex-Studios/klyvexsecurity
+    steps:
+      - name: Trigger Packagist update webhook when credentials are configured
+        run: |
+          if [ -z "$PACKAGIST_USERNAME" ] || [ -z "$PACKAGIST_TOKEN" ]; then
+            echo "PACKAGIST_USERNAME/PACKAGIST_TOKEN secrets are not configured; skipping Packagist webhook."
+            exit 0
+          fi
+          curl --fail --silent --show-error -X POST \
+            -H 'Content-Type: application/json' \
+            -d "{\"repository\":{\"url\":\"${REPO_URL}\"}}" \
+            "https://packagist.org/api/update-package?username=${PACKAGIST_USERNAME}&apiToken=${PACKAGIST_TOKEN}"
+
+  publish-update-manifest:
+    name: Publish GitHub Release update manifest endpoint
+    needs: validate-packages
+    if: github.event_name == 'push' || inputs.dry_run != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
+    steps:
+      - name: Checkout release revision without retained credentials
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 pinned
+        with:
+          persist-credentials: false
+      - name: Build manifest checksum and attach to GitHub Release
+        run: |
+          sha256sum updates/manifest.json > updates/manifest.json.sha256
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" updates/manifest.json updates/manifest.json.sha256 --clobber
+          else
+            gh release create "$RELEASE_TAG" updates/manifest.json updates/manifest.json.sha256 \
+              --title "Klyvex Security $RELEASE_TAG" \
+              --generate-notes
+          fi

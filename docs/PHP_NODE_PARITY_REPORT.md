@@ -1,6 +1,6 @@
 # Klyvex Shield Runtime — PHP & Node.js Parity Report
 
-This document records the verified semantic parity between the **PHP Shield Runtime** (`runtime/php`) and the **Node.js Shield Runtime** (`runtime/node`, `@klyvex/shield-runtime-node`), aligned with the shared Draft 2020-12 JSON schemas in `specification/`.
+This document records the verified semantic parity between the **PHP Shield Runtime** (`runtime/php`) and the **Node.js Shield Runtime** (`runtime/node`, `klyvex-security`), aligned with the shared Draft 2020-12 JSON schemas in `specification/`.
 
 ## 1. Runtime Equivalence Matrix
 
