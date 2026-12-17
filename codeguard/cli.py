@@ -11,6 +11,12 @@ from typing import Sequence
 from .core import (
     CodeGuardError, ScannerRegistry, build_report, create_context, is_policy_failure,
 )
+from .watch import (
+    DEFAULT_DEBOUNCE_SECONDS,
+    DEFAULT_POLL_INTERVAL,
+    IncrementalWatchEngine,
+    ScannerDependencyMap,
+)
 
 EXIT_OK = 0
 EXIT_POLICY = 2
@@ -21,13 +27,13 @@ EXIT_INTERNAL = 1
 
 def parser_for_cli() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="klyvex", description="Local-first CodeGuard developer security CLI (skeleton)."
+        prog="klyvex", description="Local-first CodeGuard developer security CLI."
     )
     subcommands = parser.add_subparsers(dest="command", required=True)
     for name in ("scan", "dev", "staged", "ci"):
         command = subcommands.add_parser(name, help={
             "scan": "Run registered scanners on a project.",
-            "dev": "Reserved for incremental watch mode (not yet implemented).",
+            "dev": "Watch a project and incrementally re-run affected scanners.",
             "staged": "Inspect the Git stage and run registered scanners.",
             "ci": "Run registered scanners with policy-based exit status.",
         }[name])
@@ -39,6 +45,23 @@ def parser_for_cli() -> argparse.ArgumentParser:
             "--format", choices=("text", "json"), default="text",
             help="Output format.",
         )
+        if name == "dev":
+            command.add_argument(
+                "--once", action="store_true",
+                help="Run the initial baseline scan and exit cleanly.",
+            )
+            command.add_argument(
+                "--max-cycles", type=int, default=None, metavar="N",
+                help="Stop after N watch iterations (including the baseline).",
+            )
+            command.add_argument(
+                "--interval", type=float, default=DEFAULT_POLL_INTERVAL, metavar="SECONDS",
+                help="Filesystem polling interval in seconds.",
+            )
+            command.add_argument(
+                "--debounce", type=float, default=DEFAULT_DEBOUNCE_SECONDS, metavar="SECONDS",
+                help="Change debounce window in seconds.",
+            )
     return parser
 
 
@@ -53,7 +76,7 @@ def terminal_safe(value: object) -> str:
 
 def present(report: dict[str, object], output_format: str) -> None:
     if output_format == "json":
-        print(json.dumps(report, indent=2, sort_keys=True, ensure_ascii=True))
+        print(json.dumps(report, indent=2, sort_keys=True, ensure_ascii=True), flush=True)
         return
     print(
         f"Klyvex CodeGuard | {terminal_safe(report['mode'])} | "
@@ -62,6 +85,18 @@ def present(report: dict[str, object], output_format: str) -> None:
     print(f"Git repository: {'yes' if report['git_repository'] else 'no'}")
     if report["mode"] == "staged":
         print(f"Staged files: {report['staged_file_count']}")
+    watch = report.get("watch")
+    if isinstance(watch, dict):
+        phase = "baseline" if watch.get("baseline") else "incremental"
+        print(f"Watch cycle: {terminal_safe(watch.get('cycle'))} ({phase})")
+        truncated_meta = watch.get("truncated")
+        is_truncated = isinstance(truncated_meta, dict) and bool(truncated_meta.get("any"))
+        suffix = " (truncated)" if is_truncated else ""
+        print(f"Tracked files: {terminal_safe(watch.get('tracked_file_count'))}{suffix}")
+        run_list = ", ".join(
+            terminal_safe(name) for name in (watch.get("scanners_run") or ())
+        ) or "none"
+        print(f"Scanners run: {run_list}")
     scanners = ", ".join(terminal_safe(name) for name in report["scanners"]) or "none"
     print(f"Registered scanners: {scanners}")
     print(f"Findings: {report['finding_count']}")
@@ -70,33 +105,52 @@ def present(report: dict[str, object], output_format: str) -> None:
             f"- [{terminal_safe(finding['severity'])}] "
             f"{terminal_safe(finding['rule_id'])}: {terminal_safe(finding['title'])}"
         )
-    print(terminal_safe(report["coverage_notice"]))
+    print(terminal_safe(report["coverage_notice"]), flush=True)
+
+
+def _default_registry_for(command: str, context) -> ScannerRegistry:
+    registry = ScannerRegistry()
+    if context.git_root is not None:
+        from .scanners.git_paths import scanner as git_path_scanner
+        registry.register(git_path_scanner(staged_only=command == "staged"))
+        if command in ("scan", "ci", "dev"):
+            from .scanners.ignore_coverage import scanner as ignore_scanner
+            registry.register(ignore_scanner())
+    return registry
 
 
 def main(
-    argv: Sequence[str] | None = None, *, registry: ScannerRegistry | None = None
+    argv: Sequence[str] | None = None,
+    *,
+    registry: ScannerRegistry | None = None,
+    dependency_map: ScannerDependencyMap | None = None,
 ) -> int:
     args = parser_for_cli().parse_args(argv)
-    if args.command == "dev":
-        print(
-            "The incremental watch loop is not implemented in this CLI skeleton. "
-            "Use 'klyvex scan' for a single snapshot.",
-            file=sys.stderr,
-        )
-        return EXIT_UNAVAILABLE
 
     try:
         context = create_context(args.project, staged=args.command == "staged")
         if registry is None:
-            registry = ScannerRegistry()
-            if context.git_root is not None:
-                from .scanners.git_paths import scanner as git_path_scanner
-                registry.register(git_path_scanner(staged_only=args.command == "staged"))
-                if args.command in ("scan", "ci"):
-                    from .scanners.ignore_coverage import scanner as ignore_scanner
-                    registry.register(ignore_scanner())
+            registry = _default_registry_for(args.command, context)
+
+        if args.command == "dev":
+            engine = IncrementalWatchEngine(
+                context,
+                registry,
+                dependency_map=dependency_map,
+                debounce_seconds=args.debounce,
+            )
+            engine.watch(
+                interval=args.interval,
+                max_cycles=args.max_cycles,
+                once=args.once,
+                on_cycle=lambda result: present(result.report, args.format),
+            )
+            return EXIT_OK
+
         report = build_report(args.command, context, registry)
         present(report, args.format)
+    except KeyboardInterrupt:
+        return EXIT_OK
     except CodeGuardError as exc:
         print(f"klyvex: {exc}", file=sys.stderr)
         return EXIT_CONFIG

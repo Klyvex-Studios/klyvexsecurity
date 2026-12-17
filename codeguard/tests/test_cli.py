@@ -76,10 +76,77 @@ class CodeGuardCLITests(unittest.TestCase):
             "scan", "--project", str(self.root), "--format", "json"
         )[1])
 
-    def test_dev_does_not_pretend_to_watch(self):
-        code, _, errors = self.invoke("dev", "--project", str(self.root))
-        self.assertEqual(code, EXIT_UNAVAILABLE)
-        self.assertIn("not implemented", errors)
+    def test_dev_once_runs_baseline_and_exits_cleanly(self):
+        (self.root / "app.py").write_text("x = 1\n", encoding="utf-8")
+        code, output, errors = self.invoke(
+            "dev", "--project", str(self.root), "--once", "--format", "json"
+        )
+        self.assertEqual(code, EXIT_OK)
+        self.assertEqual(errors, "")
+        document = json.loads(output)
+        self.assertEqual(document["mode"], "dev")
+        self.assertEqual(document["schema_version"], "0.1.0")
+        self.assertEqual(document["findings"], [])
+        self.assertEqual(document["watch"]["cycle"], 1)
+        self.assertTrue(document["watch"]["baseline"])
+        self.assertEqual(document["watch"]["tracked_file_count"], 1)
+        self.assertFalse(document["watch"]["truncated"]["any"])
+        self.assertIn("does not imply security", document["coverage_notice"])
+        # Byte-for-byte deterministic JSON output across repeated --once runs.
+        self.assertEqual(
+            output,
+            self.invoke(
+                "dev", "--project", str(self.root), "--once", "--format", "json"
+            )[1],
+        )
+
+        code_text, text_out, text_err = self.invoke(
+            "dev", "--project", str(self.root), "--once", "--format", "text"
+        )
+        self.assertEqual(code_text, EXIT_OK)
+        self.assertEqual(text_err, "")
+        self.assertIn("Klyvex CodeGuard | dev |", text_out)
+        self.assertIn("Watch cycle: 1 (baseline)", text_out)
+
+    def test_dev_rejects_invalid_watch_arguments(self):
+        for bad_args in (
+            ("dev", "--project", str(self.root), "--max-cycles", "0"),
+            ("dev", "--project", str(self.root), "--interval", "-0.5", "--once"),
+            ("dev", "--project", str(self.root), "--debounce", "-1", "--once"),
+            ("dev", "--project", str(self.root), "--interval", "nan", "--once"),
+        ):
+            with self.subTest(args=bad_args):
+                code, _, errors = self.invoke(*bad_args)
+                self.assertEqual(code, EXIT_CONFIG)
+                self.assertNotIn("Traceback", errors)
+
+    def test_dev_max_cycles_and_keyboard_interrupt_exit_ok(self):
+        code, output, errors = self.invoke(
+            "dev", "--project", str(self.root), "--max-cycles", "2",
+            "--interval", "0", "--debounce", "0", "--format", "json",
+        )
+        self.assertEqual(code, EXIT_OK)
+        self.assertEqual(errors, "")
+        document = json.loads(output)
+        self.assertEqual(document["watch"]["cycle"], 1)
+
+        import codeguard.watch as watch_module
+
+        original_sleep = watch_module.time.sleep
+
+        def raise_interrupt(_seconds: float) -> None:
+            raise KeyboardInterrupt()
+
+        watch_module.time.sleep = raise_interrupt
+        try:
+            code_int, _, err_int = self.invoke(
+                "dev", "--project", str(self.root), "--interval", "0.01", "--debounce", "0"
+            )
+        finally:
+            watch_module.time.sleep = original_sleep
+
+        self.assertEqual(code_int, EXIT_OK)
+        self.assertEqual(err_int, "")
 
     def test_staged_requires_git(self):
         code, _, errors = self.invoke("staged", "--project", str(self.root))
