@@ -281,68 +281,38 @@ def _col_for_offset(text: str, offset: int) -> int:
     return (offset - last_nl) if last_nl != -1 else (offset + 1)
 
 
+_JS_STRIP_RE = re.compile(
+    r"""(?P<str>"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`)|"""
+    r"""(?P<cmt>//[^\n]*|/\*[\s\S]*?\*/)"""
+)
+_PHP_STRIP_RE = re.compile(
+    r"""(?P<str>"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*')|"""
+    r"""(?P<cmt>//[^\n]*|/\*[\s\S]*?\*/|#(?!\[)[^\n]*)"""
+)
+_BLADE_STRIP_RE = re.compile(
+    r"""(?P<str>"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*')|"""
+    r"""(?P<cmt>\{\{--[\s\S]*?--\}\}|//[^\n]*|/\*[\s\S]*?\*/|#(?!\[)[^\n]*)"""
+)
+
+
+def _blank_preserving_newlines(match: re.Match[str]) -> str:
+    if match.group("str") is not None:
+        return match.group(0)
+    text = match.group(0)
+    if "\n" not in text:
+        return " " * len(text)
+    return "".join("\n" if ch == "\n" else " " for ch in text)
+
+
 def _strip_comments_preserve_lines(source: str, language: str, *, is_blade: bool = False) -> str:
     """Strip comments while preserving line count and avoiding string literals."""
-    n = len(source)
-    out: list[str] = []
-    i = 0
-    in_quote: str | None = None
-
-    while i < n:
-        ch = source[i]
-        nxt = source[i + 1] if i + 1 < n else ""
-
-        if in_quote is not None:
-            out.append(ch)
-            if ch == "\\" and i + 1 < n:
-                out.append(source[i + 1])
-                i += 2
-                continue
-            if ch == in_quote:
-                in_quote = None
-            i += 1
-            continue
-
-        if is_blade and source[i : i + 4] == "{{--":
-            end = source.find("--}}", i + 4)
-            end = n if end == -1 else end + 4
-            for k in range(i, end):
-                out.append("\n" if source[k] == "\n" else " ")
-            i = end
-            continue
-
-        if ch in ("'", '"') or (language in ("javascript", "typescript") and ch == "`"):
-            in_quote = ch
-            out.append(ch)
-            i += 1
-            continue
-
-        if ch == "/" and nxt == "/":
-            end = source.find("\n", i + 2)
-            end = n if end == -1 else end
-            out.append(" " * (end - i))
-            i = end
-            continue
-
-        if ch == "/" and nxt == "*":
-            end = source.find("*/", i + 2)
-            end = n if end == -1 else end + 2
-            for k in range(i, end):
-                out.append("\n" if source[k] == "\n" else " ")
-            i = end
-            continue
-
-        if language == "php" and ch == "#" and nxt != "[":
-            end = source.find("\n", i + 1)
-            end = n if end == -1 else end
-            out.append(" " * (end - i))
-            i = end
-            continue
-
-        out.append(ch)
-        i += 1
-
-    return "".join(out)
+    if is_blade:
+        pattern = _BLADE_STRIP_RE
+    elif language == "php":
+        pattern = _PHP_STRIP_RE
+    else:
+        pattern = _JS_STRIP_RE
+    return pattern.sub(_blank_preserving_newlines, source)
 
 
 def _read_bounded_text(path: Path) -> str | None:
@@ -464,7 +434,11 @@ def _read_json_manifest(path: Path) -> dict[str, object] | None:
     return parsed if isinstance(parsed, dict) else None
 
 
-def detect_frameworks(root: Path) -> dict[str, tuple[str, ...]]:
+def detect_frameworks(
+    root: Path,
+    *,
+    _files: list[_SourceFile] | None = None,
+) -> dict[str, tuple[str, ...]]:
     """Detect explicitly supported web frameworks from bounded project evidence.
 
     Returns a mapping of recognized framework name (``"laravel"``, ``"express"``)
@@ -508,7 +482,8 @@ def detect_frameworks(root: Path) -> dict[str, tuple[str, ...]]:
                 express_evidence.append(f"package.json:{section}:express")
 
     if not laravel_evidence or not express_evidence:
-        for src in _iter_project_files(resolved_root):
+        source_files = _files if _files is not None else _iter_project_files(resolved_root)
+        for src in source_files:
             if src.language == "php" and not laravel_evidence:
                 if re.search(
                     r"Illuminate\\(?:Foundation\\Http\\Middleware\\VerifyCsrfToken|"
@@ -2608,10 +2583,13 @@ def scan_language_rules(
     if not selected:
         return []
 
-    frameworks = detect_frameworks(context.root)
     files = _iter_project_files(context.root, context.staged_paths)
     if not files:
         return []
+    frameworks = detect_frameworks(
+        context.root,
+        _files=None if context.staged_paths else files,
+    )
 
     findings: list[dict[str, object]] = []
     seen_ids: set[str] = set()
