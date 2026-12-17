@@ -65,13 +65,13 @@
           "dos": {
             "type": "array",
             "minItems": 1,
-            "maxItems": 10,
+            "maxItems": 30,
             "items": { "type": "string", "minLength": 5, "maxLength": 320 }
           },
           "donts": {
             "type": "array",
-            "minItems": 1,
-            "maxItems": 10,
+            "minItems": 0,
+            "maxItems": 25,
             "items": { "type": "string", "minLength": 5, "maxLength": 320 }
           },
           "exclusions": {

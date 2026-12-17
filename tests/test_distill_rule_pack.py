@@ -134,6 +134,26 @@ Remediation:
             self.assertGreaterEqual(len(data["rules"]), 5)
             self.assertLessEqual(dst.stat().st_size, distill_rule_pack.MAX_OUTPUT_BYTES)
 
+    def test_committed_distilled_rule_packs_are_compact_and_default_off(self) -> None:
+        rules_dir = ROOT / "intelligence" / "rules"
+        schema = json.loads((rules_dir / "schema.json").read_text(encoding="utf-8"))
+        for pack_name, min_rules in (
+            ("klyvex_appsec_v2_30_modules.json", 30),
+            ("owasp_asvs_5_0.json", 17),
+        ):
+            pack_path = rules_dir / pack_name
+            self.assertTrue(pack_path.is_file(), f"Missing distilled pack: {pack_name}")
+            self.assertLessEqual(pack_path.stat().st_size, distill_rule_pack.MAX_OUTPUT_BYTES)
+            data = json.loads(pack_path.read_text(encoding="utf-8"))
+            self.assertGreaterEqual(len(data["rules"]), min_rules)
+            self.assertTrue(all(rule["enabled_by_default"] is False for rule in data["rules"]))
+            try:
+                import jsonschema
+
+                jsonschema.Draft202012Validator(schema).validate(data)
+            except ImportError:
+                pass
+
 
 if __name__ == "__main__":
     unittest.main()

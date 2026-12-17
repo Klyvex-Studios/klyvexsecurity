@@ -1,0 +1,938 @@
+{
+  "schema_version": "0.1.0",
+  "pack_id": "klyvex-appsec-v2-30-modules",
+  "pack_version": "2026.12.17.1",
+  "generated_at": "2026-12-17T19:51:54Z",
+  "source_attribution": "Distilled offline from authorized vulnerability Do's/Don'ts references.",
+  "rules": [
+    {
+      "id": "KLY-AUTHZ-001",
+      "version": "0.1.0",
+      "title": "KLY-AUTHZ-001 / KLY-RT-002 \u2014 IDOR / BOLA & Broken Authorization",
+      "category": "authorization",
+      "languages": [
+        "php",
+        "javascript",
+        "typescript"
+      ],
+      "severity": "high",
+      "confidence_ceiling": "requires_review",
+      "dos": [
+        "Derive actor identity, role, and tenant_id exclusively from verified server-side sessions or signed JWTs\u2014never from request bodies, headers, or query params.",
+        "Enforce default-deny authorization middleware or Laravel Policies ($this->authorize('view', $model)) on every GET/POST/PUT/PATCH/DELETE endpoint.",
+        "Scope database queries directly by owner/tenant (WHERE id = ? AND user_id = ?) so unauthorized rows cannot be retrieved.",
+        "Allowlist writable attributes via explicit DTOs, Zod schemas, or Laravel $fillable to prevent Mass Assignment / BOPLA (API3).",
+        "Use UUIDv4/ULIDs for public resource IDs as defense-in-depth against enumeration (never as a substitute for server-side authz)."
+      ],
+      "donts": [
+        "Never query Model::findOrFail($request->id) without verifying ownership or role permissions.",
+        "Never accept client-supplied role, is_admin, verified, or user_id fields during signup or profile updates.",
+        "Never rely on hidden UI controls or frontend route guards to protect staff/admin API endpoints (API5 BFLA)."
+      ],
+      "enabled_by_default": false,
+      "cwe": [
+        "CWE-639",
+        "CWE-862"
+      ],
+      "owasp": [
+        "A01:2025",
+        "API5:2023"
+      ]
+    },
+    {
+      "id": "KLY-SQLI-001",
+      "version": "0.1.0",
+      "title": "KLY-SQLI-001 / KLY-RT-SQLI \u2014 Multi-File Taint, ORMs & Raw SQL Injection",
+      "category": "sql-injection",
+      "languages": [
+        "php",
+        "javascript",
+        "typescript"
+      ],
+      "severity": "critical",
+      "confidence_ceiling": "requires_review",
+      "dos": [
+        "Use parameterized queries (? or named :param bindings) on every SQL query\u2014including inside ORM raw methods.",
+        "Allowlist dynamic SQL identifiers (ORDER BY columns, ASC/DESC, table names) via strict maps/enums; bindings cannot parameterize identifiers.",
+        "Prefer typed ORM query builders (Eloquent where(), Prisma findMany(), Sequelize where) with schema-validated inputs.",
+        "Run app DB credentials with least privilege (no FILE, SUPER, DROP, or xp_cmdshell grants)."
+      ],
+      "donts": [
+        "Never interpolate variables into DB::raw(), whereRaw(), orderByRaw(), sequelize.query(), $wpdb->query(), or prisma.$queryRawUnsafe().",
+        "Never rely on addslashes(), regex keyword stripping, or a WAF instead of prepared statements.",
+        "Never echo raw SQLSTATE error messages back to end users."
+      ],
+      "enabled_by_default": false,
+      "cwe": [
+        "CWE-89"
+      ],
+      "owasp": [
+        "A05:2025"
+      ]
+    },
+    {
+      "id": "KLY-XSS-001",
+      "version": "0.1.0",
+      "title": "KLY-XSS-001 / KLY-DESER-001 \u2014 Stored / DOM XSS, Deserialization & Prototype Pollution",
+      "category": "xss",
+      "languages": [
+        "php",
+        "javascript",
+        "typescript"
+      ],
+      "severity": "high",
+      "confidence_ceiling": "requires_review",
+      "dos": [
+        "Use context-aware auto-escaping templates (React JSX {}, Laravel Blade {{ }}, Twig autoescape) for all untrusted values.",
+        "Sanitize required rich HTML with DOMPurify (client) or HTMLPurifier (PHP) using strict tag/attribute allowlists.",
+        "Validate URL protocols in href/src (allow only https:, http:, mailto:) to block javascript: URIs.",
+        "Replace PHP unserialize() and Python pickle.loads() with strict JSON (json_decode(..., JSON_THROW_ON_ERROR)) + schema validation.",
+        "Deploy nonce-based CSP without 'unsafe-inline'/'unsafe-eval' and reject __proto__/constructor/prototype keys in object merges."
+      ],
+      "donts": [
+        "Never pass untrusted strings to innerHTML, outerHTML, document.write, eval(), new Function(), dangerouslySetInnerHTML, or Blade {!! !!}.",
+        "Never call unserialize() on cookies, POST inputs, or user-influenced DB values.",
+        "Never use unsafe deep-merge helpers on raw JSON request bodies."
+      ],
+      "enabled_by_default": false,
+      "cwe": [
+        "CWE-1321",
+        "CWE-502",
+        "CWE-79"
+      ],
+      "owasp": [
+        "A08:2025"
+      ]
+    },
+    {
+      "id": "KLY-RACE-001",
+      "version": "0.1.0",
+      "title": "KLY-RACE-001 / KLY-RT-RACE \u2014 Payment Race Conditions, TOCTOU & Idempotency",
+      "category": "race-condition",
+      "languages": [
+        "php",
+        "javascript",
+        "typescript"
+      ],
+      "severity": "high",
+      "confidence_ceiling": "requires_review",
+      "dos": [
+        "Use atomic conditional SQL updates: UPDATE wallets SET balance = balance - ? WHERE id = ? AND balance >= ?.",
+        "Wrap multi-step financial mutations in DB transactions using pessimistic row locks (SELECT ... FOR UPDATE) or SERIALIZABLE isolation.",
+        "Require client-generated Idempotency-Key headers enforced by a UNIQUE DB constraint on payment, transfer, and payout routes.",
+        "Enforce DB-level UNIQUE constraints on one-time coupons, referral claims, and processed webhook event IDs.",
+        "Enforce CHECK (balance >= 0) directly in the database schema as a non-bypassable invariant."
+      ],
+      "donts": [
+        "Never SELECT balance, check in PHP/Node memory, and execute a separate UPDATE without a database lock.",
+        "Never rely on in-memory JS Maps/Sets to prevent duplicate requests across multi-worker or multi-container deployments."
+      ],
+      "enabled_by_default": false,
+      "cwe": [
+        "CWE-362",
+        "CWE-367"
+      ],
+      "owasp": [
+        "A06:2025"
+      ]
+    },
+    {
+      "id": "KLY-GIT-001",
+      "version": "0.1.0",
+      "title": "KLY-GIT-001..003 / KLY-RT-SEC \u2014 Exposed Storage, Backups & Secret Leaks",
+      "category": "session-security",
+      "languages": [
+        "php",
+        "javascript",
+        "typescript"
+      ],
+      "severity": "high",
+      "confidence_ceiling": "requires_review",
+      "dos": [
+        "Keep source code, .env, vendor/, node_modules/, and backups strictly outside the public webroot (/public or /htdocs).",
+        "Deny HTTP access to dotfiles (^/\\.) and backup/config extensions (.env, .sql, .gz, .zip, .bak, .old, .log, .swp) at Nginx/Apache.",
+        "Enable S3 Block Public Access / GCS Uniform Bucket-Level Access and serve private files via short-lived pre-signed URLs.",
+        "Run Klyvex CodeGuard (KLY-GIT-001..003) as pre-commit hooks and CI gates to block secrets and high-entropy tokens.",
+        "Rotate leaked keys immediately and rewrite Git history with git-filter-repo if a secret ever touched a commit."
+      ],
+      "donts": [
+        "Never leave phpinfo(), adminer.php, debug.log, or DB dumps inside a production webroot.",
+        "Never embed Paystack/Stripe/AWS/JWT private secrets in frontend JS bundles, mobile APKs, or public repos."
+      ],
+      "enabled_by_default": false,
+      "cwe": [
+        "CWE-200",
+        "CWE-538",
+        "CWE-798"
+      ],
+      "owasp": [
+        "A02:2025"
+      ]
+    },
+    {
+      "id": "KLY-HDR-001",
+      "version": "0.1.0",
+      "title": "KLY-HDR-001 / KLY-TLS-001 \u2014 Upstream Headers, Reverse Proxies & TLS Hardening",
+      "category": "csrf",
+      "languages": [
+        "php",
+        "javascript",
+        "typescript"
+      ],
+      "severity": "high",
+      "confidence_ceiling": "requires_review",
+      "dos": [
+        "Configure Express app.set('trust proxy', 1) or explicit Cloudflare/proxy CIDRs so clients cannot spoof X-Forwarded-For to bypass rate limits.",
+        "Enforce Strict-Transport-Security (max-age=31536000; includeSubDomains), X-Content-Type-Options: nosniff, Referrer-Policy, and CSP.",
+        "Force Secure, HttpOnly, and SameSite=Lax (or Strict) on all auth/session cookies via app config and Nginx proxy_cookie_flags.",
+        "Allow strictly TLS 1.2 and TLS 1.3 with AEAD ciphers (ECDHE-AES-GCM / CHACHA20-POLY1305) and disable TLS 1.0/1.1.",
+        "Verify upstream TLS certificates on every server-to-server HTTPS request (never disable certificate validation)."
+      ],
+      "donts": [
+        "Never set app.set('trust proxy', true) on an internet-exposed Express server.",
+        "Never set NODE_TLS_REJECT_UNAUTHORIZED=0, rejectUnauthorized: false, or CURLOPT_SSL_VERIFYPEER => false in production."
+      ],
+      "enabled_by_default": false,
+      "cwe": [
+        "CWE-295",
+        "CWE-693"
+      ],
+      "owasp": [
+        "A04:2025"
+      ]
+    },
+    {
+      "id": "KLY-SSRF-001",
+      "version": "0.1.0",
+      "title": "KLY-SSRF-001 / KLY-RT-SSRF \u2014 SSRF (Server-Side Request Forgery) & Cloud Metadata",
+      "category": "authorization",
+      "languages": [
+        "php",
+        "javascript",
+        "typescript"
+      ],
+      "severity": "high",
+      "confidence_ceiling": "requires_review",
+      "dos": [
+        "Allowlist explicit external hostnames/domains whenever server-side URL fetching is needed.",
+        "Validate URL scheme (https:/http: only), resolve DNS once immediately before connecting, and block loopback, RFC1918 private, link-local (169.254.0.0/16), and IPv6 ULA/loopback IPs.",
+        "Pin the resolved IP on the outbound socket (prevents DNS rebinding) and disable automatic HTTP redirects (or re-validate every hop).",
+        "Enforce AWS IMDSv2 (HttpTokens=required) and place outbound fetchers behind an egress-filtering proxy/subnet."
+      ],
+      "donts": [
+        "Never pass raw user URLs to curl_exec(), file_get_contents(), fetch(), axios.get(), or headless Chromium/wkhtmltopdf.",
+        "Never rely on naive string filters like !url.includes('localhost') (bypassed via 127.1, 0.0.0.0, [::ffff:127.0.0.1], or DNS rebinding)."
+      ],
+      "enabled_by_default": false,
+      "cwe": [
+        "CWE-918"
+      ],
+      "owasp": [
+        "A01:2025",
+        "A10:2021",
+        "API7:2023"
+      ]
+    },
+    {
+      "id": "KLY-UPL-001",
+      "version": "0.1.0",
+      "title": "KLY-UPL-001 / KLY-RT-PATH \u2014 Unrestricted File Upload, Path Traversal & Zip Slip",
+      "category": "xss",
+      "languages": [
+        "php",
+        "javascript",
+        "typescript"
+      ],
+      "severity": "high",
+      "confidence_ceiling": "requires_review",
+      "dos": [
+        "Validate both an explicit extension allowlist (.jpg, .png, .pdf) AND binary magic bytes (finfo_file / file-type); never trust Content-Type.",
+        "Rename every uploaded file to a random UUIDv4 and store it outside the webroot or in isolated S3/R2 storage served from a separate sandbox domain.",
+        "Disable script execution (php_flag engine off / Nginx deny .php) in all upload directories.",
+        "Canonicalize paths with realpath() / path.resolve() and verify the result starts with the allowed base directory + separator.",
+        "Re-encode images (Sharp/GD/Imagick) to strip polyglots/EXIF metadata and validate every archive entry path before extracting."
+      ],
+      "donts": [
+        "Never store files using original $_FILES['file']['name'] or serve user-uploaded .svg files inline on the main origin.",
+        "Never concatenate user input into include(), require(), readfile(), or res.sendFile()."
+      ],
+      "enabled_by_default": false,
+      "cwe": [
+        "CWE-22",
+        "CWE-434"
+      ],
+      "owasp": [
+        "A05:2025"
+      ]
+    },
+    {
+      "id": "KLY-CMDI-001",
+      "version": "0.1.0",
+      "title": "KLY-CMDI-001 / KLY-RT-CMDI \u2014 OS Command Injection, Code Injection & SSTI",
+      "category": "secure-coding",
+      "languages": [
+        "php",
+        "javascript",
+        "typescript"
+      ],
+      "severity": "medium",
+      "confidence_ceiling": "requires_review",
+      "dos": [
+        "Prefer native language libraries over spawning OS processes.",
+        "When invoking CLI binaries (ffmpeg, ffprobe, pdftotext), pass explicit argument arrays with shell disabled: execFile(..., { shell: false }) or subprocess.run([...], shell=False).",
+        "Prefix user-influenced file paths with -- (end of options) to block argument injection (--checkpoint-action=exec=...).",
+        "Always render static template files and pass user data strictly as context variables\u2014never compile user strings as templates."
+      ],
+      "donts": [
+        "Never pass untrusted input to exec(), shell_exec(), system(), passthru(), popen(), child_process.exec(), or os.system().",
+        "Never pass user input to Jinja2 render_template_string(), Twig createTemplate(), or PHP eval()."
+      ],
+      "enabled_by_default": false,
+      "cwe": [
+        "CWE-1336",
+        "CWE-78",
+        "CWE-94"
+      ],
+      "owasp": [
+        "A05:2025"
+      ]
+    },
+    {
+      "id": "KLY-AUTH-001",
+      "version": "0.1.0",
+      "title": "KLY-AUTH-001 / KLY-RT-AUTH \u2014 JWT, OAuth2 / OIDC, Session Management & CSRF",
+      "category": "xss",
+      "languages": [
+        "php",
+        "javascript",
+        "typescript"
+      ],
+      "severity": "high",
+      "confidence_ceiling": "requires_review",
+      "dos": [
+        "Hash passwords with Argon2id (preferred) or bcrypt (cost >= 10), check against breached-password lists, and compare tokens in constant time.",
+        "Regenerate session IDs on login and privilege changes (blocks Session Fixation) and revoke server-side sessions on logout/password reset.",
+        "Pin allowed JWT algorithms explicitly (algorithms: ['RS256'] or ['EdDSA']), verify exp/iss/aud/nbf, and rotate short-lived tokens.",
+        "Require PKCE (S256), random state & nonce, and exact-match redirect_uri allowlists on every OAuth2/OIDC integration.",
+        "Enforce anti-CSRF tokens alongside SameSite=Lax/Strict cookies on all state-changing routes."
+      ],
+      "donts": [
+        "Never call jwt.decode() without signature verification or trust unvalidated JWT header alg/jku/kid fields.",
+        "Never store long-lived JWTs in localStorage on apps exposed to XSS; never hash passwords with MD5, SHA-1, or unsalted SHA-256.",
+        "Never use wildcard/prefix matching on OAuth redirect_uri."
+      ],
+      "enabled_by_default": false,
+      "cwe": [
+        "CWE-287",
+        "CWE-347",
+        "CWE-352",
+        "CWE-384"
+      ],
+      "owasp": [
+        "A07:2025"
+      ]
+    },
+    {
+      "id": "KLY-RT-002",
+      "version": "0.1.0",
+      "title": "KLY-2026-API / KLY-RT-002 \u2014 2026 Breach Lessons: API Waves, BOLA & Dev-Tool Supply",
+      "category": "authorization",
+      "languages": [
+        "php",
+        "javascript",
+        "typescript"
+      ],
+      "severity": "high",
+      "confidence_ceiling": "requires_review",
+      "dos": [
+        "Maintain a live API inventory with named owners for every app, version, and staging/test system\u2014retire zombie test APIs immediately (top gap highlighted in 2026 HK API breach reviews).",
+        "Enforce backend user/record authorization on every API call; a valid API key must NEVER grant cross-customer access (BOLA).",
+        "Scan web builds, mobile APKs/IPAs, and repos continuously for exposed API keys and revoke leaked credentials immediately.",
+        "Treat AI coding assistants, MCP plugins, and CI extensions as untrusted supply-chain dependencies\u2014isolate them from production cloud credentials and browser password stores."
+      ],
+      "donts": [
+        "Never rely solely on unauthenticated periodic scans (they miss post-login customer endpoints and rapid release changes).",
+        "Never share long-lived production cloud/database keys inside developer environments used by unverified AI coding plugins."
+      ],
+      "enabled_by_default": false,
+      "owasp": [
+        "A01:2025",
+        "A03:2025"
+      ]
+    },
+    {
+      "id": "KLY-DISTILL-001",
+      "version": "0.1.0",
+      "title": "KLY-2026-OPS / KLY-RT-EXFIL \u2014 2026 Breach Lessons: Storage, Supplier Access & Identity",
+      "category": "authorization",
+      "languages": [
+        "php",
+        "javascript",
+        "typescript"
+      ],
+      "severity": "high",
+      "confidence_ceiling": "requires_review",
+      "dos": [
+        "Isolate sensitive user-uploaded identity documents (passports, IDs, transcripts) in private encrypted storage with short-lived pre-signed URLs and automated deletion TTLs.",
+        "Record every third-party supplier's access scope, enforce least privilege + IP allowlists + MFA, and revoke vendor access immediately when contracts end.",
+        "Enforce phishing-resistant MFA (FIDO2/WebAuthn passkeys) and strict out-of-band callback verification for admin/helpdesk resets.",
+        "Track end-of-support (EoL) software/OS components and patch internet-facing KEV vulnerabilities under strict SLAs (<48h for Critical)."
+      ],
+      "donts": [
+        "Never leave past-end-of-support frameworks or legacy vendor SFTP accounts active without egress monitoring.",
+        "Never allow helpdesk agents to reset MFA solely over an unverified inbound voice call."
+      ],
+      "enabled_by_default": false,
+      "owasp": [
+        "A02:2025",
+        "A07:2025",
+        "A09:2025"
+      ]
+    },
+    {
+      "id": "KLY-SC-001",
+      "version": "0.1.0",
+      "title": "KLY-SC-001 / KLY-CI-001 \u2014 Software Supply Chain, Dependencies & CI/CD Security",
+      "category": "transport-and-headers",
+      "languages": [
+        "php",
+        "javascript",
+        "typescript"
+      ],
+      "severity": "medium",
+      "confidence_ceiling": "requires_review",
+      "dos": [
+        "Commit lockfiles (package-lock.json, composer.lock, poetry.lock) and install in CI with scripts disabled (npm ci --ignore-scripts).",
+        "Pin third-party GitHub Actions to full 40-char commit SHAs (never mutable @v3/@main tags) and default GITHUB_TOKEN to contents: read.",
+        "Generate a CycloneDX/SPDX SBOM per release and fail CI on reachable Critical/High CVEs (osv-scanner, npm audit, composer audit).",
+        "Add Subresource Integrity (integrity='sha384-...' crossorigin='anonymous') on external CDN assets\u2014or self-host them.",
+        "Sign release artifacts/images (Sigstore Cosign) and reserve internal package namespaces to block dependency confusion."
+      ],
+      "donts": [
+        "Never use pull_request_target in GitHub Actions to execute untrusted fork PR code with repository secrets.",
+        "Never pipe remote scripts straight into bash (curl https://... | bash) in Dockerfiles or CI."
+      ],
+      "enabled_by_default": false,
+      "cwe": [
+        "CWE-1395",
+        "CWE-494",
+        "CWE-829"
+      ],
+      "owasp": [
+        "A03:2025",
+        "A08:2025"
+      ]
+    },
+    {
+      "id": "KLY-CRYPTO-001",
+      "version": "0.1.0",
+      "title": "KLY-CRYPTO-001 / KLY-DATA-001 \u2014 Cryptography, Key Management & Data Protection",
+      "category": "session-security",
+      "languages": [
+        "php",
+        "javascript",
+        "typescript"
+      ],
+      "severity": "high",
+      "confidence_ceiling": "requires_review",
+      "dos": [
+        "Use authenticated encryption (AEAD) only: AES-256-GCM or ChaCha20-Poly1305 with a fresh random 96-bit/192-bit nonce per encryption.",
+        "Generate all tokens, OTPs, reset codes, and IVs with CSPRNG: crypto.randomBytes(), random_bytes() (PHP), or secrets.token_urlsafe() (Python).",
+        "Store master keys in KMS/Vault/env secrets\u2014never in source code\u2014and tag ciphertext with key version IDs for seamless rotation.",
+        "Minimize stored PII, encrypt high-sensitivity fields (NIN/BVN/passports/API keys), and send Cache-Control: no-store on sensitive responses."
+      ],
+      "donts": [
+        "Never use Math.random(), rand(), mt_rand(), or uniqid() for security tokens, OTPs, or IVs.",
+        "Never use ECB mode, unauthenticated CBC, DES/3DES, RC4, MD5, or SHA-1 for security.",
+        "Never reuse an AES-GCM key+nonce pair."
+      ],
+      "enabled_by_default": false,
+      "cwe": [
+        "CWE-327",
+        "CWE-328",
+        "CWE-330",
+        "CWE-338"
+      ],
+      "owasp": [
+        "A04:2025"
+      ]
+    },
+    {
+      "id": "KLY-LOG-001",
+      "version": "0.1.0",
+      "title": "KLY-LOG-001 / KLY-RT-AUDIT \u2014 MEDIUM-HIGH",
+      "category": "authorization",
+      "languages": [
+        "php",
+        "javascript",
+        "typescript"
+      ],
+      "severity": "high",
+      "confidence_ceiling": "requires_review",
+      "dos": [
+        "Emit structured JSON audit logs containing UTC timestamp, request_id, actor_id, source IP, route, action, target_id, and outcome.",
+        "Log all security-critical events: auth attempts, MFA changes, password resets, 401/403 bursts, role changes, exports, and failed webhook signatures.",
+        "Redact sensitive keys automatically before logging: Authorization headers, cookies, passwords, OTPs, CVVs, and API tokens.",
+        "Strip CRLF/control characters (\\r, \\n) from logged user strings to prevent Log Injection (CWE-117).",
+        "Ship logs off-host to append-only storage connected to real-time alerting (Klyvex Shield Runtime / SIEM / webhook alerts)."
+      ],
+      "donts": [
+        "Never log raw req.body or req.headers without field allowlisting/redaction.",
+        "Never keep security audit logs solely on ephemeral container disks."
+      ],
+      "enabled_by_default": false,
+      "cwe": [
+        "CWE-117",
+        "CWE-532",
+        "CWE-778"
+      ],
+      "owasp": [
+        "A09:2025"
+      ]
+    },
+    {
+      "id": "KLY-ERR-001",
+      "version": "0.1.0",
+      "title": "KLY-ERR-001 / KLY-RT-FAIL \u2014 Mishandling of Exceptional Conditions & Fail-Open Flaws",
+      "category": "authorization",
+      "languages": [
+        "php",
+        "javascript",
+        "typescript"
+      ],
+      "severity": "high",
+      "confidence_ceiling": "requires_review",
+      "dos": [
+        "Fail CLOSED on every security check: if Redis, a policy engine, JWKS fetch, or DB errors out, deny access (401/403/503)\u2014never call next().",
+        "Use a centralized global exception handler returning generic messages + correlation IDs to clients while logging full traces server-side.",
+        "Roll back multi-step DB transactions completely on any mid-operation exception so state never corrupts halfway.",
+        "Explicitly reject boundary inputs: null/undefined, NaN/Infinity, negative prices/quantities, and upstream timeouts."
+      ],
+      "donts": [
+        "Never write empty catch (e) {} blocks around authorization, crypto verification, or payment logic.",
+        "Never expose stack traces, SQL queries, internal file paths, or APP_DEBUG=true in production."
+      ],
+      "enabled_by_default": false,
+      "cwe": [
+        "CWE-209",
+        "CWE-390",
+        "CWE-636",
+        "CWE-755"
+      ],
+      "owasp": [
+        "A10:2025"
+      ]
+    },
+    {
+      "id": "KLY-DOS-001",
+      "version": "0.1.0",
+      "title": "KLY-DOS-001 / KLY-RT-DOS \u2014 Rate Limiting, ReDoS & Application Resource Exhaustion",
+      "category": "secure-coding",
+      "languages": [
+        "php",
+        "javascript",
+        "typescript"
+      ],
+      "severity": "medium",
+      "confidence_ceiling": "requires_review",
+      "dos": [
+        "Enforce distributed Redis-backed rate limits keyed by IP AND account/tenant ID (strictest on login, OTP/SMS, reset, and AI routes).",
+        "Cap JSON body sizes (express.json({ limit: '100kb' })), multipart uploads, array lengths, and pagination (?limit <= 100).",
+        "Eliminate catastrophic backtracking regexes (ReDoS) by using linear-time engines (RE2) or non-nested quantifiers.",
+        "Set explicit timeouts on every outbound HTTP request, SQL query, and media/PDF background worker.",
+        "Disable XML external entities (XXE) & entity expansion and cap uncompressed bytes/file counts on ZIP/TAR extraction."
+      ],
+      "donts": [
+        "Never allow ?limit=9999999 on list queries or unbounded batch arrays.",
+        "Never run regexes with nested quantifiers like (a+)+$ on untrusted user strings."
+      ],
+      "enabled_by_default": false,
+      "cwe": [
+        "CWE-1333",
+        "CWE-400",
+        "CWE-770",
+        "CWE-776"
+      ],
+      "owasp": [
+        "API4:2023",
+        "API6:2023"
+      ]
+    },
+    {
+      "id": "KLY-HTTP-001",
+      "version": "0.1.0",
+      "title": "KLY-HTTP-001 / KLY-RT-HTTP \u2014 HTTP Smuggling, Cache Poisoning, CORS & Browser",
+      "category": "transport-and-headers",
+      "languages": [
+        "php",
+        "javascript",
+        "typescript"
+      ],
+      "severity": "medium",
+      "confidence_ceiling": "requires_review",
+      "dos": [
+        "Use end-to-end HTTP/2 between CDN/proxy and origin (or reject requests containing both Content-Length and Transfer-Encoding).",
+        "Never let unkeyed headers (X-Forwarded-Host, X-Original-URL) generate links in cached responses, and send Cache-Control: private, no-store on authenticated routes.",
+        "Validate CORS Origin against an exact allowlist before echoing Access-Control-Allow-Origin with Access-Control-Allow-Credentials: true.",
+        "Check event.origin strictly inside every window.addEventListener('message', ...) handler and set CSP frame-ancestors 'none' against Clickjacking.",
+        "Restrict login/logout redirect params (?next=) strictly to relative paths starting with a single / (blocking //evil.com and https://)."
+      ],
+      "donts": [
+        "Never reflect arbitrary req.headers.origin with credentials: true or allow Origin: null.",
+        "Never pass unvalidated query strings directly to res.redirect(req.query.returnUrl)."
+      ],
+      "enabled_by_default": false,
+      "cwe": [
+        "CWE-1021",
+        "CWE-444",
+        "CWE-601",
+        "CWE-942"
+      ]
+    },
+    {
+      "id": "KLY-API-002",
+      "version": "0.1.0",
+      "title": "KLY-API-002 / KLY-RT-WS \u2014 Modern Protocols: GraphQL, WebSockets, gRPC, WebRTC &",
+      "category": "transport-and-headers",
+      "languages": [
+        "php",
+        "javascript",
+        "typescript"
+      ],
+      "severity": "medium",
+      "confidence_ceiling": "requires_review",
+      "dos": [
+        "GraphQL: Disable introspection in production, enforce max query depth (<= 7), alias/batch caps, cost analysis, and resolver-level authz.",
+        "WebSockets: Validate Origin on the HTTP Upgrade handshake (blocks CSWSH), authenticate on connect, and re-check authz on sensitive frames.",
+        "Webhooks (Paystack/Stripe/GitHub): Verify HMAC-SHA256 on the exact raw byte buffer using timingSafeEqual AND",
+        "enforce a 5-minute timestamp window.",
+        "gRPC & WebRTC: Enforce TLS/mTLS + auth interceptors per RPC method, cap message sizes, and require DTLS-SRTP + authenticated TURN."
+      ],
+      "donts": [
+        "Never JSON.parse() and re-stringify a webhook body before verifying its HMAC signature.",
+        "Never allow an open WebSocket to keep accessing data after the user's session is revoked."
+      ],
+      "enabled_by_default": false,
+      "cwe": [
+        "CWE-1385",
+        "CWE-345"
+      ]
+    },
+    {
+      "id": "KLY-MOB-001",
+      "version": "0.1.0",
+      "title": "KLY-MOB-001 / KLY-MOB-NET \u2014 Mobile App Security (Android, iOS, React Native & Flutter)",
+      "category": "transport-and-headers",
+      "languages": [
+        "php",
+        "javascript",
+        "typescript"
+      ],
+      "severity": "medium",
+      "confidence_ceiling": "requires_review",
+      "dos": [
+        "Store tokens strictly in Android Keystore (EncryptedSharedPreferences) or iOS Keychain (kSecAttrAccessibleWhenUnlockedThisDeviceOnly)\u2014never plain SharedPreferences, SQLite, or AsyncStorage.",
+        "Disable cleartext HTTP (android:usesCleartextTraffic='false' / iOS ATS), require TLS 1.2+, and use SPKI public-key pinning (with backup pin) on sensitive financial APIs.",
+        "Set android:exported='false' on internal Activities, Services, Receivers, and ContentProviders; strictly validate Deep Link / Universal Link parameters.",
+        "Lock down WebViews: disable setAllowFileAccess / setAllowUniversalAccessFromFileURLs and restrict JS bridges to trusted HTTPS origins.",
+        "Ship release builds with debuggable='false', allowBackup='false', R8/ProGuard enabled, and Play Integrity / App Attest on sensitive flows."
+      ],
+      "donts": [
+        "Never embed backend secret keys or admin tokens inside mobile apps (trivially extracted via jadx/Frida).",
+        "Never rely solely on client-side root/jailbreak checks to enforce server-side business rules."
+      ],
+      "enabled_by_default": false,
+      "cwe": [
+        "CWE-312",
+        "CWE-749",
+        "CWE-926"
+      ]
+    },
+    {
+      "id": "KLY-CLOUD-001",
+      "version": "0.1.0",
+      "title": "KLY-CLOUD-001 / KLY-K8S-001 \u2014 Cloud IAM, Docker Containers, Kubernetes & IaC Hardening",
+      "category": "secure-coding",
+      "languages": [
+        "php",
+        "javascript",
+        "typescript"
+      ],
+      "severity": "medium",
+      "confidence_ceiling": "requires_review",
+      "dos": [
+        "Run every container as non-root UID, drop all capabilities (cap_drop: [ALL]), set readOnlyRootFilesystem: true, and disable privilege escalation.",
+        "Use minimal distroless/Alpine base images pinned by SHA256 digest and scan images in CI before registry push.",
+        "Enforce strict Cloud IAM least privilege scoped to exact resource ARNs and use short-lived OIDC workload identity instead of static IAM keys.",
+        "Place databases, Redis, and internal services in private subnets with zero public IPs; block 0.0.0.0/0 on ports 22, 3306, 5432, and 6379.",
+        "Apply Kubernetes default-deny NetworkPolicies, Restricted Pod Security Standards, and KMS encryption at rest for Secrets."
+      ],
+      "donts": [
+        "Never run containers with --privileged, hostNetwork: true, hostPID: true, or mounted /var/run/docker.sock.",
+        "Never grant IAM Action: '*' on Resource: '*' or store Terraform .tfstate unencrypted in public buckets."
+      ],
+      "enabled_by_default": false,
+      "cwe": [
+        "CWE-250",
+        "CWE-732"
+      ]
+    },
+    {
+      "id": "KLY-AI-001",
+      "version": "0.1.0",
+      "title": "KLY-AI-001 / KLY-RT-AGENT \u2014 AI, LLM & Agentic Application Security (2026 Edition)",
+      "category": "authorization",
+      "languages": [
+        "php",
+        "javascript",
+        "typescript"
+      ],
+      "severity": "high",
+      "confidence_ceiling": "requires_review",
+      "dos": [
+        "Enforce Least Agency & Managed Non-Human Identities (LLM03 / ASI02 / ASI03): give each agent its own scoped identity aligned to the calling user's permissions, and require explicit Human-in-the-Loop (HITL) approval for destructive, financial, or external actions.",
+        "Enforce tenant/user ACLs INSIDE vector/RAG retrieval queries before passing chunks to the model (LLM09)\u2014never rely on prompt text to hide cross-tenant docs.",
+        "Never trust model output (LLM10): validate all tool-call arguments with strict schemas, parameterize SQL, sanitize HTML, and disable auto-rendered Markdown images (blocks data exfil via image URLs).",
+        "Run agent-generated code exclusively inside ephemeral, non-root, network-isolated sandboxes with CPU/RAM/time caps (ASI05).",
+        "Keep secrets and authorization logic strictly outside system prompts (LLM08 Hidden Context Exposure) and enforce per-identity token/cost quotas (LLM06)."
+      ],
+      "donts": [
+        "Never grant autonomous agents shared admin credentials, raw host shell access, or unrestricted database write access.",
+        "Never allow untrusted web pages, emails, or uploaded PDFs to silently trigger privileged MCP tool calls (Indirect Prompt Injection -> ASI01/ASI02)."
+      ],
+      "enabled_by_default": false
+    },
+    {
+      "id": "KLY-TENANT-001",
+      "version": "0.1.0",
+      "title": "KLY-TENANT-001 / KLY-RT-TENANT \u2014 Multi-Tenant SaaS, NoSQL & Cache Isolation",
+      "category": "authorization",
+      "languages": [
+        "php",
+        "javascript",
+        "typescript"
+      ],
+      "severity": "high",
+      "confidence_ceiling": "requires_review",
+      "dos": [
+        "Enforce PostgreSQL Row-Level Security (RLS) with FORCE ROW LEVEL SECURITY tied to per-transaction SET LOCAL app.current_tenant_id.",
+        "Namespace every Redis/Memcached key, S3 prefix, and search index by verified tenant_id (tenant:{tid}:user:{uid}:profile).",
+        "Block MongoDB NoSQL operator injection by enforcing primitive string/number validation (reject objects containing $ne, $gt, $regex, $where) and disabling $where.",
+        "Attach explicit tenant_id metadata to every queued job (BullMQ, Laravel Queues, Celery) and reset worker context between jobs.",
+        "Require Redis AUTH/ACL + TLS and bind Redis/MongoDB strictly to private loopback/VPC networks."
+      ],
+      "donts": [
+        "Never pass raw req.body objects into MongoDB findOne({ email: req.body.email, password: req.body.password }).",
+        "Never use global unscoped cache keys like cache.get('dashboard_stats') in multi-tenant apps."
+      ],
+      "enabled_by_default": false,
+      "cwe": [
+        "CWE-284",
+        "CWE-943"
+      ],
+      "owasp": [
+        "A06:2025"
+      ]
+    },
+    {
+      "id": "KLY-MEM-001",
+      "version": "0.1.0",
+      "title": "KLY-MEM-001 / KLY-BIN-001 \u2014 Native Memory Safety & Binary Hardening (C/C++/FFI)",
+      "category": "secure-coding",
+      "languages": [
+        "php",
+        "javascript",
+        "typescript"
+      ],
+      "severity": "medium",
+      "confidence_ceiling": "requires_review",
+      "dos": [
+        "Prefer memory-safe languages (Rust, Go, managed runtimes) for new parsers, crypto routines, and network daemons.",
+        "Compile C/C++ binaries with full hardening: -fstack-protector-strong, -D_FORTIFY_SOURCE=3, -fPIE -pie, -Wl,-z,relro,-z,now (Full RELRO), and -Werror=format-security.",
+        "Run AddressSanitizer (ASan), UndefinedBehaviorSanitizer (UBSan), and continuous fuzzing (libFuzzer/AFL++) on parsers handling untrusted data.",
+        "Sandbox native media/PDF helpers (FFmpeg, ImageMagick, Ghostscript, Poppler) inside unprivileged seccomp/container workers.",
+        "Replace unsafe C APIs (gets, strcpy, strcat, sprintf) with bounds-checked alternatives and verify integer overflow before malloc()."
+      ],
+      "donts": [
+        "Never use gets(), strcpy(), sprintf(), or unchecked memcpy() on untrusted lengths.",
+        "Never reuse pointers after free() (null them immediately) or pass user strings as printf() format arguments."
+      ],
+      "enabled_by_default": false,
+      "cwe": [
+        "CWE-119",
+        "CWE-125",
+        "CWE-190",
+        "CWE-416",
+        "CWE-476",
+        "CWE-787"
+      ]
+    },
+    {
+      "id": "KLY-BIZ-001",
+      "version": "0.1.0",
+      "title": "KLY-BIZ-001 / KLY-RT-BOT \u2014 Business Logic Flaws, Anti-Bot & Automated Fraud Defense",
+      "category": "rate-limiting",
+      "languages": [
+        "php",
+        "javascript",
+        "typescript"
+      ],
+      "severity": "high",
+      "confidence_ceiling": "requires_review",
+      "dos": [
+        "Enforce multi-step workflow state machines strictly on the server (verify Step 1 & Step 2 completed before accepting Step 3 submission).",
+        "Recompute all prices, taxes, shipping, discounts, and currency conversions strictly on the server from authoritative DB records\u2014ignore client-sent totals.",
+        "Protect login, signup, checkout, and coupon flows against bots/credential stuffing using risk-based challenges (Turnstile/WebAuthn), velocity checks, and breached-password screening.",
+        "Enforce strict domain invariants: positive integer quantities, maximum cart totals, single-use referral rules, and velocity caps on SMS/carding attempts."
+      ],
+      "donts": [
+        "Never trust client-submitted unit_price, discount_amount, exam_score, or payment_status fields in checkout or CBT exam submissions.",
+        "Never reveal whether an email/phone exists via distinct error messages or response timing on login/reset routes (blocks Account Enumeration)."
+      ],
+      "enabled_by_default": false,
+      "cwe": [
+        "CWE-840",
+        "CWE-841"
+      ],
+      "owasp": [
+        "A06:2025",
+        "API6:2023"
+      ]
+    },
+    {
+      "id": "KLY-DNS-001",
+      "version": "0.1.0",
+      "title": "KLY-DNS-001 / KLY-EDGE-001 \u2014 DNS Security, Email Auth (SPF/DKIM/DMARC), Subdomain",
+      "category": "transport-and-headers",
+      "languages": [
+        "php",
+        "javascript",
+        "typescript"
+      ],
+      "severity": "medium",
+      "confidence_ceiling": "requires_review",
+      "dos": [
+        "Audit DNS weekly and delete dangling CNAME/A records pointing to decommissioned cloud hosts (Vercel, GitHub Pages, S3, Azure, Heroku) to stop Subdomain Takeover.",
+        "Publish strict Email Authentication on every domain (including parked/non-sending domains): SPF (-all), 2048-bit DKIM, and DMARC (p=reject with RUA reporting), plus MTA-STS.",
+        "Lock origin web servers (Nginx/firewall) so HTTP/HTTPS traffic is accepted ONLY from Cloudflare/CDN IP ranges + Authenticated Origin Pulls (mTLS) so attackers cannot bypass your WAF.",
+        "Enable DNSSEC and publish CAA DNS records restricting which Certificate Authorities (e.g., letsencrypt.org) may issue TLS certs for your domain."
+      ],
+      "donts": [
+        "Never set cookies with Domain=.example.com when untrusted third-party/SaaS subdomains exist (allows cookie tossing/session hijacking).",
+        "Never expose your origin server's direct IP in MX/SPF records or unproxied subdomains like dev.example.com."
+      ],
+      "enabled_by_default": false
+    },
+    {
+      "id": "KLY-DESK-001",
+      "version": "0.1.0",
+      "title": "KLY-DESK-001 / KLY-PWA-001 \u2014 Desktop (Electron/Tauri), Browser Extensions & Offline-First",
+      "category": "authorization",
+      "languages": [
+        "php",
+        "javascript",
+        "typescript"
+      ],
+      "severity": "high",
+      "confidence_ceiling": "requires_review",
+      "dos": [
+        "Electron: Always set nodeIntegration: false, contextIsolation: true, sandbox: true, and webSecurity: true on every BrowserWindow.",
+        "Electron IPC: Expose strictly minimal, argument-validated APIs via contextBridge.exposeInMainWorld(), validate senderFrame.url in ipcMain handlers, and block shell.openExternal() on non-https URLs.",
+        "Browser Extensions (Manifest V3): Request minimal host_permissions, avoid <all_urls> unless essential, never eval remote code, and isolate content-script messages.",
+        "Offline-First PWAs: Never cache authenticated API responses in shared Service Worker caches without clearing Cache Storage + IndexedDB completely on logout, and never trust offline client timestamps/scores without server verification on sync."
+      ],
+      "donts": [
+        "Never expose raw ipcRenderer, fs, or child_process through Electron preload scripts.",
+        "Never store unencrypted secrets or long-lived session tokens in IndexedDB/localStorage on shared/kiosk devices."
+      ],
+      "enabled_by_default": false,
+      "cwe": [
+        "CWE-284",
+        "CWE-922",
+        "CWE-94"
+      ]
+    },
+    {
+      "id": "KLY-SERV-001",
+      "version": "0.1.0",
+      "title": "KLY-SERV-001 / KLY-RT-INV \u2014 Serverless, Edge Functions, Event Queues & API Inventory",
+      "category": "authorization",
+      "languages": [
+        "php",
+        "javascript",
+        "typescript"
+      ],
+      "severity": "high",
+      "confidence_ceiling": "requires_review",
+      "dos": [
+        "Grant each serverless function its own minimal IAM role (single-purpose least privilege)\u2014never share one wildcard execution role across all Lambdas.",
+        "Validate non-HTTP event payloads (S3 object keys, SQS/SNS messages, Pub/Sub, DB triggers) with the exact same rigor as HTTP input (blocks Event Injection).",
+        "Never persist user-specific data in global module variables or /tmp across invocations (warm container reuse leaks data between requests).",
+        "Treat responses from third-party APIs (API10) as untrusted input: enforce strict schema validation, timeouts, circuit breakers, and output encoding.",
+        "Maintain an OpenAPI/Swagger catalog as the single source of truth, retire deprecated v1/beta routes, and block unauthenticated access to /docs or /swagger in production."
+      ],
+      "donts": [
+        "Never leave old staging/beta API versions running against the production database without auth or patches.",
+        "Never trust third-party webhook/API JSON strings directly inside SQL queries, HTML templates, or redirect URLs."
+      ],
+      "enabled_by_default": false,
+      "cwe": [
+        "CWE-20",
+        "CWE-250"
+      ]
+    },
+    {
+      "id": "KLY-DEVSEC-001",
+      "version": "0.1.0",
+      "title": "KLY-DEVSEC-001 / KLY-GATE-001 \u2014 MEDIUM-HIGH",
+      "category": "authorization",
+      "languages": [
+        "php",
+        "javascript",
+        "typescript"
+      ],
+      "severity": "high",
+      "confidence_ceiling": "requires_review",
+      "dos": [
+        "Run a 30-minute STRIDE threat model (Spoofing, Tampering, Repudiation, Info Disclosure, DoS, Elevation of Privilege) before building auth, payments, file uploads, or AI agents.",
+        "Enforce fast, deterministic CI security gates on every Pull Request: (1) Pre-commit/CI Secret Scan (Klyvex CodeGuard), (2) SAST/AST sink scan, (3) Dependency SCA/OSV, (4) Dockerfile/IaC scan.",
+        "Select an explicit OWASP ASVS 5.0 target level by risk: L1 (baseline hygiene), L2 (most apps handling PII/payments), L3 (high-assurance fintech/health/infra).",
+        "Write automated security regression tests (BOLA cross-user tests, CSRF tests, rate-limit tests) directly inside your Jest/PHPUnit/Pytest suite.",
+        "Define clear vulnerability fix SLAs: Critical/KEV <= 48h, High <= 7d, Medium <= 30d."
+      ],
+      "donts": [
+        "Never treat a single annual black-box pentest as a substitute for continuous PR-level security gates and unit tests.",
+        "Never allow noisy, high-false-positive linters to train developers to ignore security warnings\u2014prioritize deterministic, high-signal rules."
+      ],
+      "enabled_by_default": false,
+      "owasp": [
+        "A06:2025"
+      ]
+    },
+    {
+      "id": "KLY-IR-001",
+      "version": "0.1.0",
+      "title": "KLY-IR-001 / KLY-RT-CONTAIN \u2014 Incident Response Playbooks, Containment & Privacy",
+      "category": "transport-and-headers",
+      "languages": [
+        "php",
+        "javascript",
+        "typescript"
+      ],
+      "severity": "medium",
+      "confidence_ceiling": "requires_review",
+      "dos": [
+        "0\u201315 Min (Triage & Preserve): Snapshot affected logs, container state, and Klyvex Shield Runtime timelines BEFORE rebooting or wiping hosts (preserves forensic evidence).",
+        "15\u201345 Min (Contain): Revoke compromised API keys/JWT signing keys, force-invalidate active user/admin sessions, block attacker IPs/ASNs at WAF, and isolate compromised hosts/accounts.",
+        "45\u201360 Min (Scope): Identify root cause CVE/flaw, determine exact data tables/records accessed, and open an immutable incident log with UTC timestamps.",
+        "Eradicate & Recover: Patch root cause, rotate ALL potentially exposed secrets (DB, KMS, OAuth, webhooks, SFTP), restore from verified immutable offline backups, and monitor closely for re-entry.",
+        "Privacy & Legal Compliance: Assess reportable personal data impact immediately\u2014both Nigeria's NDPA (NDPC) and EU GDPR mandate supervisory notification within 72 hours of becoming aware of high-risk breaches, plus clear user notification."
+      ],
+      "donts": [
+        "Never silently delete logs, hide a confirmed customer data breach, or wipe a compromised server before capturing forensic timelines.",
+        "Never assume rotating only one password fixes a breach if session cookies, refresh tokens, or CI secrets were also exposed."
+      ],
+      "enabled_by_default": false
+    }
+  ]
+}
