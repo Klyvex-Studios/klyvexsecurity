@@ -17,15 +17,22 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SKIP_DIRS = {".git", "node_modules", "vendor", ".venv", "dist", "build", "__pycache__"}
+FIXTURE_MARKERS = ("tests", "fixtures")
 RESULTS: list[dict[str, object]] = []
 
 
-def files(suffixes: tuple[str, ...], folder: Path | None = None) -> list[Path]:
+def _is_fixture_path(path: Path) -> bool:
+    parts = path.relative_to(ROOT).parts
+    return len(parts) >= 2 and parts[0] == FIXTURE_MARKERS[0] and parts[1] == FIXTURE_MARKERS[1]
+
+
+def files(suffixes: tuple[str, ...], folder: Path | None = None, *, include_fixtures: bool = True) -> list[Path]:
     folder = ROOT if folder is None else folder
     return sorted(
         p for p in folder.rglob("*")
         if p.is_file() and p.suffix in suffixes
         and not any(part in SKIP_DIRS for part in p.relative_to(ROOT).parts)
+        and (include_fixtures or not _is_fixture_path(p))
     )
 
 
@@ -103,10 +110,12 @@ def python_checks() -> None:
         for subcommand in ("scan", "ci"):
             command(f"CodeGuard {subcommand} JSON smoke test",
                     ["klyvex", subcommand, "--project", ".", "--format", "json"], timeout=240)
+        command("CodeGuard dev --once JSON smoke test",
+                ["klyvex", "dev", "--once", "--project", ".", "--format", "json"], timeout=240)
 
 
 def node_checks() -> None:
-    sources = files((".js", ".cjs", ".mjs"))
+    sources = files((".js", ".cjs", ".mjs"), include_fixtures=False)
     if sources and not shutil.which("node"):
         emit("Node syntax", "fail", "Node.js is unavailable")
         return
@@ -116,6 +125,7 @@ def node_checks() -> None:
     packages = sorted(
         path for path in ROOT.rglob("package.json")
         if not any(part in SKIP_DIRS for part in path.relative_to(ROOT).parts)
+        and not _is_fixture_path(path)
     )
     if not packages:
         emit("Node package tests", "skip", "No Node package manifests")
@@ -128,16 +138,18 @@ def node_checks() -> None:
         except (OSError, json.JSONDecodeError):
             emit(f"Node package manifest {rel}", "fail", "Invalid package.json")
             continue
-        if not (folder / "package-lock.json").is_file():
-            emit(f"Node lockfile {rel}", "fail", "Missing package-lock.json for reproducible audit")
-            continue
-        if not command(f"Node install {rel}",
-                       ["npm", "ci", "--ignore-scripts", "--no-fund", "--no-audit"],
-                       cwd=folder, timeout=600):
-            continue
-        command(f"Node production dependency advisory audit {rel}",
-                ["npm", "audit", "--omit=dev", "--audit-level=high"],
-                cwd=folder, timeout=300)
+        has_deps = bool(package.get("dependencies") or package.get("devDependencies"))
+        if has_deps:
+            if not (folder / "package-lock.json").is_file():
+                emit(f"Node lockfile {rel}", "fail", "Missing package-lock.json for reproducible audit")
+                continue
+            if not command(f"Node install {rel}",
+                           ["npm", "ci", "--ignore-scripts", "--no-fund", "--no-audit"],
+                           cwd=folder, timeout=600):
+                continue
+            command(f"Node production dependency advisory audit {rel}",
+                    ["npm", "audit", "--omit=dev", "--audit-level=high"],
+                    cwd=folder, timeout=300)
         test_script = package.get("scripts", {}).get("test")
         if test_script and "no test specified" not in test_script:
             command(f"Node unit tests {rel}", ["npm", "test", "--", "--runInBand"]
@@ -148,16 +160,23 @@ def node_checks() -> None:
 
 
 def php_checks() -> None:
-    sources = files((".php",))
+    sources = files((".php",), include_fixtures=False)
     if not sources:
         emit("PHP syntax and tests", "skip", "No PHP source files")
         return
-    if not shutil.which("php"):
+    php_bin = shutil.which("php")
+    if not php_bin:
         emit("PHP syntax", "fail", "PHP CLI is unavailable")
         return
     for path in sources:
         command(f"PHP syntax {path.relative_to(ROOT)}",
-                ["php", "-l", str(path.relative_to(ROOT))])
+                [php_bin, "-l", str(path.relative_to(ROOT))])
+    ran_suite = False
+    php_test_runner = ROOT / "runtime/php/tests/run_tests.php"
+    if php_test_runner.is_file():
+        command("PHP Shield Runtime unit tests",
+                [php_bin, str(php_test_runner.relative_to(ROOT))], timeout=240)
+        ran_suite = True
     composer = ROOT / "composer.json"
     if composer.is_file():
         if not (ROOT / "composer.lock").is_file():
@@ -167,12 +186,13 @@ def php_checks() -> None:
                     "--no-plugins", "--no-scripts", "--no-interaction",
                     "--prefer-dist"], timeout=600)
             if (ROOT / "vendor/bin/phpunit").is_file():
-                command("PHP PHPUnit", ["php", "vendor/bin/phpunit"], timeout=600)
+                command("PHP PHPUnit", [php_bin, "vendor/bin/phpunit"], timeout=600)
+                ran_suite = True
             else:
                 emit("PHP unit coverage", "fail", "PHP implementation has no PHPUnit executable")
         else:
             emit("PHP dependencies", "fail", "Composer CLI is unavailable")
-    else:
+    elif not ran_suite:
         emit("PHP unit coverage", "fail", "PHP implementation lacks Composer/test configuration")
 
 
