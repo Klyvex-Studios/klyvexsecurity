@@ -136,6 +136,40 @@ function emitSamples(): void
     $risks[] = $res5['risk'];
     $incidents[] = $res5['incident'];
 
+    // Trigger KLY-RT-006 (30 distinct resource accesses with 200 OK -> critical BOLA incident).
+    $rt6 = new ShieldRuntime(['application_id' => 'app_php_samples', 'hmac_key' => TEST_HMAC_KEY]);
+    $res6 = null;
+    for ($i = 0; $i < 30; $i++) {
+        $res6 = $rt6->recordResourceAccess([
+            'source' => '203.0.113.60',
+            'session' => 'raw-sess-bola',
+            'resource_id' => 'student-rec-' . $i,
+            'route' => '/api/v1/students/' . $i,
+            'method' => 'GET',
+            'status_code' => 200,
+            'occurred_at' => $baseTs + 600 + $i,
+        ]);
+    }
+    $risks[] = $res6['risk'];
+    $incidents[] = $res6['incident'];
+
+    // Trigger KLY-RT-007 (3 rapid POST /pay mutations without idempotency_key -> high race risk incident).
+    $rt7 = new ShieldRuntime(['application_id' => 'app_php_samples', 'hmac_key' => TEST_HMAC_KEY]);
+    $res7 = null;
+    for ($i = 0; $i < 3; $i++) {
+        $res7 = $rt7->recordStateMutation([
+            'source' => '203.0.113.70',
+            'account' => 'user7@example.test',
+            'session' => 'raw-sess-race',
+            'route' => '/pay/checkout',
+            'method' => 'POST',
+            'status_code' => 200,
+            'occurred_at' => $baseTs + 700 + $i,
+        ]);
+    }
+    $risks[] = $res7['risk'];
+    $incidents[] = $res7['incident'];
+
     $output = [
         'events' => $events,
         'risks' => $risks,
@@ -503,6 +537,78 @@ runTest('KLY-RT-005 detects missing session rotation and rapid invalidations whi
     }
     assertTrue($invRes['incident'] !== null, 'Rapid session invalidation burst triggers KLY-RT-005');
     assertSameValue('rapid_invalidation', $invRes['incident']['metadata']['trigger_mode'], 'rapid_invalidation trigger_mode');
+});
+
+runTest('KLY-RT-006 detects BOLA distinct resource enumeration while passing repeated access to same resource', static function (): void {
+    $rt = new ShieldRuntime(['application_id' => 'app_bola', 'hmac_key' => TEST_HMAC_KEY]);
+    $t0 = 1791032400;
+
+    // Safe: accessing the same resource 35 times must not trigger BOLA enumeration.
+    for ($i = 0; $i < 35; $i++) {
+        $safe = $rt->recordResourceAccess([
+            'source' => '198.51.100.61',
+            'session' => 'sess-same-res',
+            'resource_id' => 'passport-0001',
+            'route' => '/api/passports/1',
+            'method' => 'GET',
+            'status_code' => 200,
+            'occurred_at' => $t0 + $i,
+        ]);
+        assertSameValue(null, $safe['incident'], 'Repeated reads of the same resource must not trigger KLY-RT-006');
+        assertTrue(!str_contains((string) json_encode($safe), 'passport-0001'), 'Raw resource_id must be pseudonymized');
+    }
+
+    // Attack: 30 distinct resource IDs within 60s -> critical KLY-RT-006 incident.
+    $res = null;
+    for ($i = 0; $i < 30; $i++) {
+        $res = $rt->recordResourceAccess([
+            'source' => '203.0.113.61',
+            'session' => 'sess-scraper',
+            'resource_id' => 'passport-' . $i,
+            'route' => '/api/passports/' . $i,
+            'method' => 'GET',
+            'status_code' => 200,
+            'occurred_at' => $t0 + 100 + $i,
+        ]);
+    }
+    assertTrue($res['incident'] !== null, '30 distinct resource accesses trigger KLY-RT-006');
+    assertSameValue(['KLY-RT-006'], $res['incident']['rule_ids'], 'KLY-RT-006 rule id');
+    assertSameValue('critical', $res['risk']['band'], 'KLY-RT-006 triggers critical risk');
+    assertSameValue('distinct_target_threshold', $res['incident']['metadata']['trigger_mode'], 'distinct_target_threshold mode');
+});
+
+runTest('KLY-RT-007 detects missing-idempotency mutation bursts while passing idempotent requests', static function (): void {
+    $rt = new ShieldRuntime(['application_id' => 'app_race', 'hmac_key' => TEST_HMAC_KEY]);
+    $t0 = 1791032400;
+
+    // Safe: requests carrying idempotency_key must not trigger KLY-RT-007 and must not leak raw key.
+    for ($i = 0; $i < 5; $i++) {
+        $safe = $rt->recordStateMutation([
+            'source' => '198.51.100.71',
+            'session' => 'sess-idem-ok',
+            'route' => '/pay/charge',
+            'method' => 'POST',
+            'idempotency_key' => 'idem-secret-token-' . $i,
+            'occurred_at' => $t0 + $i,
+        ]);
+        assertSameValue(null, $safe['incident'], 'Idempotent payments must not trigger KLY-RT-007');
+        assertTrue(!str_contains((string) json_encode($safe), 'idem-secret-token-'), 'Raw idempotency_key must never persist');
+    }
+
+    // Attack: 3 rapid POST /pay requests without idempotency_key within 10s.
+    $res = null;
+    for ($i = 0; $i < 3; $i++) {
+        $res = $rt->recordStateMutation([
+            'source' => '203.0.113.71',
+            'session' => 'sess-race-burst',
+            'route' => '/pay/charge',
+            'method' => 'POST',
+            'occurred_at' => $t0 + 20 + $i,
+        ]);
+    }
+    assertTrue($res['incident'] !== null, 'Burst mutations without idempotency_key trigger KLY-RT-007');
+    assertSameValue(['KLY-RT-007'], $res['incident']['rule_ids'], 'KLY-RT-007 rule id');
+    assertSameValue('high', $res['risk']['band'], 'KLY-RT-007 triggers high risk');
 });
 
 // -------------------------------------------------------------------------

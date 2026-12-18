@@ -567,6 +567,47 @@ def build_shared_parity_scenarios() -> dict:
                 "rule_tuning": {"KLY-RT-004": {"threshold": 2, "window_seconds": 60, "risk_contribution": 12}},
                 "steps": tuned_steps,
             },
+            {
+                "name": "kly_rt_006_bola_enumeration",
+                "steps": [
+                    {
+                        "op": "record",
+                        "event_type": "request.observed",
+                        "payload": {
+                            "event_id": f"evt_rt6_{i:02d}",
+                            "occurred_at": t0 + 800 + i,
+                            "source": "203.0.113.66",
+                            "session": "sess-bola-parity",
+                            "resource_id": f"student-rec-{i}",
+                            "route": f"/api/v1/students/{i}",
+                            "method": "GET",
+                            "status_code": 200,
+                        },
+                    }
+                    for i in range(30)
+                ],
+            },
+            {
+                "name": "kly_rt_007_missing_idempotency_burst",
+                "steps": [
+                    {
+                        "op": "record",
+                        "event_type": "request.observed",
+                        "payload": {
+                            "event_id": f"evt_rt7_{i:02d}",
+                            "occurred_at": t0 + 900 + i,
+                            "source": "203.0.113.77",
+                            "account": "payer@example.test",
+                            "session": "sess-race-parity",
+                            "route": "/pay/checkout",
+                            "method": "POST",
+                            "status_code": 200,
+                            "idempotency_key_present": False,
+                        },
+                    }
+                    for i in range(3)
+                ],
+            },
         ],
     }
 
@@ -581,7 +622,7 @@ def _strip_incident_id_and_platform_remediation(incident: dict) -> dict:
     """
     copy = json.loads(json.dumps(incident))
     copy.pop("incident_id", None)
-    if "KLY-RT-005" in copy.get("rule_ids", []):
+    if any(rid in copy.get("rule_ids", []) for rid in ("KLY-RT-005", "KLY-RT-006", "KLY-RT-007")):
         copy.pop("recommended_actions", None)
     return copy
 
@@ -634,10 +675,10 @@ class NodeRuntimeAndParityTests(unittest.TestCase):
 
         node_rules = json.loads(NODE_DEFAULT_RULES.read_text(encoding="utf-8"))
         php_rules = json.loads(PHP_DEFAULT_RULES.read_text(encoding="utf-8"))
-        self.assertEqual(len(node_rules), 5)
+        self.assertEqual(len(node_rules), 7)
         self.assertEqual(
             [r["id"] for r in node_rules],
-            ["KLY-RT-001", "KLY-RT-002", "KLY-RT-003", "KLY-RT-004", "KLY-RT-005"],
+            ["KLY-RT-001", "KLY-RT-002", "KLY-RT-003", "KLY-RT-004", "KLY-RT-005", "KLY-RT-006", "KLY-RT-007"],
         )
 
         semantic_keys = (
@@ -746,11 +787,11 @@ class NodeRuntimeAndParityTests(unittest.TestCase):
         for risk in samples["risks"]:
             self._assert_valid_against_schema("risk", risk)
 
-        self.assertEqual(len(samples["incidents"]), 5)
+        self.assertEqual(len(samples["incidents"]), 7)
         incident_rule_ids = sorted(rid for inc in samples["incidents"] for rid in inc["rule_ids"])
         self.assertEqual(
             incident_rule_ids,
-            ["KLY-RT-001", "KLY-RT-002", "KLY-RT-003", "KLY-RT-004", "KLY-RT-005"],
+            ["KLY-RT-001", "KLY-RT-002", "KLY-RT-003", "KLY-RT-004", "KLY-RT-005", "KLY-RT-006", "KLY-RT-007"],
         )
         for inc in samples["incidents"]:
             self._assert_valid_against_schema("incident", inc)
@@ -916,7 +957,7 @@ class NodeRuntimeAndParityTests(unittest.TestCase):
         php_results = json.loads(php_proc.stdout)["results"]
         node_results = json.loads(node_proc.stdout)["results"]
         self.assertEqual(sorted(node_results.keys()), sorted(php_results.keys()))
-        self.assertEqual(len(node_results), 10)
+        self.assertEqual(len(node_results), 12)
 
         for name in sorted(php_results.keys()):
             p_sc = php_results[name]

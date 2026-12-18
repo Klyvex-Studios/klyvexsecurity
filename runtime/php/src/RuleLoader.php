@@ -74,7 +74,7 @@ final class RuleLoader
     ];
 
     /** @var list<string> */
-    private const ALLOWED_MODES = ['threshold', 'session_anomaly'];
+    private const ALLOWED_MODES = ['threshold', 'session_anomaly', 'distinct_target_threshold'];
 
     public static function defaultRulesPath(): string
     {
@@ -363,6 +363,28 @@ final class RuleLoader
 
         if (isset($conditions['classification']) && (!is_string($conditions['classification']) || trim($conditions['classification']) === '')) {
             throw new InvalidRuleException(sprintf('Rule "%s" conditions.classification must be a non-empty string.', $ruleId));
+        }
+
+        if ($mode === 'distinct_target_threshold') {
+            if (!isset($conditions['distinct_feature']) || !is_string($conditions['distinct_feature']) || trim($conditions['distinct_feature']) === '') {
+                throw new InvalidRuleException(sprintf('Rule "%s" distinct_target_threshold requires a non-empty conditions.distinct_feature.', $ruleId));
+            }
+        } elseif (isset($conditions['distinct_feature']) && (!is_string($conditions['distinct_feature']) || trim($conditions['distinct_feature']) === '')) {
+            throw new InvalidRuleException(sprintf('Rule "%s" conditions.distinct_feature must be a non-empty string.', $ruleId));
+        }
+
+        if (isset($conditions['required_status_class']) && (!is_string($conditions['required_status_class']) || preg_match('/^[1-5]xx$/', $conditions['required_status_class']) !== 1)) {
+            throw new InvalidRuleException(sprintf('Rule "%s" conditions.required_status_class must match ^[1-5]xx$.', $ruleId));
+        }
+
+        if (isset($conditions['require_feature_false']) && (!is_string($conditions['require_feature_false']) || trim($conditions['require_feature_false']) === '')) {
+            throw new InvalidRuleException(sprintf('Rule "%s" conditions.require_feature_false must be a non-empty string.', $ruleId));
+        }
+
+        foreach (['required_methods', 'route_prefixes'] as $listOpt) {
+            if (isset($conditions[$listOpt])) {
+                $this->assertUniqueStringList($conditions[$listOpt], 'conditions.' . $listOpt, $ruleId, 1, null);
+            }
         }
     }
 

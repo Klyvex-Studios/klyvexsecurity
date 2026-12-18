@@ -36,6 +36,8 @@ final class PrivacyRedactor
         'has_session_key' => true,
         'correlation_key_type' => true,
         'correlation_key_value' => true,
+        'resource_key' => true,
+        'idempotency_key_present' => true,
     ];
 
     /**
@@ -134,6 +136,11 @@ final class PrivacyRedactor
     public function pseudonymizeSession(?string $rawSession): ?string
     {
         return $this->pseudonymize('session', 'sess_', $rawSession);
+    }
+
+    public function pseudonymizeResource(?string $rawResource): ?string
+    {
+        return $this->pseudonymize('resource', 'res_', $rawResource);
     }
 
     private function pseudonymize(string $domain, string $prefix, ?string $raw): ?string

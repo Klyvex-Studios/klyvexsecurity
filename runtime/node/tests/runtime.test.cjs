@@ -444,6 +444,74 @@ test('KLY-RT-005 detects missing session rotation and rapid invalidations while 
   assert.equal(invRes.incident.metadata.trigger_mode, 'rapid_invalidation');
 });
 
+test('KLY-RT-006 detects BOLA distinct resource enumeration while passing repeated access to same resource', () => {
+  const rt = new ShieldRuntime({ application_id: 'app_bola', hmac_key: TEST_HMAC_KEY });
+  const t0 = 1791032400;
+
+  for (let i = 0; i < 35; i += 1) {
+    const safe = rt.recordResourceAccess({
+      source: '198.51.100.61',
+      session: 'sess-same-res',
+      resource_id: 'passport-0001',
+      route: '/api/passports/1',
+      method: 'GET',
+      status_code: 200,
+      occurred_at: t0 + i,
+    });
+    assert.equal(safe.incident, null);
+    assert.equal(JSON.stringify(safe).includes('passport-0001'), false);
+  }
+
+  let res = null;
+  for (let i = 0; i < 30; i += 1) {
+    res = rt.recordResourceAccess({
+      source: '203.0.113.61',
+      session: 'sess-scraper',
+      resource_id: `passport-${i}`,
+      route: `/api/passports/${i}`,
+      method: 'GET',
+      status_code: 200,
+      occurred_at: t0 + 100 + i,
+    });
+  }
+  assert.notEqual(res.incident, null);
+  assert.deepEqual(res.incident.rule_ids, ['KLY-RT-006']);
+  assert.equal(res.risk.band, 'critical');
+  assert.equal(res.incident.metadata.trigger_mode, 'distinct_target_threshold');
+});
+
+test('KLY-RT-007 detects missing-idempotency mutation bursts while passing idempotent requests', () => {
+  const rt = new ShieldRuntime({ application_id: 'app_race', hmac_key: TEST_HMAC_KEY });
+  const t0 = 1791032400;
+
+  for (let i = 0; i < 5; i += 1) {
+    const safe = rt.recordStateMutation({
+      source: '198.51.100.71',
+      session: 'sess-idem-ok',
+      route: '/pay/charge',
+      method: 'POST',
+      idempotency_key: `idem-secret-token-${i}`,
+      occurred_at: t0 + i,
+    });
+    assert.equal(safe.incident, null);
+    assert.equal(JSON.stringify(safe).includes('idem-secret-token-'), false);
+  }
+
+  let res = null;
+  for (let i = 0; i < 3; i += 1) {
+    res = rt.recordStateMutation({
+      source: '203.0.113.71',
+      session: 'sess-race-burst',
+      route: '/pay/charge',
+      method: 'POST',
+      occurred_at: t0 + 20 + i,
+    });
+  }
+  assert.notEqual(res.incident, null);
+  assert.deepEqual(res.incident.rule_ids, ['KLY-RT-007']);
+  assert.equal(res.risk.band, 'high');
+});
+
 // -------------------------------------------------------------------------
 // 5. Sliding-window expiry & bounded memory eviction
 // -------------------------------------------------------------------------

@@ -45,6 +45,10 @@ klyvex staged --project . --format json
 
 # Single baseline watch cycle (non-blocking)
 klyvex dev --project . --once --format json
+
+# Inspect bundled 30-module / OWASP ASVS 5.0 rules or optional BYOK AI status (Coming Soon)
+klyvex rules --pack active --format json
+klyvex ai --format json
 ```
 
 **CodeGuard Exit Codes (`codeguard/cli.py`):**

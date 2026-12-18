@@ -975,9 +975,13 @@ function expandEvents(array $scenario, int $baseTs): array
         $step = (int) ($rep['step_s'] ?? 1);
         $eventType = (string) ($rep['event_type'] ?? 'request.observed');
         $basePayload = is_array($rep['payload'] ?? null) ? $rep['payload'] : [];
+        $distinctPrefix = isset($rep['distinct_resource_prefix']) ? (string) $rep['distinct_resource_prefix'] : null;
         for ($i = 0; $i < $count; $i++) {
             $payload = $basePayload;
             $payload['occurred_at'] = $baseTs + ($i * $step);
+            if ($distinctPrefix !== null) {
+                $payload['resource_id'] = $distinctPrefix . $i;
+            }
             $events[] = ['event_type' => $eventType, 'payload' => $payload];
         }
     }

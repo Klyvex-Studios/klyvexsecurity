@@ -231,7 +231,7 @@ class PhpRuntimeTests(unittest.TestCase):
         rule_ids = [r["id"] for r in rules]
         self.assertEqual(
             rule_ids,
-            ["KLY-RT-001", "KLY-RT-002", "KLY-RT-003", "KLY-RT-004", "KLY-RT-005"],
+            ["KLY-RT-001", "KLY-RT-002", "KLY-RT-003", "KLY-RT-004", "KLY-RT-005", "KLY-RT-006", "KLY-RT-007"],
         )
         for rule in rules:
             self._assert_valid_against_schema("rule", rule)
@@ -307,11 +307,11 @@ class PhpRuntimeTests(unittest.TestCase):
         for risk in samples["risks"]:
             self._assert_valid_against_schema("risk", risk)
 
-        self.assertEqual(len(samples["incidents"]), 5)
+        self.assertEqual(len(samples["incidents"]), 7)
         incident_rule_ids = sorted(rid for inc in samples["incidents"] for rid in inc["rule_ids"])
         self.assertEqual(
             incident_rule_ids,
-            ["KLY-RT-001", "KLY-RT-002", "KLY-RT-003", "KLY-RT-004", "KLY-RT-005"],
+            ["KLY-RT-001", "KLY-RT-002", "KLY-RT-003", "KLY-RT-004", "KLY-RT-005", "KLY-RT-006", "KLY-RT-007"],
         )
         for inc in samples["incidents"]:
             self._assert_valid_against_schema("incident", inc)

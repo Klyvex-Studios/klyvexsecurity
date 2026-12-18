@@ -168,6 +168,25 @@ class ShieldRuntime {
     return this.record('request.observed', payload);
   }
 
+  recordResourceAccess(payload = {}) {
+    const safe = isPlainObject(payload) ? { ...payload } : {};
+    if (safe.status_code === undefined && safe.status_class === undefined) {
+      safe.status_code = 200;
+    }
+    return this.record('request.observed', safe);
+  }
+
+  recordStateMutation(payload = {}) {
+    const safe = isPlainObject(payload) ? { ...payload } : {};
+    if (safe.method === undefined) {
+      safe.method = 'POST';
+    }
+    if (safe.idempotency_key_present === undefined && safe.idempotency_key === undefined) {
+      safe.idempotency_key_present = false;
+    }
+    return this.record('request.observed', safe);
+  }
+
   recordRequestMalformed(payload = {}) {
     return this.record('request.malformed', payload);
   }

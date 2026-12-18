@@ -15,6 +15,8 @@ const SAFE_INDICATOR_KEYS = new Set([
   'has_session_key',
   'correlation_key_type',
   'correlation_key_value',
+  'resource_key',
+  'idempotency_key_present',
 ]);
 
 const PROHIBITED_EXACT_KEYS = new Set([
@@ -137,6 +139,10 @@ class PrivacyRedactor {
 
   pseudonymizeSession(rawSession) {
     return this._pseudonymize('session', 'sess_', rawSession);
+  }
+
+  pseudonymizeResource(rawResource) {
+    return this._pseudonymize('resource', 'res_', rawResource);
   }
 
   _pseudonymize(domain, prefix, raw) {

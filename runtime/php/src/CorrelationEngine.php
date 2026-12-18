@@ -92,9 +92,13 @@ final class CorrelationEngine
             }
 
             $mode = (string) ($conditions['mode'] ?? 'threshold');
-            $match = $mode === 'session_anomaly'
-                ? $this->evaluateSessionAnomalyRule($rule, $event, $nowTs)
-                : $this->evaluateThresholdRule($rule, $event, $nowTs);
+            if ($mode === 'session_anomaly') {
+                $match = $this->evaluateSessionAnomalyRule($rule, $event, $nowTs);
+            } elseif ($mode === 'distinct_target_threshold') {
+                $match = $this->evaluateDistinctTargetRule($rule, $event, $nowTs);
+            } else {
+                $match = $this->evaluateThresholdRule($rule, $event, $nowTs);
+            }
 
             if ($match !== null) {
                 $matches[] = $match;
@@ -138,6 +142,45 @@ final class CorrelationEngine
         ];
     }
 
+    private function matchesEventFilters(array $conditions, array $event): bool
+    {
+        if (isset($conditions['required_status_class'])) {
+            if (($event['status_class'] ?? null) !== $conditions['required_status_class']) {
+                return false;
+            }
+        }
+        if (isset($conditions['required_methods']) && is_array($conditions['required_methods'])) {
+            $method = is_string($event['method'] ?? null) ? strtoupper($event['method']) : '';
+            if (!in_array($method, $conditions['required_methods'], true)) {
+                return false;
+            }
+        }
+        if (isset($conditions['route_prefixes']) && is_array($conditions['route_prefixes'])) {
+            $route = $event['route'] ?? null;
+            if (!is_string($route) || $route === '') {
+                return false;
+            }
+            $matchedPrefix = false;
+            foreach ($conditions['route_prefixes'] as $prefix) {
+                if (is_string($prefix) && str_starts_with($route, $prefix)) {
+                    $matchedPrefix = true;
+                    break;
+                }
+            }
+            if (!$matchedPrefix) {
+                return false;
+            }
+        }
+        if (isset($conditions['require_feature_false'])) {
+            $featName = (string) $conditions['require_feature_false'];
+            $features = is_array($event['features'] ?? null) ? $event['features'] : [];
+            if (($features[$featName] ?? null) !== false) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /**
      * @param array<string, mixed> $rule
      * @param array<string, mixed> $event
@@ -145,8 +188,11 @@ final class CorrelationEngine
      */
     private function evaluateThresholdRule(array $rule, array $event, int $nowTs): ?array
     {
-        $ruleId = (string) $rule['id'];
         $conditions = $rule['conditions'];
+        if (!$this->matchesEventFilters($conditions, $event)) {
+            return null;
+        }
+        $ruleId = (string) $rule['id'];
         $threshold = (int) $conditions['threshold'];
         $windowSeconds = (int) $conditions['window_seconds'];
         $correlationKeys = $conditions['correlation_keys'];
@@ -357,16 +403,95 @@ final class CorrelationEngine
     }
 
     /**
+     * Distinct target enumeration detection (e.g., KLY-RT-006 BOLA/IDOR):
+     * triggers when >= threshold unique pseudonymized resource keys are accessed in window.
+     *
+     * @param array<string, mixed> $rule
+     * @param array<string, mixed> $event
+     * @return array<string, mixed>|null
+     */
+    private function evaluateDistinctTargetRule(array $rule, array $event, int $nowTs): ?array
+    {
+        $conditions = $rule['conditions'];
+        if (!$this->matchesEventFilters($conditions, $event)) {
+            return null;
+        }
+        $distinctFeature = (string) ($conditions['distinct_feature'] ?? '');
+        $features = is_array($event['features'] ?? null) ? $event['features'] : [];
+        $targetValue = $features[$distinctFeature] ?? null;
+        if (!is_string($targetValue) || $targetValue === '') {
+            return null;
+        }
+
+        $ruleId = (string) $rule['id'];
+        $threshold = (int) $conditions['threshold'];
+        $windowSeconds = (int) $conditions['window_seconds'];
+        $correlationKeys = $conditions['correlation_keys'];
+        $appId = (string) $event['application_id'];
+        $eventId = (string) $event['event_id'];
+
+        $bestMatch = null;
+        foreach ($correlationKeys as $keyType) {
+            $keyValue = $event[$keyType] ?? null;
+            if (!is_string($keyValue) || $keyValue === '') {
+                continue;
+            }
+
+            $bucketKey = $appId . '|' . $keyType . ':' . $keyValue;
+            $entries = $this->recordInBucket($ruleId, $bucketKey, $nowTs, $eventId, $windowSeconds, $targetValue);
+
+            $uniqueTargets = [];
+            foreach ($entries as $entry) {
+                if (isset($entry['target']) && is_string($entry['target']) && $entry['target'] !== '') {
+                    $uniqueTargets[$entry['target']] = true;
+                }
+            }
+            $distinctCount = count($uniqueTargets);
+
+            if ($distinctCount >= $threshold) {
+                if ($bestMatch === null || $distinctCount > $bestMatch['count']) {
+                    $evidenceRefs = $this->entriesToEvidenceRefs($entries);
+                    $bestMatch = [
+                        'rule' => $rule,
+                        'rule_id' => $ruleId,
+                        'rule_version' => (string) $rule['version'],
+                        'classification' => (string) ($conditions['classification'] ?? $rule['category']),
+                        'correlation_key_type' => $keyType,
+                        'correlation_key_value' => $keyValue,
+                        'count' => $distinctCount,
+                        'threshold' => $threshold,
+                        'window_seconds' => $windowSeconds,
+                        'evidence_refs' => $evidenceRefs,
+                        'trigger_mode' => 'distinct_target_threshold',
+                        'reason' => sprintf(
+                            'Rule %s (v%s) matched: %d distinct targets accessed for %s within %ds window (threshold: %d).',
+                            $ruleId,
+                            (string) $rule['version'],
+                            $distinctCount,
+                            $keyType,
+                            $windowSeconds,
+                            $threshold
+                        ),
+                    ];
+                }
+            }
+        }
+
+        return $bestMatch;
+    }
+
+    /**
      * Record an event in a bounded sliding-window bucket with strict LRU key eviction.
      *
-     * @return list<array{ts: int, event_id: string}>
+     * @return list<array{ts: int, event_id: string, target?: string}>
      */
     private function recordInBucket(
         string $ruleId,
         string $bucketKey,
         int $nowTs,
         string $eventId,
-        int $windowSeconds
+        int $windowSeconds,
+        ?string $target = null
     ): array {
         if (!isset($this->buckets[$ruleId])) {
             $this->buckets[$ruleId] = [];
@@ -389,7 +514,11 @@ final class CorrelationEngine
         }
 
         if (!$seenEvent) {
-            $pruned[] = ['ts' => $nowTs, 'event_id' => $eventId];
+            $newEntry = ['ts' => $nowTs, 'event_id' => $eventId];
+            if ($target !== null) {
+                $newEntry['target'] = $target;
+            }
+            $pruned[] = $newEntry;
         }
 
         // Enforce strict per-bucket event cap (keep most recent entries).

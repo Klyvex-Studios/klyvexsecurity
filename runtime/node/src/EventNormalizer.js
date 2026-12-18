@@ -62,6 +62,11 @@ const KNOWN_PAYLOAD_KEYS = new Set([
   'status_class',
   'status_code',
   'outcome',
+  'resource_id',
+  'owner_id',
+  'target_id',
+  'idempotency_key',
+  'idempotency_key_present',
   'features',
   'metadata',
 ]);
@@ -185,11 +190,50 @@ class EventNormalizer {
     const statusClass = this._resolveStatusClass(safePayload.status_class, safePayload.status_code);
     const outcome = this._resolveOutcome(safePayload.outcome, eventType);
 
-    const rawFeatures = safePayload.features === undefined ? {} : safePayload.features;
-    if (!isPlainObject(rawFeatures)) {
+    const rawFeaturesInput = safePayload.features === undefined ? {} : safePayload.features;
+    if (!isPlainObject(rawFeaturesInput)) {
       throw new InvalidEventError('features must be a plain object.');
     }
+    const rawFeatures = { ...rawFeaturesInput };
+
+    let rawResource = this._extractOptionalString(safePayload, [
+      'resource_id',
+      'owner_id',
+      'target_id',
+    ]);
+    if (rawResource === null) {
+      rawResource = this._extractOptionalString(rawFeatures, [
+        'resource_id',
+        'owner_id',
+        'target_id',
+      ]);
+    }
+    const resourceKey = this._redactor.pseudonymizeResource(rawResource);
+
+    let idempotencyPresent = null;
+    if (typeof safePayload.idempotency_key_present === 'boolean') {
+      idempotencyPresent = safePayload.idempotency_key_present;
+    } else if (typeof safePayload.idempotency_key === 'string') {
+      idempotencyPresent = safePayload.idempotency_key.trim() !== '';
+    } else if (typeof rawFeatures.idempotency_key === 'string') {
+      idempotencyPresent = rawFeatures.idempotency_key.trim() !== '';
+    }
+
+    delete rawFeatures.resource_id;
+    delete rawFeatures.owner_id;
+    delete rawFeatures.target_id;
+    delete rawFeatures.idempotency_key;
+
     const sanitizedFeaturesResult = this._redactor.sanitizeFeatures(rawFeatures);
+    if (resourceKey !== null && sanitizedFeaturesResult.features.resource_key === undefined) {
+      sanitizedFeaturesResult.features.resource_key = resourceKey;
+    }
+    if (
+      idempotencyPresent !== null &&
+      sanitizedFeaturesResult.features.idempotency_key_present === undefined
+    ) {
+      sanitizedFeaturesResult.features.idempotency_key_present = idempotencyPresent;
+    }
 
     const rawMetadata = safePayload.metadata === undefined ? {} : safePayload.metadata;
     if (!isPlainObject(rawMetadata)) {

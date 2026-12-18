@@ -191,5 +191,84 @@
     ],
     "enabled_by_default": true,
     "experimental": false
+  },
+  {
+    "schema_version": "0.1.0",
+    "id": "KLY-RT-006",
+    "version": "0.1.0",
+    "name": "BOLA / IDOR distinct-resource enumeration burst",
+    "description": "Detects a single pseudonymous session or source accessing an abnormally high number of distinct resource/owner keys with HTTP 2xx responses within a short sliding window.",
+    "category": "authorization.bola",
+    "scope": ["runtime"],
+    "languages": ["node"],
+    "frameworks": [],
+    "severity": "critical",
+    "default_confidence": "likely",
+    "required_evidence": [
+      "event_type:request.observed",
+      "status_class:2xx",
+      "distinct_resource_keys_exceeded"
+    ],
+    "conditions": {
+      "event_types": ["request.observed"],
+      "mode": "distinct_target_threshold",
+      "correlation_keys": ["session_key", "source_key"],
+      "distinct_feature": "resource_key",
+      "required_status_class": "2xx",
+      "threshold": 30,
+      "window_seconds": 60,
+      "classification": "bola_enumeration"
+    },
+    "exclusions": [],
+    "risk_contribution": 60,
+    "remediation": "Enforce server-side object ownership checks (e.g., scoped owner/tenant query middleware) on every resource endpoint, and investigate the pseudonymous session/source for bulk record scraping.",
+    "false_positive_notes": [
+      "Administrative export pages or batch UI dashboards fetching many distinct records in one session may require higher thresholds via rule_tuning."
+    ],
+    "references": [
+      "https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/"
+    ],
+    "enabled_by_default": true,
+    "experimental": false
+  },
+  {
+    "schema_version": "0.1.0",
+    "id": "KLY-RT-007",
+    "version": "0.1.0",
+    "name": "Concurrent state-mutation burst without idempotency key",
+    "description": "Detects rapid state-changing requests on payment, transfer, or redemption routes missing an Idempotency-Key indicator within a tight sliding window.",
+    "category": "race_condition.idempotency",
+    "scope": ["runtime"],
+    "languages": ["node"],
+    "frameworks": [],
+    "severity": "high",
+    "default_confidence": "possible",
+    "required_evidence": [
+      "event_type:request.observed",
+      "sensitive_mutation_route",
+      "idempotency_key_absent"
+    ],
+    "conditions": {
+      "event_types": ["request.observed"],
+      "mode": "threshold",
+      "correlation_keys": ["session_key", "account_key", "source_key"],
+      "threshold": 3,
+      "window_seconds": 10,
+      "required_methods": ["POST", "PUT", "PATCH"],
+      "route_prefixes": ["/pay", "/checkout", "/transfer", "/withdraw", "/redeem", "/refund", "/voucher"],
+      "require_feature_false": "idempotency_key_present",
+      "classification": "race_condition_risk"
+    },
+    "exclusions": [],
+    "risk_contribution": 40,
+    "remediation": "Require client-generated Idempotency-Key headers backed by UNIQUE database constraints, and wrap financial/voucher mutations in atomic conditional updates or pessimistic transaction locks.",
+    "false_positive_notes": [
+      "Multi-item cart actions on matched route prefixes that intentionally omit idempotency keys should pass idempotency_key_present: true or tune threshold."
+    ],
+    "references": [
+      "https://portswigger.net/web-security/race-conditions"
+    ],
+    "enabled_by_default": true,
+    "experimental": false
   }
 ]

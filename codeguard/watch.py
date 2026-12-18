@@ -563,6 +563,42 @@ def default_dependency_map() -> ScannerDependencyMap:
         ),
         reload_on_config=True,
     )
+    dep_map.register_matcher(
+        "appsec-sinks",
+        patterns=(
+            "*.php",
+            "**/*.php",
+            "*.phtml",
+            "**/*.phtml",
+            "*.js",
+            "**/*.js",
+            "*.mjs",
+            "**/*.mjs",
+            "*.cjs",
+            "**/*.cjs",
+            "*.jsx",
+            "**/*.jsx",
+            "*.ts",
+            "**/*.ts",
+            "*.mts",
+            "**/*.mts",
+            "*.cts",
+            "**/*.cts",
+            "*.tsx",
+            "**/*.tsx",
+            "*.py",
+            "**/*.py",
+            "*.yml",
+            "**/*.yml",
+            "*.yaml",
+            "**/*.yaml",
+            ".env",
+            "**/.env",
+            ".env.*",
+            "**/.env.*",
+        ),
+        reload_on_config=True,
+    )
     return dep_map
 
 

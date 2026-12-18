@@ -212,6 +212,81 @@
         "risk_band": "high",
         "trigger_mode": "rapid_invalidation"
       }
+    },
+    {
+      "id": "rt_safe_kly_rt_006_same_resource",
+      "label": "safe",
+      "rule_id": "KLY-RT-006",
+      "description": "Repeated polling of the same resource ID 35 times must produce zero BOLA enumeration incidents.",
+      "repeat_event": {
+        "count": 35,
+        "step_s": 1,
+        "event_type": "request.observed",
+        "payload": {"source": "198.51.100.87", "session": "sess-same-safe", "resource_id": "student-single-1", "route": "/api/v1/students/1", "method": "GET", "status_code": 200}
+      },
+      "expected": {
+        "incident_count": 0,
+        "rule_ids": []
+      }
+    },
+    {
+      "id": "rt_attack_kly_rt_006_bola_enumeration",
+      "label": "vulnerable",
+      "rule_id": "KLY-RT-006",
+      "description": "Accessing 30 distinct resource IDs with 200 OK within 30s triggers KLY-RT-006 critical BOLA incident.",
+      "repeat_event": {
+        "count": 30,
+        "step_s": 1,
+        "distinct_resource_prefix": "student-enum-",
+        "event_type": "request.observed",
+        "payload": {"source": "203.0.113.87", "session": "sess-bola-atk", "route": "/api/v1/students/item", "method": "GET", "status_code": 200}
+      },
+      "expected": {
+        "incident_count": 1,
+        "rule_ids": ["KLY-RT-006"],
+        "rule_version": "0.1.0",
+        "classification": "bola_enumeration",
+        "risk_score": 60,
+        "risk_band": "critical",
+        "trigger_mode": "distinct_target_threshold"
+      }
+    },
+    {
+      "id": "rt_safe_kly_rt_007_idempotent_mutations",
+      "label": "safe",
+      "rule_id": "KLY-RT-007",
+      "description": "Five rapid POST /pay requests carrying an Idempotency-Key must produce zero incidents.",
+      "repeat_event": {
+        "count": 5,
+        "step_s": 1,
+        "event_type": "request.observed",
+        "payload": {"source": "198.51.100.88", "session": "sess-pay-ok", "route": "/pay/checkout", "method": "POST", "status_code": 200, "idempotency_key_present": true}
+      },
+      "expected": {
+        "incident_count": 0,
+        "rule_ids": []
+      }
+    },
+    {
+      "id": "rt_attack_kly_rt_007_missing_idempotency",
+      "label": "vulnerable",
+      "rule_id": "KLY-RT-007",
+      "description": "Three rapid POST /pay requests missing idempotency keys within 3s trigger KLY-RT-007 high race risk incident.",
+      "repeat_event": {
+        "count": 3,
+        "step_s": 1,
+        "event_type": "request.observed",
+        "payload": {"source": "203.0.113.88", "account": "payer@example.test", "session": "sess-pay-race", "route": "/pay/checkout", "method": "POST", "status_code": 200, "idempotency_key_present": false}
+      },
+      "expected": {
+        "incident_count": 1,
+        "rule_ids": ["KLY-RT-007"],
+        "rule_version": "0.1.0",
+        "classification": "race_condition_risk",
+        "risk_score": 40,
+        "risk_band": "high",
+        "trigger_mode": "threshold"
+      }
     }
   ],
   "threshold_tuning_scenarios": [
@@ -303,6 +378,44 @@
         "step_s": 2,
         "event_type": "session.invalidated",
         "payload": {"source": "203.0.113.205", "account": "anomaly@example.test", "route": "/logout", "method": "POST", "status_code": 204}
+      }
+    },
+    {
+      "rule_id": "KLY-RT-006",
+      "rationale": "Admin export UIs that legitimately load 30 distinct records per minute can raise threshold to 60 in v0.1.1-tuned while still catching bulk 75-record scraping.",
+      "baseline": {"rule_version": "0.1.0", "threshold": 30, "window_seconds": 60},
+      "tuned": {"rule_version": "0.1.1-tuned", "threshold": 60, "window_seconds": 60},
+      "benign_burst": {
+        "count": 32,
+        "step_s": 1,
+        "distinct_resource_prefix": "admin-page-",
+        "event_type": "request.observed",
+        "payload": {"source": "198.51.100.206", "session": "sess-admin-ui", "route": "/api/v1/records/item", "method": "GET", "status_code": 200}
+      },
+      "attack_burst": {
+        "count": 70,
+        "step_s": 1,
+        "distinct_resource_prefix": "scraper-rec-",
+        "event_type": "request.observed",
+        "payload": {"source": "203.0.113.206", "session": "sess-scraper-ui", "route": "/api/v1/records/item", "method": "GET", "status_code": 200}
+      }
+    },
+    {
+      "rule_id": "KLY-RT-007",
+      "rationale": "Multi-step checkout retries without idempotency headers may emit 3 hits in 10s; raising threshold from 3 to 5 in v0.1.1-tuned filters brief UI retries while catching 8-request single-packet bursts.",
+      "baseline": {"rule_version": "0.1.0", "threshold": 3, "window_seconds": 10},
+      "tuned": {"rule_version": "0.1.1-tuned", "threshold": 5, "window_seconds": 10},
+      "benign_burst": {
+        "count": 3,
+        "step_s": 2,
+        "event_type": "request.observed",
+        "payload": {"source": "198.51.100.207", "session": "sess-retry-ok", "route": "/checkout/confirm", "method": "POST", "status_code": 200, "idempotency_key_present": false}
+      },
+      "attack_burst": {
+        "count": 8,
+        "step_s": 1,
+        "event_type": "request.observed",
+        "payload": {"source": "203.0.113.207", "session": "sess-race-atk", "route": "/checkout/confirm", "method": "POST", "status_code": 200, "idempotency_key_present": false}
       }
     }
   ]

@@ -38,6 +38,13 @@ klyvex staged --project . --format json
 # Run with policy-based CI exit status (uses [codeguard].fail_on)
 klyvex ci --project . --format json
 
+# Inspect bundled AppSec / ASVS reference packs & active rules
+klyvex rules --pack active --format json
+klyvex rules --pack 30-modules --category authorization --format json
+
+# Optional BYOK AI / cloud deep triage status (Coming Soon; local core needs 0 keys)
+klyvex ai --format json
+
 # Incremental local watch mode (baseline + debounced single-file rescans)
 klyvex dev --project . --once --format json
 klyvex dev --project . --interval 0.5 --debounce 0.25
@@ -147,7 +154,7 @@ See [`docs/PHP_NODE_PARITY_REPORT.md`](docs/PHP_NODE_PARITY_REPORT.md) for the v
 
 ## Scanners & Rule Coverage
 
-CodeGuard ships **15 static rules** and Shield Runtime ships **5 deterministic runtime rules** (20 rules total), validated in [`docs/VALIDATION_AND_FP_REPORT.md`](docs/VALIDATION_AND_FP_REPORT.md):
+CodeGuard ships **20 static rules** (`10` default-on across Git, offline dependency advisories, and high-signal AppSec sinks + `10` opt-in/experimental) and Shield Runtime ships **7 deterministic runtime rules** (`KLY-RT-001`..`007`), with core validation in [`docs/VALIDATION_AND_FP_REPORT.md`](docs/VALIDATION_AND_FP_REPORT.md):
 
 | Area | Rules | Default CLI Registration | Notes |
 | --- | --- | --- | --- |
@@ -155,8 +162,10 @@ CodeGuard ships **15 static rules** and Shield Runtime ships **5 deterministic r
 | **Git Ignore-Policy Coverage** | `KLY-GIT-002` | Default-on (`scan`, `ci`, `dev`) | Evaluates 8 fixed `.env` probes against tracked, clean `.gitignore` files. |
 | **Git-Index Secret Assignments** | `KLY-GIT-003` | Opt-in (`experimental_hold`) | Bounded Git-index blob assignment checks with redaction (`codeguard/scanners/secret_assignments.py`). |
 | **Offline Dependency Advisories** | `KLY-DEP-001`, `KLY-DEP-002`, `KLY-DEP-003` | Default-on (`scan`, `ci`, `dev`) | Zero-network matching against SHA-256-verified OSV/GHSA snapshot (`npm`, `Packagist`, `PyPI`); fail-safe staleness/parse/unsupported notices. |
+| **AppSec Sinks & Hygiene** | `KLY-TLS-001`, `KLY-CORS-001`, `KLY-DESER-001`, `KLY-CRYPTO-001`, `KLY-ORM-001` | Default-on (`scan`, `staged`, `ci`, `dev`) | High-signal checks for disabled TLS verification, wildcard CORS + credentials, unsafe `unserialize`/`pickle`/`yaml.load`, weak PRNG/MD5 passwords, and raw ORM SQL interpolation (`codeguard/scanners/appsec_sinks.py`). |
 | **Language & Framework Rules** | `KLY-SESSION-001`, `KLY-SESSION-002`, `KLY-FILE-001`, `KLY-FILE-002`, `KLY-SQL-001`, `KLY-XSS-001`, `KLY-CSRF-001`, `KLY-RATE-001`, `KLY-CODE-001` | Opt-in (`enabled_by_default = False`) | Bounded single-file checks (`256 KiB`/file, `5,000` files max); explicit Laravel & Express adapters for CSRF/rate-limit. See [`docs/CODEGUARD_LANGUAGE_RULES.md`](docs/CODEGUARD_LANGUAGE_RULES.md). |
-| **Shield Runtime Rules (PHP & Node)** | `KLY-RT-001` .. `KLY-RT-005` | Default-on in `ShieldRuntime` | Bounded sliding-window correlation for auth brute force, authz denials, admin auth abuse, malformed bursts, and session lifecycle anomalies with versioned threshold tuning. |
+| **Shield Runtime Rules (PHP & Node)** | `KLY-RT-001` .. `KLY-RT-007` | Default-on in `ShieldRuntime` | Bounded sliding-window correlation for auth brute force, authz denials, admin auth abuse, malformed bursts, session anomalies, BOLA/IDOR distinct-resource scraping (`KLY-RT-006`), and missing-idempotency mutation bursts (`KLY-RT-007`). |
+| **BYOK AI / Cloud Deep Analysis** | — | Coming Soon (`klyvex ai`) | Optional Bring-Your-Own-Key LLM cross-file taint triage and server-side scoring (`https://security.klyvex-studios.tech`); never required for local core. |
 
 ## Passive Back to Sender Defensive Analysis
 

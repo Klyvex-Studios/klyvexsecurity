@@ -160,6 +160,35 @@ final class ShieldRuntime
         return $this->record('request.observed', $payload);
     }
 
+    /**
+     * Convenience wrapper for recording successful resource access (for KLY-RT-006 BOLA/IDOR detection).
+     *
+     * @param array<string, mixed> $payload
+     */
+    public function recordResourceAccess(array $payload = []): array
+    {
+        if (!isset($payload['status_code']) && !isset($payload['status_class'])) {
+            $payload['status_code'] = 200;
+        }
+        return $this->record('request.observed', $payload);
+    }
+
+    /**
+     * Convenience wrapper for recording financial/state mutations (for KLY-RT-007 idempotency/race detection).
+     *
+     * @param array<string, mixed> $payload
+     */
+    public function recordStateMutation(array $payload = []): array
+    {
+        if (!isset($payload['method'])) {
+            $payload['method'] = 'POST';
+        }
+        if (!array_key_exists('idempotency_key_present', $payload) && !array_key_exists('idempotency_key', $payload)) {
+            $payload['idempotency_key_present'] = false;
+        }
+        return $this->record('request.observed', $payload);
+    }
+
     /** @param array<string, mixed> $payload */
     public function recordRequestMalformed(array $payload = []): array
     {

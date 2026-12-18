@@ -38,6 +38,8 @@ EXPECTED_RUNTIME_RULES = (
     "KLY-RT-003",
     "KLY-RT-004",
     "KLY-RT-005",
+    "KLY-RT-006",
+    "KLY-RT-007",
 )
 
 

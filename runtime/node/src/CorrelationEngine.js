@@ -75,10 +75,14 @@ class CorrelationEngine {
       }
 
       const mode = String(conditions.mode || 'threshold');
-      const match =
-        mode === 'session_anomaly'
-          ? this._evaluateSessionAnomalyRule(rule, event, nowTs)
-          : this._evaluateThresholdRule(rule, event, nowTs);
+      let match;
+      if (mode === 'session_anomaly') {
+        match = this._evaluateSessionAnomalyRule(rule, event, nowTs);
+      } else if (mode === 'distinct_target_threshold') {
+        match = this._evaluateDistinctTargetRule(rule, event, nowTs);
+      } else {
+        match = this._evaluateThresholdRule(rule, event, nowTs);
+      }
 
       if (match !== null) {
         matches.push(match);
@@ -116,9 +120,42 @@ class CorrelationEngine {
     };
   }
 
+  _matchesEventFilters(conditions, event) {
+    if (conditions.required_status_class !== undefined) {
+      if ((event.status_class ?? null) !== conditions.required_status_class) {
+        return false;
+      }
+    }
+    if (Array.isArray(conditions.required_methods)) {
+      const method = typeof event.method === 'string' ? event.method.toUpperCase() : '';
+      if (!conditions.required_methods.includes(method)) {
+        return false;
+      }
+    }
+    if (Array.isArray(conditions.route_prefixes)) {
+      const route = event.route;
+      if (typeof route !== 'string' || route === '') {
+        return false;
+      }
+      if (!conditions.route_prefixes.some((prefix) => route.startsWith(prefix))) {
+        return false;
+      }
+    }
+    if (conditions.require_feature_false !== undefined) {
+      const features = isPlainObject(event.features) ? event.features : {};
+      if (features[conditions.require_feature_false] !== false) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   _evaluateThresholdRule(rule, event, nowTs) {
-    const ruleId = String(rule.id);
     const conditions = rule.conditions;
+    if (!this._matchesEventFilters(conditions, event)) {
+      return null;
+    }
+    const ruleId = String(rule.id);
     const threshold = conditions.threshold;
     const windowSeconds = conditions.window_seconds;
     const correlationKeys = conditions.correlation_keys;
@@ -311,7 +348,75 @@ class CorrelationEngine {
     };
   }
 
-  _recordInBucket(ruleId, bucketKey, nowTs, eventId, windowSeconds) {
+  _evaluateDistinctTargetRule(rule, event, nowTs) {
+    const conditions = rule.conditions;
+    if (!this._matchesEventFilters(conditions, event)) {
+      return null;
+    }
+    const distinctFeature = String(conditions.distinct_feature || '');
+    const features = isPlainObject(event.features) ? event.features : {};
+    const targetValue = features[distinctFeature];
+    if (typeof targetValue !== 'string' || targetValue === '') {
+      return null;
+    }
+
+    const ruleId = String(rule.id);
+    const threshold = conditions.threshold;
+    const windowSeconds = conditions.window_seconds;
+    const correlationKeys = conditions.correlation_keys;
+    const appId = String(event.application_id);
+    const eventId = String(event.event_id);
+
+    let bestMatch = null;
+    for (const keyType of correlationKeys) {
+      const keyValue = event[keyType];
+      if (typeof keyValue !== 'string' || keyValue === '') {
+        continue;
+      }
+
+      const bucketKey = `${appId}|${keyType}:${keyValue}`;
+      const entries = this._recordInBucket(
+        ruleId,
+        bucketKey,
+        nowTs,
+        eventId,
+        windowSeconds,
+        targetValue
+      );
+
+      const uniqueTargets = new Set();
+      for (const entry of entries) {
+        if (typeof entry.target === 'string' && entry.target !== '') {
+          uniqueTargets.add(entry.target);
+        }
+      }
+      const distinctCount = uniqueTargets.size;
+
+      if (distinctCount >= threshold) {
+        if (bestMatch === null || distinctCount > bestMatch.count) {
+          const evidenceRefs = this._entriesToEvidenceRefs(entries);
+          bestMatch = {
+            rule,
+            rule_id: ruleId,
+            rule_version: String(rule.version),
+            classification: String(conditions.classification || rule.category),
+            correlation_key_type: keyType,
+            correlation_key_value: keyValue,
+            count: distinctCount,
+            threshold,
+            window_seconds: windowSeconds,
+            evidence_refs: evidenceRefs,
+            trigger_mode: 'distinct_target_threshold',
+            reason: `Rule ${ruleId} (v${rule.version}) matched: ${distinctCount} distinct targets accessed for ${keyType} within ${windowSeconds}s window (threshold: ${threshold}).`,
+          };
+        }
+      }
+    }
+
+    return bestMatch;
+  }
+
+  _recordInBucket(ruleId, bucketKey, nowTs, eventId, windowSeconds, target = null) {
     let ruleBuckets = this._buckets.get(ruleId);
     if (!ruleBuckets) {
       ruleBuckets = new Map();
@@ -335,7 +440,11 @@ class CorrelationEngine {
     }
 
     if (!seenEvent) {
-      pruned.push({ ts: nowTs, event_id: eventId });
+      const newEntry = { ts: nowTs, event_id: eventId };
+      if (target !== null) {
+        newEntry.target = target;
+      }
+      pruned.push(newEntry);
     }
 
     // Enforce strict per-bucket event cap (keep most recent entries).

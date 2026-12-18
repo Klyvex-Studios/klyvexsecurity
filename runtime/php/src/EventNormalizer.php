@@ -105,7 +105,38 @@ final class EventNormalizer
         if (!is_array($rawFeatures)) {
             throw new InvalidEventException('features must be an associative array.');
         }
+
+        // Pseudonymize resource identifiers (for BOLA/IDOR correlation) and reduce
+        // idempotency_key to a safe boolean presence flag before feature sanitization.
+        $rawResource = $this->extractOptionalString($payload, ['resource_id', 'owner_id', 'target_id']);
+        if ($rawResource === null) {
+            $rawResource = $this->extractOptionalString($rawFeatures, ['resource_id', 'owner_id', 'target_id']);
+        }
+        $resourceKey = $this->redactor->pseudonymizeResource($rawResource);
+
+        $idempotencyPresent = null;
+        if (array_key_exists('idempotency_key_present', $payload) && is_bool($payload['idempotency_key_present'])) {
+            $idempotencyPresent = $payload['idempotency_key_present'];
+        } elseif (array_key_exists('idempotency_key', $payload) && is_string($payload['idempotency_key'])) {
+            $idempotencyPresent = trim($payload['idempotency_key']) !== '';
+        } elseif (array_key_exists('idempotency_key', $rawFeatures) && is_string($rawFeatures['idempotency_key'])) {
+            $idempotencyPresent = trim($rawFeatures['idempotency_key']) !== '';
+        }
+
+        unset(
+            $rawFeatures['resource_id'],
+            $rawFeatures['owner_id'],
+            $rawFeatures['target_id'],
+            $rawFeatures['idempotency_key']
+        );
+
         $sanitizedFeaturesResult = $this->redactor->sanitizeFeatures($rawFeatures);
+        if ($resourceKey !== null && !isset($sanitizedFeaturesResult['features']['resource_key'])) {
+            $sanitizedFeaturesResult['features']['resource_key'] = $resourceKey;
+        }
+        if ($idempotencyPresent !== null && !array_key_exists('idempotency_key_present', $sanitizedFeaturesResult['features'])) {
+            $sanitizedFeaturesResult['features']['idempotency_key_present'] = $idempotencyPresent;
+        }
 
         $rawMetadata = $payload['metadata'] ?? [];
         if (!is_array($rawMetadata)) {
@@ -125,6 +156,8 @@ final class EventNormalizer
                 'account_key', 'account', 'user_id', 'username', 'email',
                 'session_key', 'session', 'session_id', 'session_token',
                 'route', 'method', 'status_class', 'status_code', 'outcome',
+                'resource_id', 'owner_id', 'target_id',
+                'idempotency_key', 'idempotency_key_present',
                 'features', 'metadata',
             ], true)) {
                 continue;

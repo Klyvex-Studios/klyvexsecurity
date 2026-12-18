@@ -276,6 +276,40 @@ function emitSamples(appId, hmacKey) {
   risks.push(res5.risk);
   incidents.push(res5.incident);
 
+  // Trigger KLY-RT-006 (30 distinct resource accesses with 200 OK -> critical BOLA incident).
+  const rt6 = new ShieldRuntime({ application_id: appId, hmac_key: hmacKey });
+  let res6 = null;
+  for (let i = 0; i < 30; i += 1) {
+    res6 = rt6.recordResourceAccess({
+      source: '203.0.113.60',
+      session: 'raw-sess-bola',
+      resource_id: `student-rec-${i}`,
+      route: `/api/v1/students/${i}`,
+      method: 'GET',
+      status_code: 200,
+      occurred_at: baseTs + 600 + i,
+    });
+  }
+  risks.push(res6.risk);
+  incidents.push(res6.incident);
+
+  // Trigger KLY-RT-007 (3 rapid POST /pay mutations without idempotency_key -> high race risk incident).
+  const rt7 = new ShieldRuntime({ application_id: appId, hmac_key: hmacKey });
+  let res7 = null;
+  for (let i = 0; i < 3; i += 1) {
+    res7 = rt7.recordStateMutation({
+      source: '203.0.113.70',
+      account: 'user7@example.test',
+      session: 'raw-sess-race',
+      route: '/pay/checkout',
+      method: 'POST',
+      status_code: 200,
+      occurred_at: baseTs + 700 + i,
+    });
+  }
+  risks.push(res7.risk);
+  incidents.push(res7.incident);
+
   const output = {
     events,
     risks,

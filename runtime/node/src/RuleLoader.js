@@ -54,7 +54,7 @@ const ALLOWED_CORRELATION_KEYS = new Set([
   'route',
   'application_id',
 ]);
-const ALLOWED_MODES = new Set(['threshold', 'session_anomaly']);
+const ALLOWED_MODES = new Set(['threshold', 'session_anomaly', 'distinct_target_threshold']);
 const ALLOWED_EVENT_TYPES = new Set(EventNormalizer.ALLOWED_EVENT_TYPES);
 
 const SEMVER_RE = /^[0-9]+\.[0-9]+\.[0-9]+$/;
@@ -388,6 +388,45 @@ class RuleLoader {
       throw new InvalidRuleError(
         `Rule "${ruleId}" conditions.classification must be a non-empty string.`
       );
+    }
+
+    if (mode === 'distinct_target_threshold') {
+      if (typeof conditions.distinct_feature !== 'string' || conditions.distinct_feature.trim() === '') {
+        throw new InvalidRuleError(
+          `Rule "${ruleId}" distinct_target_threshold requires a non-empty conditions.distinct_feature.`
+        );
+      }
+    } else if (
+      conditions.distinct_feature !== undefined &&
+      (typeof conditions.distinct_feature !== 'string' || conditions.distinct_feature.trim() === '')
+    ) {
+      throw new InvalidRuleError(
+        `Rule "${ruleId}" conditions.distinct_feature must be a non-empty string.`
+      );
+    }
+
+    if (
+      conditions.required_status_class !== undefined &&
+      (typeof conditions.required_status_class !== 'string' || !/^[1-5]xx$/.test(conditions.required_status_class))
+    ) {
+      throw new InvalidRuleError(
+        `Rule "${ruleId}" conditions.required_status_class must match ^[1-5]xx$.`
+      );
+    }
+
+    if (
+      conditions.require_feature_false !== undefined &&
+      (typeof conditions.require_feature_false !== 'string' || conditions.require_feature_false.trim() === '')
+    ) {
+      throw new InvalidRuleError(
+        `Rule "${ruleId}" conditions.require_feature_false must be a non-empty string.`
+      );
+    }
+
+    for (const listOpt of ['required_methods', 'route_prefixes']) {
+      if (conditions[listOpt] !== undefined) {
+        this._assertUniqueStringList(conditions[listOpt], `conditions.${listOpt}`, ruleId, 1, null);
+      }
     }
   }
 

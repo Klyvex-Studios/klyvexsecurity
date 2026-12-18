@@ -19,6 +19,8 @@ Local-first, deterministic PHP 8.1+ runtime MVP implementing the shared Klyvex S
     - `KLY-RT-003` — Administrative authentication failure burst (`admin.auth_failure`)
     - `KLY-RT-004` — Malformed request burst (`request.malformed`)
     - `KLY-RT-005` — Session lifecycle anomaly (missing session rotation after auth or rapid invalidation burst)
+    - `KLY-RT-006` — BOLA / IDOR distinct-resource enumeration burst (`request.observed` `2xx` across 30+ distinct `resource_key`s)
+    - `KLY-RT-007` — Concurrent state-mutation burst missing `Idempotency-Key` on payment/checkout/transfer routes
 - **Bounded Correlation, Scoring & Incidents** (`CorrelationEngine`, `RiskScorer`, `IncidentManager`):
   - Sliding time windows with strict per-rule key caps (`max_keys_per_rule`), per-bucket event caps (`max_events_per_bucket`), and tracked session LRU eviction (`max_tracked_sessions`).
   - Deterministic risk summaries matching `specification/risk.schema.json` without double-counting duplicate rules or evidence.

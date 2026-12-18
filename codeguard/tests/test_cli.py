@@ -70,7 +70,7 @@ class CodeGuardCLITests(unittest.TestCase):
         document = json.loads(output)
         self.assertEqual(document["schema_version"], "0.1.0")
         self.assertEqual(document["findings"], [])
-        self.assertEqual(document["scanners"], ["dependency-inventory"])
+        self.assertEqual(document["scanners"], ["appsec-sinks", "dependency-inventory"])
         self.assertIn("coverage is limited", document["coverage_notice"])
         self.assertEqual(output, self.invoke(
             "scan", "--project", str(self.root), "--format", "json"
