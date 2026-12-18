@@ -8,7 +8,21 @@ Klyvex Security is **deterministic-first, local-first, zero-dependency, and stri
 
 ---
 
-## 1. Non-Interactive Installation
+## 1. Repository & Codebase Map
+
+| Path | Role & Key Entrypoints |
+| --- | --- |
+| `codeguard/` | Python CodeGuard CLI (`cli.py`, `core.py`, `watch.py`, `back_to_sender.py`) and bounded scanners in `codeguard/scanners/` (`appsec_sinks.py`, `dependency_inventory.py`, `secret_assignments.py`, `ignore_coverage.py`, `git_paths.py`, `index_blobs.py`, `language_rules.py`, `blob_reader.py`). |
+| `runtime/php/` | Zero-dependency PHP Shield Runtime (`ShieldRuntime.php`, `RuleLoader.php`, `EventNormalizer.php`, `FeatureExtractor.php`, `PrivacyRedactor.php`, `CorrelationEngine.php`, `IncidentManager.php`, `RiskScorer.php`, `UpdateClient.php`, `rules/default_rules.json`, CLI `bin/klyvex-security`). |
+| `runtime/node/` | Zero-dependency Node.js Shield Runtime matching PHP parity (`ShieldRuntime.js`, `RuleLoader.js`, `EventNormalizer.js`, `FeatureExtractor.js`, `PrivacyRedactor.js`, `CorrelationEngine.js`, `IncidentManager.js`, `RiskScorer.js`, `UpdateClient.js`, `adapters/expressAdapter.js`, `rules/default_rules.json`, CLI `bin/klyvex-security.cjs`). |
+| `intelligence/` | Bundled offline rule packs (`rules/klyvex_appsec_v2_30_modules.json`, `rules/owasp_asvs_5_0.json`), dependency advisory index (`advisories/`), classifications, and remediation guidance. |
+| `specification/` | Shared JSON Schemas (`finding.schema.json`, `event.schema.json`, `rule.schema.json`, `incident.schema.json`, `risk.schema.json`, `update-manifest.schema.json`). |
+| `scripts/` | CI & maintenance scripts (`comprehensive_quality.py`, `run_validation_suite.py`, `validate_schemas.py`, `generate_update_manifest.py`, `distill_rule_pack.py`). |
+| `updates/` & `docs/` | Update manifest (`updates/manifest.json`) and release/validation documentation (`docs/`). |
+
+---
+
+## 2. Non-Interactive Installation
 
 Run only the package managers relevant to the target repository:
 
@@ -27,14 +41,14 @@ composer require --no-interaction klyvex-studios/klyvex-security
 
 ---
 
-## 2. Deterministic CLI Execution & JSON Parsing
+## 3. Deterministic CLI Execution & JSON Parsing
 
-### 2.1 CodeGuard CLI (`klyvex`)
+### 3.1 CodeGuard CLI (`klyvex`)
 
 Always pass `--format json` when parsing results programmatically:
 
 ```bash
-# Full project scan (Git path metadata, .gitignore coverage, offline dependency advisories)
+# Full project scan (AppSec sinks, Git path metadata, .gitignore coverage, offline dependency advisories)
 klyvex scan --project . --format json
 
 # CI gate (exits 2 if any finding severity >= [codeguard].fail_on in .klyvex.toml; default: "high")
@@ -65,7 +79,7 @@ klyvex ai --format json
 - Top-level: `schema_version` (`"0.1.0"`), `mode`, `project_root`, `git_repository`, `staged_file_count`, `scanners` (list of executed scanner names), `findings` (array), `finding_count` (int), `coverage_notice` (string — never treat `0` findings as universal proof of security).
 - Per finding: `finding_id`, `rule_id`, `rule_version`, `title`, `description`, `severity` (`informational|low|medium|high|critical`), `confidence` (`confirmed|likely|possible|requires_review`), `scope`, `category`, `location` (`path`, `line`, `column` or `null`), `evidence[]` (`type`, `summary`, optional `value` + `redacted`), `remediation`, `metadata`, `created_at`.
 
-### 2.2 Shield Runtime CLI (`klyvex-security` — Node.js & PHP)
+### 3.2 Shield Runtime CLI (`klyvex-security` — Node.js & PHP)
 
 Use `--json` for machine-readable output:
 
@@ -85,10 +99,11 @@ vendor/bin/klyvex-security update --apply --json
 - `selftest --json`: check `ok === true` and `redaction_verified === true` (exit code `0` on pass, `1` on failure).
 - `check-update --json`: inspect `status` (`"up_to_date"`, `"update_available"`, etc.), `package`, `current_version`, `latest_version`, `update_command`, `source`, `endpoint`.
 - `update --apply --json`: runs dry-run unless `--apply` is passed; check `status`, `dry_run`, `current_version`, `target_version`, and `command`.
+- Runtime telemetry hooks include default rules `KLY-RT-001`..`KLY-RT-007` (including IDOR/BOLA `recordResourceAccess` and missing-idempotency `recordStateMutation`).
 
 ---
 
-## 3. Strict Privacy & Secret Redaction Policy (MANDATORY)
+## 4. Strict Privacy & Secret Redaction Policy (MANDATORY)
 
 Before pasting **any** command output, snippet, or reproduction into logs, PRs, or GitHub issues:
 
@@ -99,11 +114,11 @@ Before pasting **any** command output, snippet, or reproduction into logs, PRs, 
 
 ---
 
-## 4. Automated Bug & False-Positive Reporting (`gh issue create`)
+## 5. Automated Bug & False-Positive Reporting (`gh issue create`)
 
 Blank GitHub issues are disabled (`.github/ISSUE_TEMPLATE/config.yml`). When reporting a reproducible bug or false positive via `gh`, match the exact title prefixes, section headings, and checkbox wording from `.github/ISSUE_TEMPLATE/*.yml` so `.github/workflows/auto-label.yml` (`.github/scripts/auto-label.cjs`) applies the right labels (`bug`, `false-positive`, `triage`, `codeguard`, `runtime:php`, `runtime:node`, `intelligence`, `security-rule`, etc.) automatically.
 
-### 4.1 Report a Bug (aligned with `.github/ISSUE_TEMPLATE/bug_report.yml`)
+### 5.1 Report a Bug (aligned with `.github/ISSUE_TEMPLATE/bug_report.yml`)
 
 ```bash
 gh issue create --repo Klyvex-Studios/klyvexsecurity \
@@ -133,7 +148,7 @@ EOF
 
 *(Change `### Component` to one of: `CodeGuard CLI`, `PHP Runtime`, `Node.js Runtime`, `Dependency Intelligence`, `Back to Sender`, `CI & Docs` — note `auto-label.cjs` matches `CodeGuard`, `PHP Runtime` / `runtime/php`, `Node.js Runtime` / `runtime/node`, `Dependency Intelligence` / `advisory`, `Back to Sender`, and `CI & Docs`.)*
 
-### 4.2 Report a False Positive (aligned with `.github/ISSUE_TEMPLATE/false_positive_report.yml`)
+### 5.2 Report a False Positive (aligned with `.github/ISSUE_TEMPLATE/false_positive_report.yml`)
 
 ```bash
 gh issue create --repo Klyvex-Studios/klyvexsecurity \
@@ -161,13 +176,22 @@ EOF
 
 ---
 
-## 5. Verification Commands for Repository Contributors
+## 6. Verification Commands for Repository Contributors
 
-When modifying `Klyvex-Studios/klyvexsecurity` itself, run the full local validation suite before pushing:
+When modifying `Klyvex-Studios/klyvexsecurity` itself, run the full multi-language local validation suite before pushing:
 
 ```bash
+# 1) PHP Shield Runtime unit tests (PHP >= 8.1)
+php runtime/php/tests/run_tests.php
+
+# 2) Node.js Shield Runtime unit tests (Node >= 20)
+npm --prefix runtime/node test
+
+# 3) CodeGuard & cross-runtime Python suites (Python >= 3.11)
 python -B -m unittest discover -s codeguard/tests -p "test_*.py" -v
 python -B -m unittest discover -s tests -p "test_*.py" -v
+
+# 4) Manifest & repository quality checks
 python -B scripts/generate_update_manifest.py --check
 python -B scripts/comprehensive_quality.py
 ```
