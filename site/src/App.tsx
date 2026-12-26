@@ -65,8 +65,33 @@ function upsertMeta(selector: string, content: string): void {
   if (el) el.content = content;
 }
 
+export type ThemeMode = 'dark' | 'light';
+
+function readInitialTheme(): ThemeMode {
+  try {
+    return window.localStorage.getItem('klyvex-theme') === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
+
 export const App: React.FC = () => {
   const [loc, setLoc] = useState<ParsedLocation>(() => parseLocation(window.location.pathname));
+  const [theme, setTheme] = useState<ThemeMode>(readInitialTheme);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    upsertMeta('meta[name="theme-color"]', theme === 'light' ? '#f6f8fc' : '#050505');
+    try {
+      window.localStorage.setItem('klyvex-theme', theme);
+    } catch {
+      // ignore storage errors in restricted environments
+    }
+  }, [theme]);
+
+  const handleToggleTheme = () => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  };
 
   useEffect(() => {
     const onPopState = () => {
@@ -109,6 +134,8 @@ export const App: React.FC = () => {
       <Navbar
         currentPath={loc.path}
         activeDocSlug={loc.docSlug}
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
         onNavigate={handleNavigate}
       />
       <div className="app-content-shell">

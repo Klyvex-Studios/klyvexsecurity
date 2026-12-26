@@ -2,12 +2,15 @@
 import React, { useState } from 'react';
 import { DOCS_CATALOG } from '../data/docsCatalog';
 import { KLYVEX_RULES } from '../data/rulesData';
+import type { ThemeMode } from '../App';
 
 export type RoutePath = '/' | '/architecture' | '/scan' | '/docs' | '/rules';
 
 interface NavbarProps {
   currentPath: RoutePath;
   activeDocSlug: string | null;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
   onNavigate: (path: RoutePath, docSlug?: string) => void;
 }
 
@@ -29,7 +32,26 @@ const QUICK_DOC_LINKS = [
   { slug: 'release-process', label: 'Release Process' },
 ];
 
-export const Navbar: React.FC<NavbarProps> = ({ currentPath, activeDocSlug, onNavigate }) => {
+const SunIcon: React.FC = () => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+  </svg>
+);
+
+const MoonIcon: React.FC = () => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+  </svg>
+);
+
+export const Navbar: React.FC<NavbarProps> = ({
+  currentPath,
+  activeDocSlug,
+  theme,
+  onToggleTheme,
+  onNavigate,
+}) => {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const go = (e: React.MouseEvent<HTMLAnchorElement>, path: RoutePath, docSlug?: string) => {
@@ -54,6 +76,26 @@ export const Navbar: React.FC<NavbarProps> = ({ currentPath, activeDocSlug, onNa
           <span className="sidebar-brand-sub">v0.1.0 · Local-First</span>
         </div>
       </a>
+
+      {/* Appearance Switcher */}
+      <div className="sidebar-theme-row">
+        <button
+          type="button"
+          className="theme-switch-btn"
+          onClick={onToggleTheme}
+          role="switch"
+          aria-checked={theme === 'light'}
+          aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+        >
+          <span className="theme-switch-label">
+            {theme === 'dark' ? <MoonIcon /> : <SunIcon />}
+            <span>{theme === 'dark' ? 'Dark Mode' : 'Light Mode'}</span>
+          </span>
+          <span className={`theme-switch-pill${theme === 'light' ? ' is-light' : ''}`}>
+            <span className="theme-switch-thumb" />
+          </span>
+        </button>
+      </div>
 
       {/* Primary site navigation */}
       <div className="sidebar-section">
@@ -158,15 +200,26 @@ export const Navbar: React.FC<NavbarProps> = ({ currentPath, activeDocSlug, onNa
             />
             <span>Klyvex Security</span>
           </a>
-          <button
-            type="button"
-            className="nav-mobile-toggle"
-            aria-expanded={mobileOpen}
-            aria-label="Open navigation sidebar"
-            onClick={() => setMobileOpen((prev) => !prev)}
-          >
-            {mobileOpen ? 'Close' : 'Menu'}
-          </button>
+          <div className="mobile-topbar-actions">
+            <button
+              type="button"
+              className="theme-icon-btn"
+              onClick={onToggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            >
+              {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
+            </button>
+            <button
+              type="button"
+              className="nav-mobile-toggle"
+              aria-expanded={mobileOpen}
+              aria-label="Open navigation sidebar"
+              onClick={() => setMobileOpen((prev) => !prev)}
+            >
+              {mobileOpen ? 'Close' : 'Menu'}
+            </button>
+          </div>
         </header>
       </div>
 

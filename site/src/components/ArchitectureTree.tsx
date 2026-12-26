@@ -184,8 +184,8 @@ export const ArchitectureTree: React.FC = () => {
   const accentStroke = (accent: TreeNodeSpec['accent']) => {
     if (accent === 'blue') return '#3B82F6';
     if (accent === 'red') return '#EF4444';
-    if (accent === 'muted') return '#525260';
-    return '#FFFFFF';
+    if (accent === 'muted') return 'var(--text-dim)';
+    return 'var(--tree-neutral-accent)';
   };
 
   // Recursive Vertical Expanding Branch Tree for mobile & narrow viewports
@@ -328,16 +328,16 @@ export const ArchitectureTree: React.FC = () => {
           >
             <defs>
               <linearGradient id="nodeGlassFill" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stopColor="#1d1d26" stopOpacity="0.96" />
-                <stop offset="38%" stopColor="#111118" stopOpacity="0.94" />
-                <stop offset="100%" stopColor="#09090d" stopOpacity="0.98" />
+                <stop offset="0%" stopColor="var(--tree-node-stop-0)" stopOpacity="0.97" />
+                <stop offset="38%" stopColor="var(--tree-node-stop-1)" stopOpacity="0.95" />
+                <stop offset="100%" stopColor="var(--tree-node-stop-2)" stopOpacity="0.98" />
               </linearGradient>
               <linearGradient id="edgeGradBlue" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.85" />
+                <stop offset="0%" stopColor="var(--tree-edge-start)" stopOpacity="0.85" />
                 <stop offset="100%" stopColor="#3B82F6" stopOpacity="1" />
               </linearGradient>
               <linearGradient id="edgeGradRed" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.85" />
+                <stop offset="0%" stopColor="var(--tree-edge-start)" stopOpacity="0.85" />
                 <stop offset="100%" stopColor="#EF4444" stopOpacity="1" />
               </linearGradient>
               <filter id="pulseGlowBlue" x="-50%" y="-50%" width="200%" height="200%">
@@ -360,7 +360,7 @@ export const ArchitectureTree: React.FC = () => {
                 key={col.label}
                 x={col.x}
                 y={20}
-                fill="#666675"
+                fill="var(--text-dim)"
                 fontFamily="JetBrains Mono, monospace"
                 fontSize="10.5"
                 fontWeight="600"
@@ -404,7 +404,7 @@ export const ArchitectureTree: React.FC = () => {
                   ? '#EF4444'
                   : node.spec.accent === 'blue'
                     ? '#3B82F6'
-                    : '#FFFFFF';
+                    : 'var(--tree-neutral-accent)';
 
               return (
                 <g key={edgeId}>
@@ -468,7 +468,7 @@ export const ArchitectureTree: React.FC = () => {
                   <text
                     x="28"
                     y="24.5"
-                    fill={spec.accent === 'muted' ? '#7E7E8F' : stripe}
+                    fill={spec.accent === 'muted' ? 'var(--text-dim)' : stripe}
                     fontFamily="JetBrains Mono, monospace"
                     fontSize="10"
                     fontWeight="700"
@@ -479,7 +479,7 @@ export const ArchitectureTree: React.FC = () => {
                   <text
                     x="16"
                     y="45"
-                    fill="#FFFFFF"
+                    fill="var(--text)"
                     fontFamily="Inter, sans-serif"
                     fontSize="13.5"
                     fontWeight="700"
@@ -489,7 +489,7 @@ export const ArchitectureTree: React.FC = () => {
                   <text
                     x="16"
                     y="62"
-                    fill="#9B9BA8"
+                    fill="var(--text-muted)"
                     fontFamily="JetBrains Mono, monospace"
                     fontSize="10.2"
                   >
@@ -505,15 +505,15 @@ export const ArchitectureTree: React.FC = () => {
                         width="20"
                         height="20"
                         rx="6"
-                        fill="#181820"
-                        stroke="#343442"
+                        fill="var(--tree-toggle-bg)"
+                        stroke="var(--border-strong)"
                         strokeWidth="1"
                       />
                       <text
                         x="10"
                         y="14"
                         textAnchor="middle"
-                        fill="#FFFFFF"
+                        fill="var(--text)"
                         fontFamily="JetBrains Mono, monospace"
                         fontSize="12"
                         fontWeight="700"
@@ -547,7 +547,7 @@ export const ArchitectureTree: React.FC = () => {
               </span>
               <span className="badge">Stage 0{selectedNode.stage}</span>
             </div>
-            <h2 style={{ margin: '0 0 6px', fontSize: '1.35rem', color: '#fff' }}>
+            <h2 style={{ margin: '0 0 6px', fontSize: '1.35rem', color: 'var(--text)' }}>
               {selectedNode.title}
             </h2>
             <p style={{ margin: 0, color: 'var(--text-muted)', maxWidth: 760 }}>
@@ -558,7 +558,7 @@ export const ArchitectureTree: React.FC = () => {
             {selectedNode.guarantees.map((item) => (
               <div
                 key={item}
-                style={{ fontSize: '0.84rem', color: '#d4d4df', display: 'flex', gap: 8 }}
+                style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', display: 'flex', gap: 8 }}
               >
                 <span style={{ color: selectedNode.accent === 'red' ? '#ef4444' : '#3b82f6' }}>
                   ■

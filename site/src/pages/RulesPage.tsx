@@ -133,7 +133,7 @@ export const RulesPage: React.FC = () => {
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <code style={{ color: '#fff', fontWeight: 700, fontSize: '0.92rem' }}>
+                      <code style={{ color: 'var(--text)', fontWeight: 700, fontSize: '0.92rem' }}>
                         {rule.id}
                       </code>
                       {badgeForStatus(rule.status)}
@@ -157,7 +157,7 @@ export const RulesPage: React.FC = () => {
                     )}
                   </div>
 
-                  <div style={{ marginTop: 10, color: '#e4e4ee', fontWeight: 600 }}>
+                  <div style={{ marginTop: 10, color: 'var(--text-secondary)', fontWeight: 600 }}>
                     {rule.title}
                   </div>
 

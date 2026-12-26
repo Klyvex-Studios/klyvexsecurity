@@ -16,7 +16,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
     <footer className="footer">
       <div className="container footer-inner">
         <div>
-          <strong style={{ color: '#fff' }}>Klyvex Security</strong> · Deterministic-first developer
+          <strong style={{ color: 'var(--text)' }}>Klyvex Security</strong> · Deterministic-first developer
           security · MPL-2.0 Open Source
         </div>
         <div className="footer-links">

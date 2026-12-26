@@ -172,11 +172,11 @@ export const ScanPage: React.FC = () => {
                     <div
                       key={`${line}-${i}`}
                       style={{
-                        color: i === logs.length - 1 ? '#ffffff' : '#8b8b99',
+                        color: i === logs.length - 1 ? 'var(--text)' : 'var(--text-muted)',
                         marginBottom: i === logs.length - 1 ? 0 : 4,
                       }}
                     >
-                      <span style={{ color: '#3b82f6', marginRight: 8 }}>[{i + 1}]</span>
+                      <span style={{ color: 'var(--blue)', marginRight: 8 }}>[{i + 1}]</span>
                       {line}
                     </div>
                   ))}
@@ -193,8 +193,8 @@ export const ScanPage: React.FC = () => {
                     background: 'rgba(239, 68, 68, 0.08)',
                   }}
                 >
-                  <strong style={{ color: '#fca5a5' }}>Scan could not complete:</strong>
-                  <p style={{ marginTop: 6, color: '#f4f4f8' }}>{error}</p>
+                  <strong style={{ color: 'var(--red-text)' }}>Scan could not complete:</strong>
+                  <p style={{ marginTop: 6, color: 'var(--text)' }}>{error}</p>
                 </div>
               )}
 
@@ -214,7 +214,7 @@ export const ScanPage: React.FC = () => {
                   >
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                        <h2 style={{ margin: 0, fontSize: '1.35rem', color: '#fff' }}>
+                        <h2 style={{ margin: 0, fontSize: '1.35rem', color: 'var(--text)' }}>
                           {result.owner}/{result.repo}
                         </h2>
                         <span className="badge">{result.branch}</span>
@@ -342,20 +342,20 @@ export const ScanPage: React.FC = () => {
                               style={{
                                 fontFamily: 'var(--font-mono)',
                                 fontSize: '0.82rem',
-                                color: '#93c5fd',
+                                color: 'var(--blue-text)',
                               }}
                             >
                               {f.path}:{f.line} ↗
                             </a>
                           </div>
-                          <h3 style={{ margin: '0 0 6px', fontSize: '1.04rem', color: '#fff' }}>
+                          <h3 style={{ margin: '0 0 6px', fontSize: '1.04rem', color: 'var(--text)' }}>
                             {f.title}
                           </h3>
                           <p style={{ margin: '0 0 8px', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
                             {f.summary}
                           </p>
-                          <div style={{ fontSize: '0.85rem', color: '#d4d4df' }}>
-                            <strong style={{ color: '#fff' }}>Remediation: </strong>
+                          <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                            <strong style={{ color: 'var(--text)' }}>Remediation: </strong>
                             {f.remediation}
                           </div>
                         </div>
