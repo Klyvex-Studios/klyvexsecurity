@@ -1,0 +1,1570 @@
+[
+  {
+    "id": "KLY-GIT-001",
+    "title": "Git-tracked sensitive artifact paths (default-on)",
+    "pack": "active-core",
+    "category": "git-metadata",
+    "severity": "high",
+    "status": "active",
+    "cwe": [],
+    "owasp": [],
+    "dos": [],
+    "donts": []
+  },
+  {
+    "id": "KLY-GIT-002",
+    "title": "Git .gitignore .env coverage policy (default-on)",
+    "pack": "active-core",
+    "category": "git-ignore-policy",
+    "severity": "medium",
+    "status": "active",
+    "cwe": [],
+    "owasp": [],
+    "dos": [],
+    "donts": []
+  },
+  {
+    "id": "KLY-DEP-001",
+    "title": "Offline OSV/GHSA dependency CVE matching (default-on)",
+    "pack": "active-core",
+    "category": "dependency-vulnerability",
+    "severity": "high",
+    "status": "active",
+    "cwe": [],
+    "owasp": [],
+    "dos": [],
+    "donts": []
+  },
+  {
+    "id": "KLY-DEP-002",
+    "title": "Fail-safe advisory bundle integrity & TTL status (default-on)",
+    "pack": "active-core",
+    "category": "advisory-intelligence-status",
+    "severity": "low",
+    "status": "active",
+    "cwe": [],
+    "owasp": [],
+    "dos": [],
+    "donts": []
+  },
+  {
+    "id": "KLY-DEP-003",
+    "title": "Unsupported dependency manifest disclosure (default-on)",
+    "pack": "active-core",
+    "category": "unsupported-dependency-ecosystem",
+    "severity": "informational",
+    "status": "active",
+    "cwe": [],
+    "owasp": [],
+    "dos": [],
+    "donts": []
+  },
+  {
+    "id": "KLY-CORS-001",
+    "title": "Wildcard CORS origin configured alongside credentials",
+    "pack": "active-appsec-sinks",
+    "category": "cors-security",
+    "severity": "high",
+    "status": "active",
+    "cwe": [],
+    "owasp": [],
+    "dos": [],
+    "donts": []
+  },
+  {
+    "id": "KLY-CRYPTO-001",
+    "title": "Weak PRNG or broken password hash used in security-sensitive context",
+    "pack": "active-appsec-sinks",
+    "category": "cryptography",
+    "severity": "medium",
+    "status": "active",
+    "cwe": [],
+    "owasp": [],
+    "dos": [],
+    "donts": []
+  },
+  {
+    "id": "KLY-DESER-001",
+    "title": "Unsafe deserialization on untrusted or unguarded data",
+    "pack": "active-appsec-sinks",
+    "category": "deserialization",
+    "severity": "critical",
+    "status": "active",
+    "cwe": [],
+    "owasp": [],
+    "dos": [],
+    "donts": []
+  },
+  {
+    "id": "KLY-ORM-001",
+    "title": "Raw ORM/SQL method receives interpolated or concatenated input",
+    "pack": "active-appsec-sinks",
+    "category": "sql-injection",
+    "severity": "high",
+    "status": "active",
+    "cwe": [],
+    "owasp": [],
+    "dos": [],
+    "donts": []
+  },
+  {
+    "id": "KLY-TLS-001",
+    "title": "TLS certificate verification explicitly disabled",
+    "pack": "active-appsec-sinks",
+    "category": "transport-security",
+    "severity": "high",
+    "status": "active",
+    "cwe": [],
+    "owasp": [],
+    "dos": [],
+    "donts": []
+  },
+  {
+    "id": "KLY-AUTHZ-001",
+    "title": "KLY-AUTHZ-001 / KLY-RT-002 \u2014 IDOR / BOLA & Broken Authorization",
+    "pack": "30-modules",
+    "category": "authorization",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [
+      "CWE-639",
+      "CWE-862"
+    ],
+    "owasp": [
+      "A01:2025",
+      "API5:2023"
+    ],
+    "dos": [
+      "Derive actor identity, role, and tenant_id exclusively from verified server-side sessions or signed JWTs\u2014never from request bodies, headers, or query params.",
+      "Enforce default-deny authorization middleware or Laravel Policies ($this->authorize('view', $model)) on every GET/POST/PUT/PATCH/DELETE endpoint.",
+      "Scope database queries directly by owner/tenant (WHERE id = ? AND user_id = ?) so unauthorized rows cannot be retrieved.",
+      "Allowlist writable attributes via explicit DTOs, Zod schemas, or Laravel $fillable to prevent Mass Assignment / BOPLA (API3).",
+      "Use UUIDv4/ULIDs for public resource IDs as defense-in-depth against enumeration (never as a substitute for server-side authz)."
+    ],
+    "donts": [
+      "Never query Model::findOrFail($request->id) without verifying ownership or role permissions.",
+      "Never accept client-supplied role, is_admin, verified, or user_id fields during signup or profile updates.",
+      "Never rely on hidden UI controls or frontend route guards to protect staff/admin API endpoints (API5 BFLA)."
+    ]
+  },
+  {
+    "id": "KLY-SQLI-001",
+    "title": "KLY-SQLI-001 / KLY-RT-SQLI \u2014 Multi-File Taint, ORMs & Raw SQL Injection",
+    "pack": "30-modules",
+    "category": "sql-injection",
+    "severity": "critical",
+    "status": "reference_pack",
+    "cwe": [
+      "CWE-89"
+    ],
+    "owasp": [
+      "A05:2025"
+    ],
+    "dos": [
+      "Use parameterized queries (? or named :param bindings) on every SQL query\u2014including inside ORM raw methods.",
+      "Allowlist dynamic SQL identifiers (ORDER BY columns, ASC/DESC, table names) via strict maps/enums; bindings cannot parameterize identifiers.",
+      "Prefer typed ORM query builders (Eloquent where(), Prisma findMany(), Sequelize where) with schema-validated inputs.",
+      "Run app DB credentials with least privilege (no FILE, SUPER, DROP, or xp_cmdshell grants)."
+    ],
+    "donts": [
+      "Never interpolate variables into DB::raw(), whereRaw(), orderByRaw(), sequelize.query(), $wpdb->query(), or prisma.$queryRawUnsafe().",
+      "Never rely on addslashes(), regex keyword stripping, or a WAF instead of prepared statements.",
+      "Never echo raw SQLSTATE error messages back to end users."
+    ]
+  },
+  {
+    "id": "KLY-XSS-001",
+    "title": "KLY-XSS-001 / KLY-DESER-001 \u2014 Stored / DOM XSS, Deserialization & Prototype Pollution",
+    "pack": "30-modules",
+    "category": "xss",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [
+      "CWE-1321",
+      "CWE-502",
+      "CWE-79"
+    ],
+    "owasp": [
+      "A08:2025"
+    ],
+    "dos": [
+      "Use context-aware auto-escaping templates (React JSX {}, Laravel Blade {{ }}, Twig autoescape) for all untrusted values.",
+      "Sanitize required rich HTML with DOMPurify (client) or HTMLPurifier (PHP) using strict tag/attribute allowlists.",
+      "Validate URL protocols in href/src (allow only https:, http:, mailto:) to block javascript: URIs.",
+      "Replace PHP unserialize() and Python pickle.loads() with strict JSON (json_decode(..., JSON_THROW_ON_ERROR)) + schema validation.",
+      "Deploy nonce-based CSP without 'unsafe-inline'/'unsafe-eval' and reject __proto__/constructor/prototype keys in object merges."
+    ],
+    "donts": [
+      "Never pass untrusted strings to innerHTML, outerHTML, document.write, eval(), new Function(), dangerouslySetInnerHTML, or Blade {!! !!}.",
+      "Never call unserialize() on cookies, POST inputs, or user-influenced DB values.",
+      "Never use unsafe deep-merge helpers on raw JSON request bodies."
+    ]
+  },
+  {
+    "id": "KLY-RACE-001",
+    "title": "KLY-RACE-001 / KLY-RT-RACE \u2014 Payment Race Conditions, TOCTOU & Idempotency",
+    "pack": "30-modules",
+    "category": "race-condition",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [
+      "CWE-362",
+      "CWE-367"
+    ],
+    "owasp": [
+      "A06:2025"
+    ],
+    "dos": [
+      "Use atomic conditional SQL updates: UPDATE wallets SET balance = balance - ? WHERE id = ? AND balance >= ?.",
+      "Wrap multi-step financial mutations in DB transactions using pessimistic row locks (SELECT ... FOR UPDATE) or SERIALIZABLE isolation.",
+      "Require client-generated Idempotency-Key headers enforced by a UNIQUE DB constraint on payment, transfer, and payout routes.",
+      "Enforce DB-level UNIQUE constraints on one-time coupons, referral claims, and processed webhook event IDs.",
+      "Enforce CHECK (balance >= 0) directly in the database schema as a non-bypassable invariant."
+    ],
+    "donts": [
+      "Never SELECT balance, check in PHP/Node memory, and execute a separate UPDATE without a database lock.",
+      "Never rely on in-memory JS Maps/Sets to prevent duplicate requests across multi-worker or multi-container deployments."
+    ]
+  },
+  {
+    "id": "KLY-GIT-001",
+    "title": "KLY-GIT-001..003 / KLY-RT-SEC \u2014 Exposed Storage, Backups & Secret Leaks",
+    "pack": "30-modules",
+    "category": "session-security",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [
+      "CWE-200",
+      "CWE-538",
+      "CWE-798"
+    ],
+    "owasp": [
+      "A02:2025"
+    ],
+    "dos": [
+      "Keep source code, .env, vendor/, node_modules/, and backups strictly outside the public webroot (/public or /htdocs).",
+      "Deny HTTP access to dotfiles (^/\\.) and backup/config extensions (.env, .sql, .gz, .zip, .bak, .old, .log, .swp) at Nginx/Apache.",
+      "Enable S3 Block Public Access / GCS Uniform Bucket-Level Access and serve private files via short-lived pre-signed URLs.",
+      "Run Klyvex CodeGuard (KLY-GIT-001..003) as pre-commit hooks and CI gates to block secrets and high-entropy tokens.",
+      "Rotate leaked keys immediately and rewrite Git history with git-filter-repo if a secret ever touched a commit."
+    ],
+    "donts": [
+      "Never leave phpinfo(), adminer.php, debug.log, or DB dumps inside a production webroot.",
+      "Never embed Paystack/Stripe/AWS/JWT private secrets in frontend JS bundles, mobile APKs, or public repos."
+    ]
+  },
+  {
+    "id": "KLY-HDR-001",
+    "title": "KLY-HDR-001 / KLY-TLS-001 \u2014 Upstream Headers, Reverse Proxies & TLS Hardening",
+    "pack": "30-modules",
+    "category": "csrf",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [
+      "CWE-295",
+      "CWE-693"
+    ],
+    "owasp": [
+      "A04:2025"
+    ],
+    "dos": [
+      "Configure Express app.set('trust proxy', 1) or explicit Cloudflare/proxy CIDRs so clients cannot spoof X-Forwarded-For to bypass rate limits.",
+      "Enforce Strict-Transport-Security (max-age=31536000; includeSubDomains), X-Content-Type-Options: nosniff, Referrer-Policy, and CSP.",
+      "Force Secure, HttpOnly, and SameSite=Lax (or Strict) on all auth/session cookies via app config and Nginx proxy_cookie_flags.",
+      "Allow strictly TLS 1.2 and TLS 1.3 with AEAD ciphers (ECDHE-AES-GCM / CHACHA20-POLY1305) and disable TLS 1.0/1.1.",
+      "Verify upstream TLS certificates on every server-to-server HTTPS request (never disable certificate validation)."
+    ],
+    "donts": [
+      "Never set app.set('trust proxy', true) on an internet-exposed Express server.",
+      "Never set NODE_TLS_REJECT_UNAUTHORIZED=0, rejectUnauthorized: false, or CURLOPT_SSL_VERIFYPEER => false in production."
+    ]
+  },
+  {
+    "id": "KLY-SSRF-001",
+    "title": "KLY-SSRF-001 / KLY-RT-SSRF \u2014 SSRF (Server-Side Request Forgery) & Cloud Metadata",
+    "pack": "30-modules",
+    "category": "authorization",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [
+      "CWE-918"
+    ],
+    "owasp": [
+      "A01:2025",
+      "A10:2021",
+      "API7:2023"
+    ],
+    "dos": [
+      "Allowlist explicit external hostnames/domains whenever server-side URL fetching is needed.",
+      "Validate URL scheme (https:/http: only), resolve DNS once immediately before connecting, and block loopback, RFC1918 private, link-local (169.254.0.0/16), and IPv6 ULA/loopback IPs.",
+      "Pin the resolved IP on the outbound socket (prevents DNS rebinding) and disable automatic HTTP redirects (or re-validate every hop).",
+      "Enforce AWS IMDSv2 (HttpTokens=required) and place outbound fetchers behind an egress-filtering proxy/subnet."
+    ],
+    "donts": [
+      "Never pass raw user URLs to curl_exec(), file_get_contents(), fetch(), axios.get(), or headless Chromium/wkhtmltopdf.",
+      "Never rely on naive string filters like !url.includes('localhost') (bypassed via 127.1, 0.0.0.0, [::ffff:127.0.0.1], or DNS rebinding)."
+    ]
+  },
+  {
+    "id": "KLY-UPL-001",
+    "title": "KLY-UPL-001 / KLY-RT-PATH \u2014 Unrestricted File Upload, Path Traversal & Zip Slip",
+    "pack": "30-modules",
+    "category": "xss",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [
+      "CWE-22",
+      "CWE-434"
+    ],
+    "owasp": [
+      "A05:2025"
+    ],
+    "dos": [
+      "Validate both an explicit extension allowlist (.jpg, .png, .pdf) AND binary magic bytes (finfo_file / file-type); never trust Content-Type.",
+      "Rename every uploaded file to a random UUIDv4 and store it outside the webroot or in isolated S3/R2 storage served from a separate sandbox domain.",
+      "Disable script execution (php_flag engine off / Nginx deny .php) in all upload directories.",
+      "Canonicalize paths with realpath() / path.resolve() and verify the result starts with the allowed base directory + separator.",
+      "Re-encode images (Sharp/GD/Imagick) to strip polyglots/EXIF metadata and validate every archive entry path before extracting."
+    ],
+    "donts": [
+      "Never store files using original $_FILES['file']['name'] or serve user-uploaded .svg files inline on the main origin.",
+      "Never concatenate user input into include(), require(), readfile(), or res.sendFile()."
+    ]
+  },
+  {
+    "id": "KLY-CMDI-001",
+    "title": "KLY-CMDI-001 / KLY-RT-CMDI \u2014 OS Command Injection, Code Injection & SSTI",
+    "pack": "30-modules",
+    "category": "secure-coding",
+    "severity": "medium",
+    "status": "reference_pack",
+    "cwe": [
+      "CWE-1336",
+      "CWE-78",
+      "CWE-94"
+    ],
+    "owasp": [
+      "A05:2025"
+    ],
+    "dos": [
+      "Prefer native language libraries over spawning OS processes.",
+      "When invoking CLI binaries (ffmpeg, ffprobe, pdftotext), pass explicit argument arrays with shell disabled: execFile(..., { shell: false }) or subprocess.run([...], shell=False).",
+      "Prefix user-influenced file paths with -- (end of options) to block argument injection (--checkpoint-action=exec=...).",
+      "Always render static template files and pass user data strictly as context variables\u2014never compile user strings as templates."
+    ],
+    "donts": [
+      "Never pass untrusted input to exec(), shell_exec(), system(), passthru(), popen(), child_process.exec(), or os.system().",
+      "Never pass user input to Jinja2 render_template_string(), Twig createTemplate(), or PHP eval()."
+    ]
+  },
+  {
+    "id": "KLY-AUTH-001",
+    "title": "KLY-AUTH-001 / KLY-RT-AUTH \u2014 JWT, OAuth2 / OIDC, Session Management & CSRF",
+    "pack": "30-modules",
+    "category": "xss",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [
+      "CWE-287",
+      "CWE-347",
+      "CWE-352",
+      "CWE-384"
+    ],
+    "owasp": [
+      "A07:2025"
+    ],
+    "dos": [
+      "Hash passwords with Argon2id (preferred) or bcrypt (cost >= 10), check against breached-password lists, and compare tokens in constant time.",
+      "Regenerate session IDs on login and privilege changes (blocks Session Fixation) and revoke server-side sessions on logout/password reset.",
+      "Pin allowed JWT algorithms explicitly (algorithms: ['RS256'] or ['EdDSA']), verify exp/iss/aud/nbf, and rotate short-lived tokens.",
+      "Require PKCE (S256), random state & nonce, and exact-match redirect_uri allowlists on every OAuth2/OIDC integration.",
+      "Enforce anti-CSRF tokens alongside SameSite=Lax/Strict cookies on all state-changing routes."
+    ],
+    "donts": [
+      "Never call jwt.decode() without signature verification or trust unvalidated JWT header alg/jku/kid fields.",
+      "Never store long-lived JWTs in localStorage on apps exposed to XSS; never hash passwords with MD5, SHA-1, or unsalted SHA-256.",
+      "Never use wildcard/prefix matching on OAuth redirect_uri."
+    ]
+  },
+  {
+    "id": "KLY-RT-002",
+    "title": "KLY-2026-API / KLY-RT-002 \u2014 2026 Breach Lessons: API Waves, BOLA & Dev-Tool Supply",
+    "pack": "30-modules",
+    "category": "authorization",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [],
+    "owasp": [
+      "A01:2025",
+      "A03:2025"
+    ],
+    "dos": [
+      "Maintain a live API inventory with named owners for every app, version, and staging/test system\u2014retire zombie test APIs immediately (top gap highlighted in 2026 HK API breach reviews).",
+      "Enforce backend user/record authorization on every API call; a valid API key must NEVER grant cross-customer access (BOLA).",
+      "Scan web builds, mobile APKs/IPAs, and repos continuously for exposed API keys and revoke leaked credentials immediately.",
+      "Treat AI coding assistants, MCP plugins, and CI extensions as untrusted supply-chain dependencies\u2014isolate them from production cloud credentials and browser password stores."
+    ],
+    "donts": [
+      "Never rely solely on unauthenticated periodic scans (they miss post-login customer endpoints and rapid release changes).",
+      "Never share long-lived production cloud/database keys inside developer environments used by unverified AI coding plugins."
+    ]
+  },
+  {
+    "id": "KLY-DISTILL-001",
+    "title": "KLY-2026-OPS / KLY-RT-EXFIL \u2014 2026 Breach Lessons: Storage, Supplier Access & Identity",
+    "pack": "30-modules",
+    "category": "authorization",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [],
+    "owasp": [
+      "A02:2025",
+      "A07:2025",
+      "A09:2025"
+    ],
+    "dos": [
+      "Isolate sensitive user-uploaded identity documents (passports, IDs, transcripts) in private encrypted storage with short-lived pre-signed URLs and automated deletion TTLs.",
+      "Record every third-party supplier's access scope, enforce least privilege + IP allowlists + MFA, and revoke vendor access immediately when contracts end.",
+      "Enforce phishing-resistant MFA (FIDO2/WebAuthn passkeys) and strict out-of-band callback verification for admin/helpdesk resets.",
+      "Track end-of-support (EoL) software/OS components and patch internet-facing KEV vulnerabilities under strict SLAs (<48h for Critical)."
+    ],
+    "donts": [
+      "Never leave past-end-of-support frameworks or legacy vendor SFTP accounts active without egress monitoring.",
+      "Never allow helpdesk agents to reset MFA solely over an unverified inbound voice call."
+    ]
+  },
+  {
+    "id": "KLY-SC-001",
+    "title": "KLY-SC-001 / KLY-CI-001 \u2014 Software Supply Chain, Dependencies & CI/CD Security",
+    "pack": "30-modules",
+    "category": "transport-and-headers",
+    "severity": "medium",
+    "status": "reference_pack",
+    "cwe": [
+      "CWE-1395",
+      "CWE-494",
+      "CWE-829"
+    ],
+    "owasp": [
+      "A03:2025",
+      "A08:2025"
+    ],
+    "dos": [
+      "Commit lockfiles (package-lock.json, composer.lock, poetry.lock) and install in CI with scripts disabled (npm ci --ignore-scripts).",
+      "Pin third-party GitHub Actions to full 40-char commit SHAs (never mutable @v3/@main tags) and default GITHUB_TOKEN to contents: read.",
+      "Generate a CycloneDX/SPDX SBOM per release and fail CI on reachable Critical/High CVEs (osv-scanner, npm audit, composer audit).",
+      "Add Subresource Integrity (integrity='sha384-...' crossorigin='anonymous') on external CDN assets\u2014or self-host them.",
+      "Sign release artifacts/images (Sigstore Cosign) and reserve internal package namespaces to block dependency confusion."
+    ],
+    "donts": [
+      "Never use pull_request_target in GitHub Actions to execute untrusted fork PR code with repository secrets.",
+      "Never pipe remote scripts straight into bash (curl https://... | bash) in Dockerfiles or CI."
+    ]
+  },
+  {
+    "id": "KLY-CRYPTO-001",
+    "title": "KLY-CRYPTO-001 / KLY-DATA-001 \u2014 Cryptography, Key Management & Data Protection",
+    "pack": "30-modules",
+    "category": "session-security",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [
+      "CWE-327",
+      "CWE-328",
+      "CWE-330",
+      "CWE-338"
+    ],
+    "owasp": [
+      "A04:2025"
+    ],
+    "dos": [
+      "Use authenticated encryption (AEAD) only: AES-256-GCM or ChaCha20-Poly1305 with a fresh random 96-bit/192-bit nonce per encryption.",
+      "Generate all tokens, OTPs, reset codes, and IVs with CSPRNG: crypto.randomBytes(), random_bytes() (PHP), or secrets.token_urlsafe() (Python).",
+      "Store master keys in KMS/Vault/env secrets\u2014never in source code\u2014and tag ciphertext with key version IDs for seamless rotation.",
+      "Minimize stored PII, encrypt high-sensitivity fields (NIN/BVN/passports/API keys), and send Cache-Control: no-store on sensitive responses."
+    ],
+    "donts": [
+      "Never use Math.random(), rand(), mt_rand(), or uniqid() for security tokens, OTPs, or IVs.",
+      "Never use ECB mode, unauthenticated CBC, DES/3DES, RC4, MD5, or SHA-1 for security.",
+      "Never reuse an AES-GCM key+nonce pair."
+    ]
+  },
+  {
+    "id": "KLY-LOG-001",
+    "title": "KLY-LOG-001 / KLY-RT-AUDIT \u2014 MEDIUM-HIGH",
+    "pack": "30-modules",
+    "category": "authorization",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [
+      "CWE-117",
+      "CWE-532",
+      "CWE-778"
+    ],
+    "owasp": [
+      "A09:2025"
+    ],
+    "dos": [
+      "Emit structured JSON audit logs containing UTC timestamp, request_id, actor_id, source IP, route, action, target_id, and outcome.",
+      "Log all security-critical events: auth attempts, MFA changes, password resets, 401/403 bursts, role changes, exports, and failed webhook signatures.",
+      "Redact sensitive keys automatically before logging: Authorization headers, cookies, passwords, OTPs, CVVs, and API tokens.",
+      "Strip CRLF/control characters (\\r, \\n) from logged user strings to prevent Log Injection (CWE-117).",
+      "Ship logs off-host to append-only storage connected to real-time alerting (Klyvex Shield Runtime / SIEM / webhook alerts)."
+    ],
+    "donts": [
+      "Never log raw req.body or req.headers without field allowlisting/redaction.",
+      "Never keep security audit logs solely on ephemeral container disks."
+    ]
+  },
+  {
+    "id": "KLY-ERR-001",
+    "title": "KLY-ERR-001 / KLY-RT-FAIL \u2014 Mishandling of Exceptional Conditions & Fail-Open Flaws",
+    "pack": "30-modules",
+    "category": "authorization",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [
+      "CWE-209",
+      "CWE-390",
+      "CWE-636",
+      "CWE-755"
+    ],
+    "owasp": [
+      "A10:2025"
+    ],
+    "dos": [
+      "Fail CLOSED on every security check: if Redis, a policy engine, JWKS fetch, or DB errors out, deny access (401/403/503)\u2014never call next().",
+      "Use a centralized global exception handler returning generic messages + correlation IDs to clients while logging full traces server-side.",
+      "Roll back multi-step DB transactions completely on any mid-operation exception so state never corrupts halfway.",
+      "Explicitly reject boundary inputs: null/undefined, NaN/Infinity, negative prices/quantities, and upstream timeouts."
+    ],
+    "donts": [
+      "Never write empty catch (e) {} blocks around authorization, crypto verification, or payment logic.",
+      "Never expose stack traces, SQL queries, internal file paths, or APP_DEBUG=true in production."
+    ]
+  },
+  {
+    "id": "KLY-DOS-001",
+    "title": "KLY-DOS-001 / KLY-RT-DOS \u2014 Rate Limiting, ReDoS & Application Resource Exhaustion",
+    "pack": "30-modules",
+    "category": "secure-coding",
+    "severity": "medium",
+    "status": "reference_pack",
+    "cwe": [
+      "CWE-1333",
+      "CWE-400",
+      "CWE-770",
+      "CWE-776"
+    ],
+    "owasp": [
+      "API4:2023",
+      "API6:2023"
+    ],
+    "dos": [
+      "Enforce distributed Redis-backed rate limits keyed by IP AND account/tenant ID (strictest on login, OTP/SMS, reset, and AI routes).",
+      "Cap JSON body sizes (express.json({ limit: '100kb' })), multipart uploads, array lengths, and pagination (?limit <= 100).",
+      "Eliminate catastrophic backtracking regexes (ReDoS) by using linear-time engines (RE2) or non-nested quantifiers.",
+      "Set explicit timeouts on every outbound HTTP request, SQL query, and media/PDF background worker.",
+      "Disable XML external entities (XXE) & entity expansion and cap uncompressed bytes/file counts on ZIP/TAR extraction."
+    ],
+    "donts": [
+      "Never allow ?limit=9999999 on list queries or unbounded batch arrays.",
+      "Never run regexes with nested quantifiers like (a+)+$ on untrusted user strings."
+    ]
+  },
+  {
+    "id": "KLY-HTTP-001",
+    "title": "KLY-HTTP-001 / KLY-RT-HTTP \u2014 HTTP Smuggling, Cache Poisoning, CORS & Browser",
+    "pack": "30-modules",
+    "category": "transport-and-headers",
+    "severity": "medium",
+    "status": "reference_pack",
+    "cwe": [
+      "CWE-1021",
+      "CWE-444",
+      "CWE-601",
+      "CWE-942"
+    ],
+    "owasp": [],
+    "dos": [
+      "Use end-to-end HTTP/2 between CDN/proxy and origin (or reject requests containing both Content-Length and Transfer-Encoding).",
+      "Never let unkeyed headers (X-Forwarded-Host, X-Original-URL) generate links in cached responses, and send Cache-Control: private, no-store on authenticated routes.",
+      "Validate CORS Origin against an exact allowlist before echoing Access-Control-Allow-Origin with Access-Control-Allow-Credentials: true.",
+      "Check event.origin strictly inside every window.addEventListener('message', ...) handler and set CSP frame-ancestors 'none' against Clickjacking.",
+      "Restrict login/logout redirect params (?next=) strictly to relative paths starting with a single / (blocking //evil.com and https://)."
+    ],
+    "donts": [
+      "Never reflect arbitrary req.headers.origin with credentials: true or allow Origin: null.",
+      "Never pass unvalidated query strings directly to res.redirect(req.query.returnUrl)."
+    ]
+  },
+  {
+    "id": "KLY-API-002",
+    "title": "KLY-API-002 / KLY-RT-WS \u2014 Modern Protocols: GraphQL, WebSockets, gRPC, WebRTC &",
+    "pack": "30-modules",
+    "category": "transport-and-headers",
+    "severity": "medium",
+    "status": "reference_pack",
+    "cwe": [
+      "CWE-1385",
+      "CWE-345"
+    ],
+    "owasp": [],
+    "dos": [
+      "GraphQL: Disable introspection in production, enforce max query depth (<= 7), alias/batch caps, cost analysis, and resolver-level authz.",
+      "WebSockets: Validate Origin on the HTTP Upgrade handshake (blocks CSWSH), authenticate on connect, and re-check authz on sensitive frames.",
+      "Webhooks (Paystack/Stripe/GitHub): Verify HMAC-SHA256 on the exact raw byte buffer using timingSafeEqual AND",
+      "enforce a 5-minute timestamp window.",
+      "gRPC & WebRTC: Enforce TLS/mTLS + auth interceptors per RPC method, cap message sizes, and require DTLS-SRTP + authenticated TURN."
+    ],
+    "donts": [
+      "Never JSON.parse() and re-stringify a webhook body before verifying its HMAC signature.",
+      "Never allow an open WebSocket to keep accessing data after the user's session is revoked."
+    ]
+  },
+  {
+    "id": "KLY-MOB-001",
+    "title": "KLY-MOB-001 / KLY-MOB-NET \u2014 Mobile App Security (Android, iOS, React Native & Flutter)",
+    "pack": "30-modules",
+    "category": "transport-and-headers",
+    "severity": "medium",
+    "status": "reference_pack",
+    "cwe": [
+      "CWE-312",
+      "CWE-749",
+      "CWE-926"
+    ],
+    "owasp": [],
+    "dos": [
+      "Store tokens strictly in Android Keystore (EncryptedSharedPreferences) or iOS Keychain (kSecAttrAccessibleWhenUnlockedThisDeviceOnly)\u2014never plain SharedPreferences, SQLite, or AsyncStorage.",
+      "Disable cleartext HTTP (android:usesCleartextTraffic='false' / iOS ATS), require TLS 1.2+, and use SPKI public-key pinning (with backup pin) on sensitive financial APIs.",
+      "Set android:exported='false' on internal Activities, Services, Receivers, and ContentProviders; strictly validate Deep Link / Universal Link parameters.",
+      "Lock down WebViews: disable setAllowFileAccess / setAllowUniversalAccessFromFileURLs and restrict JS bridges to trusted HTTPS origins.",
+      "Ship release builds with debuggable='false', allowBackup='false', R8/ProGuard enabled, and Play Integrity / App Attest on sensitive flows."
+    ],
+    "donts": [
+      "Never embed backend secret keys or admin tokens inside mobile apps (trivially extracted via jadx/Frida).",
+      "Never rely solely on client-side root/jailbreak checks to enforce server-side business rules."
+    ]
+  },
+  {
+    "id": "KLY-CLOUD-001",
+    "title": "KLY-CLOUD-001 / KLY-K8S-001 \u2014 Cloud IAM, Docker Containers, Kubernetes & IaC Hardening",
+    "pack": "30-modules",
+    "category": "secure-coding",
+    "severity": "medium",
+    "status": "reference_pack",
+    "cwe": [
+      "CWE-250",
+      "CWE-732"
+    ],
+    "owasp": [],
+    "dos": [
+      "Run every container as non-root UID, drop all capabilities (cap_drop: [ALL]), set readOnlyRootFilesystem: true, and disable privilege escalation.",
+      "Use minimal distroless/Alpine base images pinned by SHA256 digest and scan images in CI before registry push.",
+      "Enforce strict Cloud IAM least privilege scoped to exact resource ARNs and use short-lived OIDC workload identity instead of static IAM keys.",
+      "Place databases, Redis, and internal services in private subnets with zero public IPs; block 0.0.0.0/0 on ports 22, 3306, 5432, and 6379.",
+      "Apply Kubernetes default-deny NetworkPolicies, Restricted Pod Security Standards, and KMS encryption at rest for Secrets."
+    ],
+    "donts": [
+      "Never run containers with --privileged, hostNetwork: true, hostPID: true, or mounted /var/run/docker.sock.",
+      "Never grant IAM Action: '*' on Resource: '*' or store Terraform .tfstate unencrypted in public buckets."
+    ]
+  },
+  {
+    "id": "KLY-AI-001",
+    "title": "KLY-AI-001 / KLY-RT-AGENT \u2014 AI, LLM & Agentic Application Security (2026 Edition)",
+    "pack": "30-modules",
+    "category": "authorization",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [],
+    "owasp": [],
+    "dos": [
+      "Enforce Least Agency & Managed Non-Human Identities (LLM03 / ASI02 / ASI03): give each agent its own scoped identity aligned to the calling user's permissions, and require explicit Human-in-the-Loop (HITL) approval for destructive, financial, or external actions.",
+      "Enforce tenant/user ACLs INSIDE vector/RAG retrieval queries before passing chunks to the model (LLM09)\u2014never rely on prompt text to hide cross-tenant docs.",
+      "Never trust model output (LLM10): validate all tool-call arguments with strict schemas, parameterize SQL, sanitize HTML, and disable auto-rendered Markdown images (blocks data exfil via image URLs).",
+      "Run agent-generated code exclusively inside ephemeral, non-root, network-isolated sandboxes with CPU/RAM/time caps (ASI05).",
+      "Keep secrets and authorization logic strictly outside system prompts (LLM08 Hidden Context Exposure) and enforce per-identity token/cost quotas (LLM06)."
+    ],
+    "donts": [
+      "Never grant autonomous agents shared admin credentials, raw host shell access, or unrestricted database write access.",
+      "Never allow untrusted web pages, emails, or uploaded PDFs to silently trigger privileged MCP tool calls (Indirect Prompt Injection -> ASI01/ASI02)."
+    ]
+  },
+  {
+    "id": "KLY-TENANT-001",
+    "title": "KLY-TENANT-001 / KLY-RT-TENANT \u2014 Multi-Tenant SaaS, NoSQL & Cache Isolation",
+    "pack": "30-modules",
+    "category": "authorization",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [
+      "CWE-284",
+      "CWE-943"
+    ],
+    "owasp": [
+      "A06:2025"
+    ],
+    "dos": [
+      "Enforce PostgreSQL Row-Level Security (RLS) with FORCE ROW LEVEL SECURITY tied to per-transaction SET LOCAL app.current_tenant_id.",
+      "Namespace every Redis/Memcached key, S3 prefix, and search index by verified tenant_id (tenant:{tid}:user:{uid}:profile).",
+      "Block MongoDB NoSQL operator injection by enforcing primitive string/number validation (reject objects containing $ne, $gt, $regex, $where) and disabling $where.",
+      "Attach explicit tenant_id metadata to every queued job (BullMQ, Laravel Queues, Celery) and reset worker context between jobs.",
+      "Require Redis AUTH/ACL + TLS and bind Redis/MongoDB strictly to private loopback/VPC networks."
+    ],
+    "donts": [
+      "Never pass raw req.body objects into MongoDB findOne({ email: req.body.email, password: req.body.password }).",
+      "Never use global unscoped cache keys like cache.get('dashboard_stats') in multi-tenant apps."
+    ]
+  },
+  {
+    "id": "KLY-MEM-001",
+    "title": "KLY-MEM-001 / KLY-BIN-001 \u2014 Native Memory Safety & Binary Hardening (C/C++/FFI)",
+    "pack": "30-modules",
+    "category": "secure-coding",
+    "severity": "medium",
+    "status": "reference_pack",
+    "cwe": [
+      "CWE-119",
+      "CWE-125",
+      "CWE-190",
+      "CWE-416",
+      "CWE-476",
+      "CWE-787"
+    ],
+    "owasp": [],
+    "dos": [
+      "Prefer memory-safe languages (Rust, Go, managed runtimes) for new parsers, crypto routines, and network daemons.",
+      "Compile C/C++ binaries with full hardening: -fstack-protector-strong, -D_FORTIFY_SOURCE=3, -fPIE -pie, -Wl,-z,relro,-z,now (Full RELRO), and -Werror=format-security.",
+      "Run AddressSanitizer (ASan), UndefinedBehaviorSanitizer (UBSan), and continuous fuzzing (libFuzzer/AFL++) on parsers handling untrusted data.",
+      "Sandbox native media/PDF helpers (FFmpeg, ImageMagick, Ghostscript, Poppler) inside unprivileged seccomp/container workers.",
+      "Replace unsafe C APIs (gets, strcpy, strcat, sprintf) with bounds-checked alternatives and verify integer overflow before malloc()."
+    ],
+    "donts": [
+      "Never use gets(), strcpy(), sprintf(), or unchecked memcpy() on untrusted lengths.",
+      "Never reuse pointers after free() (null them immediately) or pass user strings as printf() format arguments."
+    ]
+  },
+  {
+    "id": "KLY-BIZ-001",
+    "title": "KLY-BIZ-001 / KLY-RT-BOT \u2014 Business Logic Flaws, Anti-Bot & Automated Fraud Defense",
+    "pack": "30-modules",
+    "category": "rate-limiting",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [
+      "CWE-840",
+      "CWE-841"
+    ],
+    "owasp": [
+      "A06:2025",
+      "API6:2023"
+    ],
+    "dos": [
+      "Enforce multi-step workflow state machines strictly on the server (verify Step 1 & Step 2 completed before accepting Step 3 submission).",
+      "Recompute all prices, taxes, shipping, discounts, and currency conversions strictly on the server from authoritative DB records\u2014ignore client-sent totals.",
+      "Protect login, signup, checkout, and coupon flows against bots/credential stuffing using risk-based challenges (Turnstile/WebAuthn), velocity checks, and breached-password screening.",
+      "Enforce strict domain invariants: positive integer quantities, maximum cart totals, single-use referral rules, and velocity caps on SMS/carding attempts."
+    ],
+    "donts": [
+      "Never trust client-submitted unit_price, discount_amount, exam_score, or payment_status fields in checkout or CBT exam submissions.",
+      "Never reveal whether an email/phone exists via distinct error messages or response timing on login/reset routes (blocks Account Enumeration)."
+    ]
+  },
+  {
+    "id": "KLY-DNS-001",
+    "title": "KLY-DNS-001 / KLY-EDGE-001 \u2014 DNS Security, Email Auth (SPF/DKIM/DMARC), Subdomain",
+    "pack": "30-modules",
+    "category": "transport-and-headers",
+    "severity": "medium",
+    "status": "reference_pack",
+    "cwe": [],
+    "owasp": [],
+    "dos": [
+      "Audit DNS weekly and delete dangling CNAME/A records pointing to decommissioned cloud hosts (Vercel, GitHub Pages, S3, Azure, Heroku) to stop Subdomain Takeover.",
+      "Publish strict Email Authentication on every domain (including parked/non-sending domains): SPF (-all), 2048-bit DKIM, and DMARC (p=reject with RUA reporting), plus MTA-STS.",
+      "Lock origin web servers (Nginx/firewall) so HTTP/HTTPS traffic is accepted ONLY from Cloudflare/CDN IP ranges + Authenticated Origin Pulls (mTLS) so attackers cannot bypass your WAF.",
+      "Enable DNSSEC and publish CAA DNS records restricting which Certificate Authorities (e.g., letsencrypt.org) may issue TLS certs for your domain."
+    ],
+    "donts": [
+      "Never set cookies with Domain=.example.com when untrusted third-party/SaaS subdomains exist (allows cookie tossing/session hijacking).",
+      "Never expose your origin server's direct IP in MX/SPF records or unproxied subdomains like dev.example.com."
+    ]
+  },
+  {
+    "id": "KLY-DESK-001",
+    "title": "KLY-DESK-001 / KLY-PWA-001 \u2014 Desktop (Electron/Tauri), Browser Extensions & Offline-First",
+    "pack": "30-modules",
+    "category": "authorization",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [
+      "CWE-284",
+      "CWE-922",
+      "CWE-94"
+    ],
+    "owasp": [],
+    "dos": [
+      "Electron: Always set nodeIntegration: false, contextIsolation: true, sandbox: true, and webSecurity: true on every BrowserWindow.",
+      "Electron IPC: Expose strictly minimal, argument-validated APIs via contextBridge.exposeInMainWorld(), validate senderFrame.url in ipcMain handlers, and block shell.openExternal() on non-https URLs.",
+      "Browser Extensions (Manifest V3): Request minimal host_permissions, avoid <all_urls> unless essential, never eval remote code, and isolate content-script messages.",
+      "Offline-First PWAs: Never cache authenticated API responses in shared Service Worker caches without clearing Cache Storage + IndexedDB completely on logout, and never trust offline client timestamps/scores without server verification on sync."
+    ],
+    "donts": [
+      "Never expose raw ipcRenderer, fs, or child_process through Electron preload scripts.",
+      "Never store unencrypted secrets or long-lived session tokens in IndexedDB/localStorage on shared/kiosk devices."
+    ]
+  },
+  {
+    "id": "KLY-SERV-001",
+    "title": "KLY-SERV-001 / KLY-RT-INV \u2014 Serverless, Edge Functions, Event Queues & API Inventory",
+    "pack": "30-modules",
+    "category": "authorization",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [
+      "CWE-20",
+      "CWE-250"
+    ],
+    "owasp": [],
+    "dos": [
+      "Grant each serverless function its own minimal IAM role (single-purpose least privilege)\u2014never share one wildcard execution role across all Lambdas.",
+      "Validate non-HTTP event payloads (S3 object keys, SQS/SNS messages, Pub/Sub, DB triggers) with the exact same rigor as HTTP input (blocks Event Injection).",
+      "Never persist user-specific data in global module variables or /tmp across invocations (warm container reuse leaks data between requests).",
+      "Treat responses from third-party APIs (API10) as untrusted input: enforce strict schema validation, timeouts, circuit breakers, and output encoding.",
+      "Maintain an OpenAPI/Swagger catalog as the single source of truth, retire deprecated v1/beta routes, and block unauthenticated access to /docs or /swagger in production."
+    ],
+    "donts": [
+      "Never leave old staging/beta API versions running against the production database without auth or patches.",
+      "Never trust third-party webhook/API JSON strings directly inside SQL queries, HTML templates, or redirect URLs."
+    ]
+  },
+  {
+    "id": "KLY-DEVSEC-001",
+    "title": "KLY-DEVSEC-001 / KLY-GATE-001 \u2014 MEDIUM-HIGH",
+    "pack": "30-modules",
+    "category": "authorization",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [],
+    "owasp": [
+      "A06:2025"
+    ],
+    "dos": [
+      "Run a 30-minute STRIDE threat model (Spoofing, Tampering, Repudiation, Info Disclosure, DoS, Elevation of Privilege) before building auth, payments, file uploads, or AI agents.",
+      "Enforce fast, deterministic CI security gates on every Pull Request: (1) Pre-commit/CI Secret Scan (Klyvex CodeGuard), (2) SAST/AST sink scan, (3) Dependency SCA/OSV, (4) Dockerfile/IaC scan.",
+      "Select an explicit OWASP ASVS 5.0 target level by risk: L1 (baseline hygiene), L2 (most apps handling PII/payments), L3 (high-assurance fintech/health/infra).",
+      "Write automated security regression tests (BOLA cross-user tests, CSRF tests, rate-limit tests) directly inside your Jest/PHPUnit/Pytest suite.",
+      "Define clear vulnerability fix SLAs: Critical/KEV <= 48h, High <= 7d, Medium <= 30d."
+    ],
+    "donts": [
+      "Never treat a single annual black-box pentest as a substitute for continuous PR-level security gates and unit tests.",
+      "Never allow noisy, high-false-positive linters to train developers to ignore security warnings\u2014prioritize deterministic, high-signal rules."
+    ]
+  },
+  {
+    "id": "KLY-IR-001",
+    "title": "KLY-IR-001 / KLY-RT-CONTAIN \u2014 Incident Response Playbooks, Containment & Privacy",
+    "pack": "30-modules",
+    "category": "transport-and-headers",
+    "severity": "medium",
+    "status": "reference_pack",
+    "cwe": [],
+    "owasp": [],
+    "dos": [
+      "0\u201315 Min (Triage & Preserve): Snapshot affected logs, container state, and Klyvex Shield Runtime timelines BEFORE rebooting or wiping hosts (preserves forensic evidence).",
+      "15\u201345 Min (Contain): Revoke compromised API keys/JWT signing keys, force-invalidate active user/admin sessions, block attacker IPs/ASNs at WAF, and isolate compromised hosts/accounts.",
+      "45\u201360 Min (Scope): Identify root cause CVE/flaw, determine exact data tables/records accessed, and open an immutable incident log with UTC timestamps.",
+      "Eradicate & Recover: Patch root cause, rotate ALL potentially exposed secrets (DB, KMS, OAuth, webhooks, SFTP), restore from verified immutable offline backups, and monitor closely for re-entry.",
+      "Privacy & Legal Compliance: Assess reportable personal data impact immediately\u2014both Nigeria's NDPA (NDPC) and EU GDPR mandate supervisory notification within 72 hours of becoming aware of high-risk breaches, plus clear user notification."
+    ],
+    "donts": [
+      "Never silently delete logs, hide a confirmed customer data breach, or wipe a compromised server before capturing forensic timelines.",
+      "Never assume rotating only one password fixes a breach if session cookies, refresh tokens, or CI secrets were also exposed."
+    ]
+  },
+  {
+    "id": "KLY-ASVS-001",
+    "title": "V1 Encoding and Sanitization",
+    "pack": "asvs",
+    "category": "sql-injection",
+    "severity": "critical",
+    "status": "reference_pack",
+    "cwe": [],
+    "owasp": [],
+    "dos": [
+      "1.1.1: Verify that input is decoded or unescaped into a canonical form only once, it is only decoded when encoded data in that form is expected, and that this is done before processing the input further, for example it is not performed after input validation or sanitization.",
+      "1.1.2: Verify that the application performs output encoding and escaping either as a final step before being used by the interpreter for which it is intended or by the interpreter itself.",
+      "1.2.1: Verify that output encoding for an HTTP response, HTML document, or XML document is relevant for the context required, such as encoding the relevant characters for HTML elements, HTML attributes, HTML comments, CSS, or HTTP header fields, to avoid changing the message or document structure.",
+      "1.2.2: Verify that when dynamically building URLs, untrusted data is encoded according to its context (e.g., URL encoding or base64url encoding for query or path parameters). Ensure that only safe URL protocols are permitted (e.g., disallow javascript: or data:).",
+      "1.2.3: Verify that output encoding or escaping is used when dynamically building JavaScript content (including JSON), to avoid changing the message or document structure (to avoid JavaScript and JSON injection).",
+      "1.2.4: Verify that data selection or database queries (e.g., SQL, HQL, NoSQL, Cypher) use parameterized queries, ORMs, entity frameworks, or are otherwise protected from SQL Injection and other database injection attacks. This is also relevant when writing stored procedures.",
+      "1.2.5: Verify that the application protects against OS command injection and that operating system calls use parameterized OS queries or use contextual command line output encoding.",
+      "1.2.6: Verify that the application protects against LDAP injection vulnerabilities, or that specific security controls to prevent LDAP injection have been implemented.",
+      "1.2.7: Verify that the application is protected against XPath injection attacks by using query parameterization or precompiled queries.",
+      "1.2.8: Verify that LaTeX processors are configured securely (such as not using the \u201c\u2013 shell\u2011escape\u201dflag) and an allowlist of commands is used to prevent LaTeX injection attacks.",
+      "1.2.9: Verify that the application escapes special characters in regular expressions (typically using a backslash) to prevent them from being misinterpreted as metacharacters.",
+      "1.2.10: Verify that the application is protected against CSV and Formula Injection. The application must follow the escaping rules defined in RFC 4180 sections 2.6 and 2.7 when exporting CSV content. Additionally, when exporting to CSV or other spreadsheet formats (such as XLS, XLSX, or ODF), special characters (includ",
+      "1.3.1: Verify that all untrusted HTML input from WYSIWYG editors or similar is sanitized using a well\u2011known and secure HTML sanitization library or framework feature.",
+      "1.3.2: Verify that the application avoids the use of eval() or other dynamic code execution features such as Spring Expression Language (SpEL). Where there is no alternative, any user input being included must be sanitized before being executed.",
+      "1.3.3: Verify that data being passed to a potentially dangerous context is sanitized beforehand to enforce safety measures, such as only allowing characters which are safe for this context and trimming input which is too long.",
+      "1.3.4: Verify that user\u2011supplied Scalable Vector Graphics (SVG) scriptable content is validated or sanitized to contain only tags and attributes (such as draw graphics) that are safe for the application, e.g., do not contain scripts and foreignObject.",
+      "1.3.5: Verify that the application sanitizes or disables user\u2011supplied scriptable or expression template language content, such as Markdown, CSS or XSL stylesheets, BBCode, or similar.",
+      "1.3.6: Verify that the application protects against Server\u2011side Request Forgery (SSRF) attacks, by validating untrusted data against an allowlist of protocols, domains, paths and ports and sanitizing potentially dangerous characters before using the data to call another service.",
+      "1.3.7: Verify that the application protects against template injection attacks by not allowing templates to be built based on untrusted input. Where there is no alternative, any untrusted input being included dynamically during template creation must be sanitized or strictly validated.",
+      "1.3.8: Verify that the application appropriately sanitizes untrusted input before use in Java Naming and Directory Interface (JNDI) queries and that JNDI is configured securely to prevent JNDI injection attacks.",
+      "1.3.9: Verify that the application sanitizes content before it is sent to memcache to prevent injection attacks.",
+      "1.3.10: Verify that format strings which might resolve in an unexpected or malicious way when used are sanitized before being processed.",
+      "1.3.11: Verify that the application sanitizes user input before passing to mail systems to protect against SMTP or IMAP injection.",
+      "1.3.12: Verify that regular expressions are free from elements causing exponential backtracking, and ensure untrusted input is sanitized to mitigate ReDoS or Runaway Regex attacks.",
+      "1.4.1: Verify that the application uses memory\u2011safe string, safer memory copy and pointer arithmetic to detect or prevent stack, buffer, or heap overflows.",
+      "1.4.2: Verify that sign, range, and input validation techniques are used to prevent integer overflows.",
+      "1.4.3: Verify that dynamically allocated memory and resources are released, and that references or pointers to freed memory are removed or set to null to prevent dangling pointers and use\u2011after\u2011free vulnerabilities.",
+      "1.5.1: Verify that the application configures XML parsers to use a restrictive configuration and that unsafe features such as resolving external entities are disabled to prevent XML eXternal Entity (XXE) attacks.",
+      "1.5.2: Verify that deserialization of untrusted data enforces safe input handling, such as using an allowlist of object types or restricting client\u2011defined object types, to prevent deserialization attacks. Deserialization mechanisms that are explicitly defined as insecure must not be used with untrusted input.",
+      "1.5.3: Verify that different parsers used in the application for the same data type (e.g., JSON parsers, XML parsers, URL parsers), perform parsing in a consistent way and use the same character encoding mechanism to avoid issues such as JSON Interoperability vulnerabilities or different URI or file parsing behavior be"
+    ],
+    "donts": []
+  },
+  {
+    "id": "KLY-ASVS-002",
+    "title": "V2 Validation and Business Logic",
+    "pack": "asvs",
+    "category": "secure-coding",
+    "severity": "medium",
+    "status": "reference_pack",
+    "cwe": [],
+    "owasp": [],
+    "dos": [
+      "2.1.1: Verify that the application\u2019s documentation defines input validation rules for how to check the validity of data items against an expected structure. This could be common data formats such as credit card numbers, email addresses, telephone numbers, or it could be an internal data format.",
+      "2.1.2: Verify that the application\u2019s documentation defines how to validate the logical and contextual consistency of combined data items, such as checking that suburb and ZIP code match.",
+      "2.1.3: Verify that expectations for business logic limits and validations are documented, including both per\u2011user and globally across the application.",
+      "2.2.1: Verify that input is validated to enforce business or functional expectations for that input. This should either use positive validation against an allow list of values, patterns, and ranges, or be based on comparing the input to an expected structure and logical limits according to predefined rules. For L1, thi",
+      "2.2.2: Verify that the application is designed to enforce input validation at a trusted service layer. While client\u2011side validation improves usability and should be encouraged, it must not be relied upon as a security control.",
+      "2.2.3: Verify that the application ensures that combinations of related data items are reasonable according to the pre\u2011defined rules.",
+      "2.3.1: Verify that the application will only process business logic flows for the same user in the expected sequential step order and without skipping steps.",
+      "2.3.2: Verify that business logic limits are implemented per the application\u2019s documentation to avoid business logic flaws being exploited.",
+      "2.3.3: Verify that transactions are being used at the business logic level such that either a business logic operation succeeds in its entirety or it is rolled back to the previous correct state.",
+      "2.3.4: Verify that business logic level locking mechanisms are used to ensure that limited quantity resources (such as theater seats or delivery slots) cannot be double\u2011booked by manipulating the application\u2019s logic.",
+      "2.3.5: Verify that high\u2011value business logic flows require multi\u2011user approval to prevent unauthorized or accidental actions. This could include but is not limited to large monetary transfers, contract approvals, access to classified information, or safety overrides in manufacturing.",
+      "2.4.1: Verify that anti\u2011automation controls are in place to protect against excessive calls to application functions that could lead to data exfiltration, garbage\u2011data creation, quota exhaustion, rate\u2011limit breaches, denial\u2011of\u2011service, or overuse of costly resources.",
+      "2.4.2: Verify that business logic flows require realistic human timing, preventing excessively rapid transaction submissions."
+    ],
+    "donts": []
+  },
+  {
+    "id": "KLY-ASVS-003",
+    "title": "V3 Web Frontend Security",
+    "pack": "asvs",
+    "category": "authorization",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [],
+    "owasp": [],
+    "dos": [
+      "3.1.1: Verify that application documentation states the expected security features that browsers using the application must support (such as HTTPS, HTTP Strict Transport Security (HSTS), Content Security Policy (CSP), and other relevant HTTP security mechanisms). It must also define how the application must behave when",
+      "3.2.1: Verify that security controls are in place to prevent browsers from rendering content or functionality in HTTP responses in an incorrect context (e.g., when an API, a user\u2011uploaded file or other resource is requested directly). Possible controls could include: not serving the content unless HTTP request header f",
+      "3.2.2: Verify that content intended to be displayed as text, rather than rendered as HTML, is handled using safe rendering functions (such as createTextNode or textContent) to prevent unintended execution of content such as HTML or JavaScript.",
+      "3.2.3: Verify that the application avoids DOM clobbering when using client\u2011side JavaScript by employing explicit variable declarations, performing strict type checking, avoiding storing global variables on the document object, and implementing namespace isolation.",
+      "3.3.1: Verify that cookies have the \u2018Secure\u2019attribute set, and if the \u2019__Host\u2011\u2019prefix is not used for the cookie name, the \u2019__Secure\u2011\u2019prefix must be used for the cookie name.",
+      "3.3.2: Verify that each cookie\u2019s \u2018SameSite\u2019attribute value is set according to the purpose of the cookie, to limit exposure to user interface redress attacks and browser\u2011based request forgery attacks, commonly known as cross\u2011site request forgery (CSRF).",
+      "3.3.3: Verify that cookies have the \u2019__Host\u2011\u2019prefix for the cookie name unless they are explicitly designed to be shared with other hosts.",
+      "3.3.4: Verify that if the value of a cookie is not meant to be accessible to client\u2011side scripts (such as a session token), the cookie must have the \u2018HttpOnly\u2019 attribute set and the same value (e. g. session token) must only be transferred to the client via the \u2018Set\u2011Cookie\u2019header field.",
+      "3.3.5: Verify that when the application writes a cookie, the cookie name and value length combined are not over 4096 bytes. Overly large cookies will not be stored by the browser and therefore not sent with requests, preventing the user from using application functionality which relies on that cookie.",
+      "3.4.1: Verify that a Strict\u2011Transport\u2011Security header field is included on all responses to enforce an HTTP Strict Transport Security (HSTS) policy. A maximum age of at least 1 year must be defined, and for L2 and up, the policy must apply to all subdomains as well.",
+      "3.4.2: Verify that the Cross\u2011Origin Resource Sharing (CORS) Access\u2011Control\u2011Allow\u2011Origin header field is a fixed value by the application, or if the Origin HTTP request header field value is used, it is validated against an allowlist of trusted origins. When \u2019Access\u2011Control\u2011Allow\u2011Origin: *\u2019needs to be used, verify that ",
+      "3.4.3: Verify that HTTP responses include a Content\u2011Security\u2011Policy response header field which defines directives to ensure the browser only loads and executes trusted content or resources, in order to limit execution of malicious JavaScript. As a minimum, a global policy must be used which includes the directives obj",
+      "3.4.4: Verify that all HTTP responses contain an \u2018X\u2011Content\u2011Type\u2011Options: nosniff\u2019 header field. This instructs browsers not to use content sniffing and MIME type guessing for the given response, and to require the response\u2019s Content\u2011Type header field value to match the destination resource. For example, the response t",
+      "3.4.5: Verify that the application sets a referrer policy to prevent leakage of technically sensitive data to third\u2011party services via the \u2018Referer\u2019HTTP request header field. This can be done using the Referrer\u2011Policy HTTP response header field or via HTML element attributes. Sensitive data could include path and query",
+      "3.4.6: Verify that the web application uses the frame\u2011ancestors directive of the Content\u2011Security\u2011Policy header field for every HTTP response to ensure that it cannot be embedded by default and that embedding of specific resources is allowed only when necessary. Note that the X\u2011Frame\u2011Options header field, although supp",
+      "3.4.7: Verify that the Content\u2011Security\u2011Policy header field specifies a location to report violations.",
+      "3.4.8: Verify that all HTTP responses that initiate a document rendering (such as responses with Content\u2011Type text/html), include the Cross\u2011Origin\u2011Opener\u2011Policy header field with the same\u2011origin directive or the same\u2011origin\u2011allow\u2011popups directive as required. This prevents attacks that abuse shared access to Window obj",
+      "3.5.1: Verify that, if the application does not rely on the CORS preflight mechanism to prevent disallowed cross\u2011origin requests to use sensitive functionality, these requests are validated to ensure they originate from the application itself. This may be done by using and validating anti\u2011forgery tokens or requiring ex",
+      "3.5.2: Verify that, if the application relies on the CORS preflight mechanism to prevent disallowed cross\u2011origin use of sensitive functionality, it is not possible to call the functionality with a request which does not trigger a CORS\u2011preflight request. This may require checking the values of the \u2018Origin\u2019 and \u2018Content\u2011",
+      "3.5.3: Verify that HTTP requests to sensitive functionality use appropriate HTTP methods such as POST, PUT, PATCH, or DELETE, and not methods defined by the HTTP specification as \u201csafe\u201dsuch as HEAD, OPTIONS, or GET. Alternatively, strict validation of the Sec\u2011Fetch\u2011* request header fields can be used to ensure that the",
+      "3.5.4: Verify that separate applications are hosted on different hostnames to leverage the restrictions provided by same\u2011origin policy, including how documents or scripts loaded by one origin can interact with resources from another origin and hostname\u2011based restrictions on cookies.",
+      "3.5.5: Verify that messages received by the postMessage interface are discarded if the origin of the message is not trusted, or if the syntax of the message is invalid.",
+      "3.5.6: Verify that JSONP functionality is not enabled anywhere across the application to avoid Cross\u2011Site Script Inclusion (XSSI) attacks.",
+      "3.5.7: Verify that data requiring authorization is not included in script resource responses, like JavaScript files, to prevent Cross\u2011Site Script Inclusion (XSSI) attacks.",
+      "3.5.8: Verify that authenticated resources (such as images, videos, scripts, and other documents) can be loaded or embedded on behalf of the user only when intended. This can be accomplished by strict validation of the Sec\u2011Fetch\u2011* HTTP request header fields to ensure that the request did not originate from an inappropr",
+      "3.6.1: Verify that client\u2011side assets, such as JavaScript libraries, CSS, or web fonts, are only hosted externally (e.g., on a Content Delivery Network) if the resource is static and versioned and Subresource Integrity (SRI) is used to validate the integrity of the asset. If this is not possible, there should be a docu",
+      "3.7.1: Verify that the application only uses client\u2011side technologies which are still supported and considered secure. Examples of technologies which do not meet this requirement include NSAPI plugins, Flash, Shockwave, ActiveX, Silverlight, NACL, or client\u2011side Java applets.",
+      "3.7.2: Verify that the application will only automatically redirect the user to a different hostname or domain (which is not controlled by the application) where the destination appears on an allowlist.",
+      "3.7.3: Verify that the application shows a notification when the user is being redirected to a URL outside of the application\u2019s control, with an option to cancel the navigation.",
+      "3.7.4: Verify that the application\u2019s top\u2011level domain (e.g., site.tld) is added to the public preload list for HTTP Strict Transport Security (HSTS). This ensures that the use of TLS for the application is built directly into the main browsers, rather than relying only on the Strict\u2011Transport\u2011Security response header f"
+    ],
+    "donts": []
+  },
+  {
+    "id": "KLY-ASVS-004",
+    "title": "V4 API and Web Service",
+    "pack": "asvs",
+    "category": "authorization",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [],
+    "owasp": [],
+    "dos": [
+      "4.1.1: Verify that every HTTP response with a message body contains a Content\u2011Type header field that matches the actual content of the response, including the charset parameter to specify safe character encoding (e.g., UTF\u20118, ISO\u20118859\u20111) according to IANA Media Types, such as \u201ctext/\u201d, \u201c/+xml\u201d and \u201c/xml\u201d.",
+      "4.1.2: Verify that only user\u2011facing endpoints (intended for manual web\u2011browser access) automatically redirect from HTTP to HTTPS, while other services or endpoints do not implement transparent redirects. This is to avoid a situation where a client is erroneously sending unencrypted HTTP requests, but since the requests",
+      "4.1.3: Verify that any HTTP header field used by the application and set by an intermediary layer, such as a load balancer, a web proxy, or a backend\u2011for\u2011frontend service, cannot be overridden by the end\u2011user. Example headers might include X\u2011Real\u2011IP, X\u2011Forwarded\u2011*, or X\u2011User\u2011ID.",
+      "4.1.4: Verify that only HTTP methods that are explicitly supported by the application or its API (including OPTIONS during preflight requests) can be used and that unused methods are blocked.",
+      "4.1.5: Verify that per\u2011message digital signatures are used to provide additional assurance on top of transport protections for requests or transactions which are highly sensitive or which traverse a number of systems.",
+      "4.2.1: Verify that all application components (including load balancers, firewalls, and application servers) determine boundaries of incoming HTTP messages using the appropriate mechanism for the HTTP version to prevent HTTP request smuggling. In HTTP/1.x, if a Transfer\u2011Encoding header field is present, the Content\u2011Len",
+      "4.2.2: Verify that when generating HTTP messages, the Content\u2011Length header field does not conflict with the length of the content as determined by the framing of the HTTP protocol, in order to prevent request smuggling attacks.",
+      "4.2.3: Verify that the application does not send nor accept HTTP/2 or HTTP/3 messages with connection\u2011specific header fields such as Transfer\u2011Encoding to prevent response splitting and header injection attacks.",
+      "4.2.4: Verify that the application only accepts HTTP/2 and HTTP/3 requests where the header fields and values do not contain any CR (\\r), LF (\\n), or CRLF (\\r\\n) sequences, to prevent header injection attacks.",
+      "4.2.5: Verify that, if the application (backend or frontend) builds and sends requests, it uses validation, sanitization, or other mechanisms to avoid creating URIs (such as for API calls) or HTTP request header fields (such as Authorization or Cookie), which are too long to be accepted by the receiving component. This",
+      "4.3.1: Verify that a query allowlist, depth limiting, amount limiting, or query cost analysis is used to prevent GraphQL or data layer expression Denial of Service (DoS) as a result of expensive, nested queries.",
+      "4.3.2: Verify that GraphQL introspection queries are disabled in the production environment unless the GraphQL API is meant to be used by other parties.",
+      "4.4.1: Verify that WebSocket over TLS (WSS) is used for all WebSocket connections.",
+      "4.4.2: Verify that, during the initial HTTP WebSocket handshake, the Origin header field is checked against a list of origins allowed for the application.",
+      "4.4.3: Verify that, if the application\u2019s standard session management cannot be used, dedicated tokens are being used for this, which comply with the relevant Session Management security requirements.",
+      "4.4.4: Verify that dedicated WebSocket session management tokens are initially obtained or validated through the previously authenticated HTTPS session when transitioning an existing HTTPS session to a WebSocket channel."
+    ],
+    "donts": []
+  },
+  {
+    "id": "KLY-ASVS-005",
+    "title": "V5 File Handling",
+    "pack": "asvs",
+    "category": "file-handling",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [],
+    "owasp": [],
+    "dos": [
+      "5.1.1: Verify that the documentation defines the permitted file types, expected file extensions, and maximum size (including unpacked size) for each upload feature. Additionally, ensure that the documentation specifies how files are made safe for end\u2011users to download and process, such as how the application behaves wh",
+      "5.2.1: Verify that the application will only accept files of a size which it can process without causing a loss of performance or a denial of service attack.",
+      "5.2.2: Verify that when the application accepts a file, either on its own or within an archive such as a zip file, it checks if the file extension matches an expected file extension and validates that the contents correspond to the type represented by the extension. This includes, but is not limited to, checking the in",
+      "5.2.3: Verify that the application checks compressed files (e.g., zip, gz, docx, odt) against maximum allowed uncompressed size and against maximum number of files before uncompressing the file.",
+      "5.2.4: Verify that a file size quota and maximum number of files per user are enforced to ensure that a single user cannot fill up the storage with too many files, or excessively large files.",
+      "5.2.5: Verify that the application does not allow uploading compressed files containing symlinks unless this is specifically required (in which case it will be necessary to enforce an allowlist of the files that can be symlinked to).",
+      "5.2.6: Verify that the application rejects uploaded images with a pixel size larger than the maximum allowed, to prevent pixel flood attacks.",
+      "5.3.1: Verify that files uploaded or generated by untrusted input and stored in a public folder, are not executed as server\u2011side program code when accessed directly with an HTTP request.",
+      "5.3.2: Verify that when the application creates file paths for file operations, instead of user\u2011submitted filenames, it uses internally generated or trusted data, or if user\u2011submitted filenames or file metadata must be used, strict validation and sanitization must be applied. This is to protect against path traversal, ",
+      "5.3.3: Verify that server\u2011side file processing, such as file decompression, ignores user\u2011provided path information to prevent vulnerabilities such as zip slip.",
+      "5.4.1: Verify that the application validates or ignores user\u2011submitted filenames, including in a JSON, JSONP, or URL parameter and specifies a filename in the Content\u2011Disposition header field in the response.",
+      "5.4.2: Verify that file names served (e.g., in HTTP response header fields or email attachments) are encoded or sanitized (e.g., following RFC 6266) to preserve document structure and prevent injection attacks.",
+      "5.4.3: Verify that files obtained from untrusted sources are scanned by antivirus scanners to prevent serving of known malicious content.",
+      "5.2.3: of NIST\u2019s Guidance."
+    ],
+    "donts": []
+  },
+  {
+    "id": "KLY-ASVS-006",
+    "title": "V6 Authentication",
+    "pack": "asvs",
+    "category": "rate-limiting",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [],
+    "owasp": [],
+    "dos": [
+      "6.1.1: Verify that application documentation defines how controls such as rate limiting, anti\u2011automation, and adaptive response, are used to defend against attacks such as credential stuffing and password brute force. The documentation must make clear how these controls are configured and prevent malicious account lock",
+      "6.1.2: Verify that a list of context\u2011specific words is documented in order to prevent their use in passwords. The list could include permutations of organization names, product names, system identifiers, project codenames, department or role names, and similar.",
+      "6.1.3: Verify that, if the application includes multiple authentication pathways, these are all documented together with the security controls and authentication strength which must be consistently enforced across them.",
+      "6.2.1: Verify that user set passwords are at least 8 characters in length although a minimum of 15 characters is strongly recommended.",
+      "6.2.2: Verify that users can change their password.",
+      "6.2.3: Verify that password change functionality requires the user\u2019s current and new password.",
+      "6.2.4: Verify that passwords submitted during account registration or password change are checked against an available set of, at least, the top 3000 passwords which match the application\u2019s password policy, e.g. minimum length.",
+      "6.2.5: Verify that passwords of any composition can be used, without rules limiting the type of characters permitted. There must be no requirement for a minimum number of upper or lower case characters, numbers, or special characters.",
+      "6.2.6: Verify that password input fields use type=password to mask the entry. Applications may allow the user to temporarily view the entire masked password, or the last typed character of the password.",
+      "6.2.7: Verify that \u201cpaste\u201dfunctionality, browser password helpers, and external password managers are permitted.",
+      "6.2.8: Verify that the application verifies the user\u2019s password exactly as received from the user, without any modifications such as truncation or case transformation.",
+      "6.2.9: Verify that passwords of at least 64 characters are permitted.",
+      "6.2.10: Verify that a user\u2019s password stays valid until it is discovered to be compromised or the user rotates it. The application must not require periodic credential rotation.",
+      "6.2.11: Verify that the documented list of context specific words is used to prevent easy to guess passwords being created.",
+      "6.2.12: Verify that passwords submitted during account registration or password changes are checked against a set of breached passwords.",
+      "6.3.1: Verify that controls to prevent attacks such as credential stuffing and password brute force are implemented according to the application\u2019s security documentation.",
+      "6.3.2: Verify that default user accounts (e.g., \u201croot\u201d, \u201cadmin\u201d, or \u201csa\u201d) are not present in the application or are disabled.",
+      "6.3.3: Verify that either a multi\u2011factor authentication mechanism or a combination of single\u2011factor authentication mechanisms, must be used in order to access the application. For L3, one of the factors must be a hardware\u2011based authentication mechanism which provides compromise and impersonation resistance against phis",
+      "6.3.4: Verify that, if the application includes multiple authentication pathways, there are no undocumented pathways and that security controls and authentication strength are enforced consistently.",
+      "6.3.5: Verify that users are notified of suspicious authentication attempts (successful or unsuccessful). This may include authentication attempts from an unusual location or client, partially successful authentication (only one of multiple factors), an authentication attempt after a long period of inactivity or a succ",
+      "6.3.6: Verify that email is not used as either a single\u2011factor or multi\u2011factor authentication mechanism.",
+      "6.3.7: Verify that users are notified after updates to authentication details, such as credential resets or modification of the username or email address.",
+      "6.3.8: Verify that valid users cannot be deduced from failed authentication challenges, such as by basing on error messages, HTTP response codes, or different response times. Registration and forgot password functionality must also have this protection.",
+      "6.4.1: Verify that system generated initial passwords or activation codes are securely randomly generated, follow the existing password policy, and expire after a short period of time or after they are initially used. These initial secrets must not be permitted to become the long term password.",
+      "6.4.2: Verify that password hints or knowledge\u2011based authentication (so\u2011called \u201csecret questions\u201d) are not present.",
+      "6.4.3: Verify that a secure process for resetting a forgotten password is implemented, that does not bypass any enabled multi\u2011factor authentication mechanisms.",
+      "6.4.4: Verify that if a multi\u2011factor authentication factor is lost, evidence of identity proofing is performed at the same level as during enrollment.",
+      "6.4.5: Verify that renewal instructions for authentication mechanisms which expire are sent with enough time to be carried out before the old authentication mechanism expires, configuring automated reminders if necessary.",
+      "6.4.6: Verify that administrative users can initiate the password reset process for the user, but that this does not allow them to change or choose the user\u2019s password. This prevents a situation where they know the user\u2019s password.",
+      "6.5.1: Verify that lookup secrets, out\u2011of\u2011band authentication requests or codes, and time\u2011based one\u2011time passwords (TOTPs) are only successfully usable once."
+    ],
+    "donts": []
+  },
+  {
+    "id": "KLY-ASVS-007",
+    "title": "V7 Session Management",
+    "pack": "asvs",
+    "category": "session-security",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [],
+    "owasp": [],
+    "dos": [
+      "7.1.1: Verify that the user\u2019s session inactivity timeout and absolute maximum session lifetime are documented, are appropriate in combination with other controls, and that the documentation includes justification for any deviations from NIST SP 800\u201163B re\u2011authentication requirements.",
+      "7.1.2: Verify that the documentation defines how many concurrent (parallel) sessions are allowed for one account as well as the intended behaviors and actions to be taken when the maximum number of active sessions is reached.",
+      "7.1.3: Verify that all systems that create and manage user sessions as part of a federated identity management ecosystem (such as SSO systems) are documented along with controls to coordinate session lifetimes, termination, and any other conditions that require re\u2011authentication.",
+      "7.2.1: Verify that the application performs all session token verification using a trusted, backend service.",
+      "7.2.2: Verify that the application uses either self\u2011contained or reference tokens that are dynamically generated for session management, i.e. not using static API secrets and keys.",
+      "7.2.3: Verify that if reference tokens are used to represent user sessions, they are unique and generated using a cryptographically secure pseudo\u2011random number generator (CSPRNG) and possess at least 128 bits of entropy.",
+      "7.2.4: Verify that the application generates a new session token on user authentication, including re\u2011authentication, and terminates the current session token.",
+      "7.3.1: Verify that there is an inactivity timeout such that re\u2011authentication is enforced according to risk analysis and documented security decisions.",
+      "7.3.2: Verify that there is an absolute maximum session lifetime such that re\u2011authentication is enforced according to risk analysis and documented security decisions.",
+      "7.4.1: Verify that when session termination is triggered (such as logout or expiration), the application disallows any further use of the session. For reference tokens or stateful sessions, this means invalidating the session data at the application backend. Applications using self\u2011contained tokens will need a solution",
+      "7.4.2: Verify that the application terminates all active sessions when a user account is disabled or deleted (such as an employee leaving the company).",
+      "7.4.3: Verify that the application gives the option to terminate all other active sessions after a successful change or removal of any authentication factor (including password change via reset or recovery and, if present, an MFA settings update).",
+      "7.4.4: Verify that all pages that require authentication have easy and visible access to logout functionality.",
+      "7.4.5: Verify that application administrators are able to terminate active sessions for an individual user or for all users.",
+      "7.5.1: Verify that the application requires full re\u2011authentication before allowing modifications to sensitive account attributes which may affect authentication such as email address, phone number, MFA configuration, or other information used in account recovery.",
+      "7.5.2: Verify that users are able to view and (having authenticated again with at least one factor) terminate any or all currently active sessions.",
+      "7.5.3: Verify that the application requires further authentication with at least one factor or secondary verification before performing highly sensitive transactions or operations.",
+      "7.6.1: Verify that session lifetime and termination between Relying Parties (RPs) and Identity Providers (IdPs) behave as documented, requiring re\u2011authentication as necessary such as when the maximum time between IdP authentication events is reached.",
+      "7.6.2: Verify that creation of a session requires either the user\u2019s consent or an explicit action, preventing the creation of new application sessions without user interaction."
+    ],
+    "donts": []
+  },
+  {
+    "id": "KLY-ASVS-008",
+    "title": "V8 Authorization",
+    "pack": "asvs",
+    "category": "authorization",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [],
+    "owasp": [],
+    "dos": [
+      "8.1.1: Verify that authorization documentation defines rules for restricting function\u2011level and data\u2011specific access based on consumer permissions and resource attributes.",
+      "8.1.2: Verify that authorization documentation defines rules for field\u2011level access restrictions (both read and write) based on consumer permissions and resource attributes. Note that these rules might depend on other attribute values of the relevant data object, such as state or status.",
+      "8.1.3: Verify that the application\u2019s documentation defines the environmental and contextual attributes (including but not limited to, time of day, user location, IP address, or device) that are used in the application to make security decisions, including those pertaining to authentication and authorization.",
+      "8.1.4: Verify that authentication and authorization documentation defines how environmental and contextual factors are used in decision\u2011making, in addition to function\u2011level, data\u2011specific, and field\u2011level authorization. This should include the attributes evaluated, thresholds for risk, and actions taken (e.g., allow, ",
+      "8.2.1: Verify that the application ensures that function\u2011level access is restricted to consumers with explicit permissions.",
+      "8.2.2: Verify that the application ensures that data\u2011specific access is restricted to consumers with explicit permissions to specific data items to mitigate insecure direct object reference (IDOR) and broken object level authorization (BOLA).",
+      "8.2.3: Verify that the application ensures that field\u2011level access is restricted to consumers with explicit permissions to specific fields to mitigate broken object property level authorization (BOPLA).",
+      "8.2.4: Verify that adaptive security controls based on a consumer\u2019s environmental and contextual attributes (such as time of day, location, IP address, or device) are implemented for authentication and authorization decisions, as defined in the application\u2019s documentation. These controls must be applied when the consum",
+      "8.3.1: Verify that the application enforces authorization rules at a trusted service layer and doesn\u2019t rely on controls that an untrusted consumer could manipulate, such as client\u2011side JavaScript.",
+      "8.3.2: Verify that changes to values on which authorization decisions are made are applied immediately. Where changes cannot be applied immediately, (such as when relying on data in self\u2011contained tokens), there must be mitigating controls to alert when a consumer performs an action when they are no longer authorized t",
+      "8.3.3: Verify that access to an object is based on the originating subject\u2019s (e.g. consumer\u2019s) permissions, not on the permissions of any intermediary or service acting on their behalf. For example, if a consumer calls a web service using a self\u2011contained token for authentication, and the service then requests data fro",
+      "8.4.1: Verify that multi\u2011tenant applications use cross\u2011tenant controls to ensure consumer operations will never affect tenants with which they do not have permissions to interact.",
+      "8.4.2: Verify that access to administrative interfaces incorporates multiple layers of security, including continuous consumer identity verification, device security posture assessment, and contextual risk analysis, ensuring that network location or trusted endpoints are not the sole factors for authorization even thou"
+    ],
+    "donts": []
+  },
+  {
+    "id": "KLY-ASVS-009",
+    "title": "V9 Self\u2011contained Tokens",
+    "pack": "asvs",
+    "category": "authorization",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [],
+    "owasp": [],
+    "dos": [
+      "9.1.1: Verify that self\u2011contained tokens are validated using their digital signature or MAC to protect against tampering before accepting the token\u2019s contents.",
+      "9.1.2: Verify that only algorithms on an allowlist can be used to create and verify self\u2011contained tokens, for a given context. The allowlist must include the permitted algorithms, ideally only either symmetric or asymmetric algorithms, and must not include the \u2018None\u2019algorithm. If both symmetric and asymmetric must be ",
+      "9.1.3: Verify that key material that is used to validate self\u2011contained tokens is from trusted pre\u2011configured sources for the token issuer, preventing attackers from specifying untrusted sources and keys. For JWTs and other JWS structures, headers such as \u2018jku\u2019, \u2018x5u\u2019, and \u2018jwk\u2019must be validated against an allowlist of",
+      "9.2.1: Verify that, if a validity time span is present in the token data, the token and its content are accepted only if the verification time is within this validity time span. For example, for JWTs, the claims \u2018nbf\u2019and \u2018exp\u2019must be verified.",
+      "9.2.2: Verify that the service receiving a token validates the token to be the correct type and is meant for the intended purpose before accepting the token\u2019s contents. For example, only access tokens can be accepted for authorization decisions and only ID Tokens can be used for proving user authentication.",
+      "9.2.3: Verify that the service only accepts tokens which are intended for use with that service (audience). For JWTs, this can be achieved by validating the \u2018aud\u2019 claim against an allowlist defined in the service.",
+      "9.2.4: Verify that, if a token issuer uses the same private key for issuing tokens to different audiences, the issued tokens contain an audience restriction that uniquely identifies the intended audiences. This will prevent a token from being reused with an unintended audience. If the audience identifier is dynamically"
+    ],
+    "donts": []
+  },
+  {
+    "id": "KLY-ASVS-010",
+    "title": "V10 OAuth and OIDC",
+    "pack": "asvs",
+    "category": "authorization",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [],
+    "owasp": [],
+    "dos": [
+      "10.1.1: Verify that tokens are only sent to components that strictly need them. For example, when using a backend\u2011for\u2011frontend pattern for browser\u2011based JavaScript applications, access and refresh tokens shall only be accessible for the backend.",
+      "10.1.2: Verify that the client only accepts values from the authorization server (such as the authorization code or ID Token) if these values result from an authorization flow that was initiated by the same user agent session and transaction. This requires that client\u2011generated secrets, such as the proof key for code e",
+      "10.2.1: Verify that, if the code flow is used, the OAuth client has protection against browser\u2011based request forgery attacks, commonly known as cross\u2011site request forgery (CSRF), which trigger token requests, either by using proof key for code exchange (PKCE) functionality or checking the \u2018state\u2019parameter that was sent",
+      "10.2.2: Verify that, if the OAuth client can interact with more than one authorization server, it has a defense against mix\u2011up attacks. For example, it could require that the authorization server return the \u2018iss\u2019parameter value and validate it in the authorization response and the token response.",
+      "10.2.3: Verify that the OAuth client only requests the required scopes (or other authorization parameters) in requests to the authorization server.",
+      "10.3.1: Verify that the resource server only accepts access tokens that are intended for use with that service (audience). The audience may be included in a structured access token (such as the \u2018aud\u2019claim in JWT), or it can be checked using the token introspection endpoint.",
+      "10.3.2: Verify that the resource server enforces authorization decisions based on claims from the access token that define delegated authorization. If claims such as \u2018sub\u2019, \u2018scope\u2019, and \u2018authorization_details\u2019are present, they must be part of the decision.",
+      "10.3.3: Verify that if an access control decision requires identifying a unique user from an access token (JWT or related token introspection response), the resource server identifies the user from claims that cannot be reassigned to other users. Typically, it means using a combination of \u2018iss\u2019and \u2018sub\u2019claims.",
+      "10.3.4: Verify that, if the resource server requires specific authentication strength, methods, or recentness, it verifies that the presented access token satisfies these constraints. For example, if present, using the OIDC \u2018acr\u2019, \u2018amr\u2019and \u2018auth_time\u2019claims respectively.",
+      "10.3.5: Verify that the resource server prevents the use of stolen access tokens or replay of access tokens (from unauthorized parties) by requiring sender\u2011constrained access tokens, either Mutual TLS for OAuth 2 or OAuth 2 Demonstration of Proof of Possession (DPoP).",
+      "10.4.1: Verify that the authorization server validates redirect URIs based on a client\u2011specific allowlist of pre\u2011registered URIs using exact string comparison.",
+      "10.4.2: Verify that, if the authorization server returns the authorization code in the authorization response, it can be used only once for a token request. For the second valid request with an authorization code that has already been used to issue an access token, the authorization server must reject a token request a",
+      "10.4.3: Verify that the authorization code is short\u2011lived. The maximum lifetime can be up to 10 minutes for L1 and L2 applications and up to 1 minute for L3 applications.",
+      "10.4.4: Verify that for a given client, the authorization server only allows the usage of grants that this client needs to use. Note that the grants \u2018token\u2019(Implicit flow) and \u2018password\u2019(Resource Owner Password Credentials flow) must no longer be used.",
+      "10.4.5: Verify that the authorization server mitigates refresh token replay attacks for public clients, preferably using sender\u2011constrained refresh tokens, i.e., Demonstrating Proof of Possession (DPoP) or Certificate\u2011Bound Access Tokens using mutual TLS (mTLS). For L1 and L2 applications, refresh token rotation may be",
+      "10.4.6: Verify that, if the code grant is used, the authorization server mitigates authorization code interception attacks by requiring proof key for code exchange (PKCE). For authorization requests, the authorization server must require a valid \u2018code_challenge\u2019value and must not accept a \u2018code_challenge_method\u2019value o",
+      "10.4.7: Verify that if the authorization server supports unauthenticated dynamic client registration, it mitigates the risk of malicious client applications. It must validate client metadata such as any registered URIs, ensure the user\u2019s consent, and warn the user before processing an authorization request with an untr",
+      "10.4.8: Verify that refresh tokens have an absolute expiration, including if sliding refresh token expiration is applied.",
+      "10.4.9: Verify that refresh tokens and reference access tokens can be revoked by an authorized user using the authorization server user interface, to mitigate the risk of malicious clients or stolen tokens.",
+      "10.4.10: Verify that confidential client is authenticated for client\u2011to\u2011authorized server backchannel requests such as token requests, pushed authorization requests (PAR), and token revocation requests.",
+      "10.4.11: Verify that the authorization server configuration only assigns the required scopes to the OAuth client.",
+      "10.4.12: Verify that for a given client, the authorization server only allows the \u2018response_mode\u2019value that this client needs to use. For example, by having the authorization server validate this value against the expected values or by using pushed authorization request (PAR) or JWT\u2011secured Authorization Request (JAR).",
+      "10.4.13: Verify that grant type \u2018code\u2019is always used together with pushed authorization requests (PAR).",
+      "10.4.14: Verify that the authorization server issues only sender\u2011constrained (Proof\u2011of\u2011Possession) access tokens, either with certificate\u2011bound access tokens using mutual TLS (mTLS) or DPoP\u2011bound access tokens (Demonstration of Proof of Possession).",
+      "10.4.15: Verify that, for a server\u2011side client (which is not executed on the end\u2011user device), the authorization server ensures that the \u2018authorization_details\u2019 parameter value is from the client backend and that the user has not tampered with it. For example, by requiring the usage of pushed authorization request (PAR",
+      "10.4.16: Verify that the client is confidential and the authorization server requires the use of strong client authentication methods (based on public\u2011key cryptography and resistant to replay attacks), such as mutual TLS ( \u2018tls_client_auth\u2019, \u2018self_signed_tls_client_auth\u2019) or private key JWT ( \u2018private_key_jwt\u2019).",
+      "10.5.1: Verify that the client (as the relying party) mitigates ID Token replay attacks. For example, by ensuring that the \u2018nonce\u2019claim in the ID Token matches the \u2018nonce\u2019value sent in the authentication request to the OpenID Provider (in OAuth2 refereed to as the authorization request sent to the authorization server)",
+      "10.5.2: Verify that the client uniquely identifies the user from ID Token claims, usually the \u2018sub\u2019claim, which cannot be reassigned to other users (for the scope of an identity provider).",
+      "10.5.3: Verify that the client rejects attempts by a malicious authorization server to impersonate another authorization server through authorization server metadata. The client must reject authorization server metadata if the issuer URL in the authorization server metadata does not exactly match the pre\u2011configured iss",
+      "10.5.4: Verify that the client validates that the ID Token is intended to be used for that client (audience) by checking that the \u2018aud\u2019claim from the token is equal to the \u2018client_id\u2019value for the client."
+    ],
+    "donts": []
+  },
+  {
+    "id": "KLY-ASVS-011",
+    "title": "V11 Cryptography",
+    "pack": "asvs",
+    "category": "sensitive-exposure",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [],
+    "owasp": [],
+    "dos": [
+      "11.1.1: Verify that there is a documented policy for management of cryptographic keys and a cryptographic key lifecycle that follows a key management standard such as NIST SP 800\u201157. This should include ensuring that keys are not overshared (for example, with more than two entities for shared secrets and more than one ",
+      "11.1.2: Verify that a cryptographic inventory is performed, maintained, regularly updated, and includes all cryptographic keys, algorithms, and certificates used by the application. It must also document where keys can and cannot be used in the system, and the types of data that can and cannot be protected using the ke",
+      "11.1.3: Verify that cryptographic discovery mechanisms are employed to identify all instances of cryptography in the system, including encryption, hashing, and signing operations.",
+      "11.1.4: Verify that a cryptographic inventory is maintained. This must include a documented plan that outlines the migration path to new cryptographic standards, such as post\u2011quantum cryptography, in order to react to future threats.",
+      "11.2.1: Verify that industry\u2011validated implementations (including libraries and hardware\u2011accelerated implementations) are used for cryptographic operations.",
+      "11.2.2: Verify that the application is designed with crypto agility such that random number, authenticated encryption, MAC, or hashing algorithms, key lengths, rounds, ciphers and modes can be reconfigured, upgraded, or swapped at any time, to protect against cryptographic breaks. Similarly, it must also be possible to",
+      "11.2.3: Verify that all cryptographic primitives utilize a minimum of 128\u2011bits of security based on the algorithm, key size, and configuration. For example, a 256\u2011bit ECC key provides roughly 128 bits of security where RSA requires a 3072\u2011bit key to achieve 128 bits of security.",
+      "11.2.4: Verify that all cryptographic operations are constant\u2011time, with no \u2018short\u2011circuit\u2019operations in comparisons, calculations, or returns, to avoid leaking information.",
+      "11.2.5: Verify that all cryptographic modules fail securely, and errors are handled in a way that does not enable vulnerabilities, such as Padding Oracle attacks.",
+      "11.3.1: Verify that insecure block modes (e.g., ECB) and weak padding schemes (e.g., PKCS#1 v1.5) are not used.",
+      "11.3.2: Verify that only approved ciphers and modes such as AES with GCM are used.",
+      "11.3.3: Verify that encrypted data is protected against unauthorized modification preferably by using an approved authenticated encryption method or by combining an approved encryption method with an approved MAC algorithm.",
+      "11.3.4: Verify that nonces, initialization vectors, and other single\u2011use numbers are not used for more than one encryption key and data\u2011element pair. The method of generation must be appropriate for the algorithm being used.",
+      "11.3.5: Verify that any combination of an encryption algorithm and a MAC algorithm is operating in encrypt\u2011then\u2011MAC mode.",
+      "11.4.1: Verify that only approved hash functions are used for general cryptographic use cases, including digital signatures, HMAC, KDF, and random bit generation. Disallowed hash functions, such as MD5, must not be used for any cryptographic purpose.",
+      "11.4.2: Verify that passwords are stored using an approved, computationally intensive, key derivation function (also known as a \u201cpassword hashing function\u201d), with parameter settings configured based on current guidance. The settings should balance security and performance to make brute\u2011force attacks sufficiently challe",
+      "11.4.3: Verify that hash functions used in digital signatures, as part of data authentication or data integrity are collision resistant and have appropriate bit\u2011lengths. If collision resistance is required, the output length must be at least 256 bits. If only resistance to second pre\u2011image attacks is required, the outp",
+      "11.4.4: Verify that the application uses approved key derivation functions with key stretching parameters when deriving secret keys from passwords. The parameters in use must balance security and performance to prevent brute\u2011force attacks from compromising the resulting cryptographic key.",
+      "11.5.1: Verify that all random numbers and strings which are intended to be non\u2011guessable must be generated using a cryptographically secure pseudo\u2011random number generator (CSPRNG) and have at least 128 bits of entropy. Note that UUIDs do not respect this condition.",
+      "11.5.2: Verify that the random number generation mechanism in use is designed to work securely, even under heavy demand.",
+      "11.6.1: Verify that only approved cryptographic algorithms and modes of operation are used for key generation and seeding, and digital signature generation and verification. Key generation algorithms must not generate insecure keys vulnerable to known attacks, for example, RSA keys which are vulnerable to Fermat factor",
+      "11.6.2: Verify that approved cryptographic algorithms are used for key exchange (such as Diffie\u2011Hellman) with a focus on ensuring that key exchange mechanisms use secure parameters. This will prevent attacks on the key establishment process which could lead to adversary\u2011in\u2011the\u2011middle attacks or cryptographic breaks.",
+      "11.7.1: Verify that full memory encryption is in use that protects sensitive data while it is in use, preventing access by unauthorized users or processes.",
+      "11.7.2: Verify that data minimization ensures the minimal amount of data is exposed during processing, and ensure that data is encrypted immediately after use or as soon as feasible."
+    ],
+    "donts": []
+  },
+  {
+    "id": "KLY-ASVS-012",
+    "title": "V12 Secure Communication",
+    "pack": "asvs",
+    "category": "authorization",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [],
+    "owasp": [],
+    "dos": [
+      "12.1.1: Verify that only the latest recommended versions of the TLS protocol are enabled, such as TLS 1.2 and TLS 1.3. The latest version of the TLS protocol must be the preferred option.",
+      "12.1.2: Verify that only recommended cipher suites are enabled, with the strongest cipher suites set as preferred. L3 applications must only support cipher suites which provide forward secrecy.",
+      "12.1.3: Verify that the application validates that mTLS client certificates are trusted before using the certificate identity for authentication or authorization.",
+      "12.1.4: Verify that proper certification revocation, such as Online Certificate Status Protocol (OCSP) Stapling, is enabled and configured.",
+      "12.1.5: Verify that Encrypted Client Hello (ECH) is enabled in the application\u2019s TLS settings to prevent exposure of sensitive metadata, such as the Server Name Indication (SNI), during TLS handshake processes.",
+      "12.2.1: Verify that TLS is used for all connectivity between a client and external facing, HTTP\u2011based services, and does not fall back to insecure or unencrypted communications.",
+      "12.2.2: Verify that external facing services use publicly trusted TLS certificates.",
+      "12.3.1: Verify that an encrypted protocol such as TLS is used for all inbound and outbound connections to and from the application, including monitoring systems, management tools, remote access and SSH, middleware, databases, mainframes, partner systems, or external APIs. The server must not fall back to insecure or un",
+      "12.3.2: Verify that TLS clients validate certificates received before communicating with a TLS server.",
+      "12.3.3: Verify that TLS or another appropriate transport encryption mechanism used for all connectivity between internal, HTTP\u2011based services within the application, and does not fall back to insecure or unencrypted communications.",
+      "12.3.4: Verify that TLS connections between internal services use trusted certificates. Where internally generated or self\u2011signed certificates are used, the consuming service must be configured to only trust specific internal CAs and specific self\u2011signed certificates.",
+      "12.3.5: Verify that services communicating internally within a system (intra\u2011service communications) use strong authentication to ensure that each endpoint is verified. Strong authentication methods, such as TLS client authentication, must be employed to ensure identity, using public\u2011key infrastructure and mechanisms t"
+    ],
+    "donts": []
+  },
+  {
+    "id": "KLY-ASVS-013",
+    "title": "V13 Configuration",
+    "pack": "asvs",
+    "category": "session-security",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [],
+    "owasp": [],
+    "dos": [
+      "13.1.1: Verify that all communication needs for the application are documented. This must include external services which the application relies upon and cases where an end user might be able to provide an external location to which the application will then connect.",
+      "13.1.2: Verify that for each service the application uses, the documentation defines the maximum number of concurrent connections (e.g., connection pool limits) and how the application behaves when that limit is reached, including any fallback or recovery mechanisms, to prevent denial of service conditions.",
+      "13.1.3: Verify that the application documentation defines resource\u2011management strategies for every external system or service it uses (e.g., databases, file handles, threads, HTTP connections). This should include resource\u2011release procedures, timeout settings, failure handling, and where retry logic is implemented, spe",
+      "13.1.4: Verify that the application\u2019s documentation defines the secrets that are critical for the security of the application and a schedule for rotating them, based on the organization\u2019s threat model and business requirements.",
+      "13.2.1: Verify that communications between backend application components that don\u2019t support the application\u2019s standard user session mechanism, including APIs, middleware, and data layers, are authenticated. Authentication must use individual service accounts, short\u2011term tokens, or certificate\u2011based authentication and ",
+      "13.2.2: Verify that communications between backend application components, including local or operating system services, APIs, middleware, and data layers, are performed with accounts assigned the least necessary privileges.",
+      "13.2.3: Verify that if a credential has to be used for service authentication, the credential being used by the consumer is not a default credential (e.g., root/root or admin/admin).",
+      "13.2.4: Verify that an allowlist is used to define the external resources or systems with which the application is permitted to communicate (e.g., for outbound requests, data loads, or file access). This allowlist can be implemented at the application layer, web server, firewall, or a combination of different layers.",
+      "13.2.5: Verify that the web or application server is configured with an allowlist of resources or systems to which the server can send requests or load data or files from.",
+      "13.2.6: Verify that where the application connects to separate services, it follows the documented configuration for each connection, such as maximum parallel connections, behavior when maximum allowed connections is reached, connection timeouts, and retry strategies.",
+      "13.3.1: Verify that a secrets management solution, such as a key vault, is used to securely create, store, control access to, and destroy backend secrets. These could include passwords, key material, integrations with databases and third\u2011party systems, keys and seeds for time\u2011based tokens, other internal secrets, and A",
+      "13.3.2: Verify that access to secret assets adheres to the principle of least privilege.",
+      "13.3.3: Verify that all cryptographic operations are performed using an isolated security module (such as a vault or hardware security module) to securely manage and protect key material from exposure outside of the security module.",
+      "13.3.4: Verify that secrets are configured to expire and be rotated based on the application\u2019s documentation.",
+      "13.4.1: Verify that the application is deployed either without any source control metadata, including the .git or .svn folders, or in a way that these folders are inaccessible both externally and to the application itself.",
+      "13.4.2: Verify that debug modes are disabled for all components in production environments to prevent exposure of debugging features and information leakage.",
+      "13.4.3: Verify that web servers do not expose directory listings to clients unless explicitly intended.",
+      "13.4.4: Verify that using the HTTP TRACE method is not supported in production environments, to avoid potential information leakage.",
+      "13.4.5: Verify that documentation (such as for internal APIs) and monitoring endpoints are not exposed unless explicitly intended.",
+      "13.4.6: Verify that the application does not expose detailed version information of backend components.",
+      "13.4.7: Verify that the web tier is configured to only serve files with specific file extensions to prevent unintentional information, configuration, and source code leakage."
+    ],
+    "donts": []
+  },
+  {
+    "id": "KLY-ASVS-014",
+    "title": "V14 Data Protection",
+    "pack": "asvs",
+    "category": "transport-and-headers",
+    "severity": "medium",
+    "status": "reference_pack",
+    "cwe": [],
+    "owasp": [],
+    "dos": [
+      "14.1.1: Verify that all sensitive data created and processed by the application has been identified and classified into protection levels. This includes data that is only encoded and therefore easily decoded, such as Base64 strings or the plaintext payload inside a JWT. Protection levels need to take into account any d",
+      "14.1.2: Verify that all sensitive data protection levels have a documented set of protection requirements. This must include (but not be limited to) requirements related to general encryption, integrity verification, retention, how the data is to be logged, access controls around sensitive data in logs, database\u2011level ",
+      "14.2.1: Verify that sensitive data is only sent to the server in the HTTP message body or header fields, and that the URL and query string do not contain sensitive information, such as an API key or session token.",
+      "14.2.2: Verify that the application prevents sensitive data from being cached in server components, such as load balancers and application caches, or ensures that the data is securely purged after use.",
+      "14.2.3: Verify that defined sensitive data is not sent to untrusted parties (e.g., user trackers) to prevent unwanted collection of data outside of the application\u2019s control.",
+      "14.2.4: Verify that controls around sensitive data related to encryption, integrity verification, retention, how the data is to be logged, access controls around sensitive data in logs, privacy and privacy\u2011enhancing technologies, are implemented as defined in the documentation for the specific data\u2019s protection level.",
+      "14.2.5: Verify that caching mechanisms are configured to only cache responses which have the expected content type for that resource and do not contain sensitive, dynamic content. The web server should return a 404 or 302 response when a non\u2011existent file is accessed rather than returning a different, valid file. This ",
+      "14.2.6: Verify that the application only returns the minimum required sensitive data for the application\u2019s functionality. For example, only returning some of the digits of a credit card number and not the full number. If the complete data is required, it should be masked in the user interface unless the user specifical",
+      "14.2.7: Verify that sensitive information is subject to data retention classification, ensuring that outdated or unnecessary data is deleted automatically, on a defined schedule, or as the situation requires.",
+      "14.2.8: Verify that sensitive information is removed from the metadata of user\u2011submitted files unless storage is consented to by the user.",
+      "14.3.1: Verify that authenticated data is cleared from client storage, such as the browser DOM, after the client or session is terminated. The \u2018Clear\u2011Site\u2011Data\u2019 HTTP response header field may be able to help with this but the client\u2011side should also be able to clear up if the server connection is not available when the",
+      "14.3.2: Verify that the application sets sufficient anti\u2011caching HTTP response header fields (i.e., Cache\u2011Control: no\u2011store) so that sensitive data is not cached in browsers.",
+      "14.3.3: Verify that data stored in browser storage (such as localStorage, sessionStorage, IndexedDB, or cookies) does not contain sensitive data, with the exception of session tokens."
+    ],
+    "donts": []
+  },
+  {
+    "id": "KLY-ASVS-015",
+    "title": "V15 Secure Coding and Architecture",
+    "pack": "asvs",
+    "category": "race-condition",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [],
+    "owasp": [],
+    "dos": [
+      "15.1.1: Verify that application documentation defines risk based remediation time frames for 3rd party component versions with vulnerabilities and for updating libraries in general, to minimize the risk from these components.",
+      "15.1.2: Verify that an inventory catalog, such as software bill of materials (SBOM), is maintained of all third\u2011party libraries in use, including verifying that components come from pre\u2011defined, trusted, and continually maintained repositories.",
+      "15.1.3: Verify that the application documentation identifies functionality which is time\u2011consuming or resource\u2011demanding. This must include how to prevent a loss of availability due to overusing this functionality and how to avoid a situation where building a response takes longer than the consumer\u2019s timeout. Potential",
+      "15.1.4: Verify that application documentation highlights third\u2011party libraries which are considered to be \u201crisky components\u201d.",
+      "15.1.5: Verify that application documentation highlights parts of the application where \u201cdangerous functionality\u201dis being used.",
+      "15.2.1: Verify that the application only contains components which have not breached the documented update and remediation time frames.",
+      "15.2.2: Verify that the application has implemented defenses against loss of availability due to functionality which is time\u2011consuming or resource\u2011demanding, based on the documented security decisions and strategies for this.",
+      "15.2.3: Verify that the production environment only includes functionality that is required for the application to function, and does not expose extraneous functionality such as test code, sample snippets, and development functionality.",
+      "15.2.4: Verify that third\u2011party components and all of their transitive dependencies are included from the expected repository, whether internally owned or an external source, and that there is no risk of a dependency confusion attack.",
+      "15.2.5: Verify that the application implements additional protections around parts of the application which are documented as containing \u201cdangerous functionality\u201dor using third\u2011party libraries considered to be \u201crisky components\u201d. This could include techniques such as sandboxing, encapsulation, containerization or netwo",
+      "15.3.1: Verify that the application only returns the required subset of fields from a data object. For example, it should not return an entire data object, as some individual fields should not be accessible to users.",
+      "15.3.2: Verify that where the application backend makes calls to external URLs, it is configured to not follow redirects unless it is intended functionality.",
+      "15.3.3: Verify that the application has countermeasures to protect against mass assignment attacks by limiting allowed fields per controller and action, e.g., it is not possible to insert or update a field value when it was not intended to be part of that action.",
+      "15.3.4: Verify that all proxying and middleware components transfer the user\u2019s original IP address correctly using trusted data fields that cannot be manipulated by the end user, and the application and web server use this correct value for logging and security decisions such as rate limiting, taking into account that ",
+      "15.3.5: Verify that the application explicitly ensures that variables are of the correct type and performs strict equality and comparator operations. This is to avoid type juggling or type confusion vulnerabilities caused by the application code making an assumption about a variable type.",
+      "15.3.6: Verify that JavaScript code is written in a way that prevents prototype pollution, for example, by using Set() or Map() instead of object literals.",
+      "15.3.7: Verify that the application has defenses against HTTP parameter pollution attacks, particularly if the application framework makes no distinction about the source of request parameters (query string, body parameters, cookies, or header fields).",
+      "15.4.1: Verify that shared objects in multi\u2011threaded code (such as caches, files, or in\u2011memory objects accessed by multiple threads) are accessed safely by using thread\u2011safe types and synchronization mechanisms like locks or semaphores to avoid race conditions and data corruption.",
+      "15.4.2: Verify that checks on a resource\u2019s state, such as its existence or permissions, and the actions that depend on them are performed as a single atomic operation to prevent time\u2011of\u2011check to time\u2011of\u2011use (TOCTOU) race conditions. For example, checking if a file exists before opening it, or verifying a user\u2019s access ",
+      "15.4.3: Verify that locks are used consistently to avoid threads getting stuck, whether by waiting on each other or retrying endlessly, and that locking logic stays within the code responsible for managing the resource to ensure locks cannot be inadvertently or maliciously modified by external classes or code.",
+      "15.4.4: Verify that resource allocation policies prevent thread starvation by ensuring fair access to resources, such as by leveraging thread pools, allowing lower\u2011priority threads to proceed within a reasonable timeframe."
+    ],
+    "donts": []
+  },
+  {
+    "id": "KLY-ASVS-016",
+    "title": "V16 Security Logging and Error Handling",
+    "pack": "asvs",
+    "category": "authorization",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [],
+    "owasp": [],
+    "dos": [
+      "16.1.1: Verify that an inventory exists documenting the logging performed at each layer of the application\u2019s technology stack, what events are being logged, log formats, where that logging is stored, how it is used, how access to it is controlled, and for how long logs are kept.",
+      "16.2.1: Verify that each log entry includes necessary metadata (such as when, where, who, what) that would allow for a detailed investigation of the timeline when an event happens.",
+      "16.2.2: Verify that time sources for all logging components are synchronized, and that timestamps in security event metadata use UTC or include an explicit time zone offset. UTC is recommended to ensure consistency across distributed systems and to prevent confusion during daylight saving time transitions.",
+      "16.2.3: Verify that the application only stores or broadcasts logs to the files and services that are documented in the log inventory.",
+      "16.2.4: Verify that logs can be read and correlated by the log processor that is in use, preferably by using a common logging format.",
+      "16.2.5: Verify that when logging sensitive data, the application enforces logging based on the data\u2019s protection level. For example, it may not be allowed to log certain data, such as credentials or payment details. Other data, such as session tokens, may only be logged by being hashed or masked, either in full or part",
+      "16.3.1: Verify that all authentication operations are logged, including successful and unsuccessful attempts. Additional metadata, such as the type of authentication or factors used, should also be collected.",
+      "16.3.2: Verify that failed authorization attempts are logged. For L3, this must include logging all authorization decisions, including logging when sensitive data is accessed (without logging the sensitive data itself).",
+      "16.3.3: Verify that the application logs the security events that are defined in the documentation and also logs attempts to bypass the security controls, such as input validation, business logic, and anti\u2011automation.",
+      "16.3.4: Verify that the application logs unexpected errors and security control failures such as backend TLS failures.",
+      "16.4.1: Verify that all logging components appropriately encode data to prevent log injection.",
+      "16.4.2: Verify that logs are protected from unauthorized access and cannot be modified.",
+      "16.4.3: Verify that logs are securely transmitted to a logically separate system for analysis, detection, alerting, and escalation. The aim is to ensure that if the application is breached, the logs are not compromised.",
+      "16.5.1: Verify that a generic message is returned to the consumer when an unexpected or security\u2011sensitive error occurs, ensuring no exposure of sensitive internal system data such as stack traces, queries, secret keys, and tokens.",
+      "16.5.2: Verify that the application continues to operate securely when external resource access fails, for example, by using patterns such as circuit breakers or graceful degradation.",
+      "16.5.3: Verify that the application fails gracefully and securely, including when an exception occurs, preventing fail\u2011open conditions such as processing a transaction despite errors resulting from validation logic.",
+      "16.5.4: Verify that a \u201clast resort\u201derror handler is defined which will catch all unhandled exceptions. This is both to avoid losing error details that must go to log files and to ensure that an error does not take down the entire application process, leading to a loss of availability."
+    ],
+    "donts": []
+  },
+  {
+    "id": "KLY-ASVS-017",
+    "title": "V17 WebRTC",
+    "pack": "asvs",
+    "category": "race-condition",
+    "severity": "high",
+    "status": "reference_pack",
+    "cwe": [],
+    "owasp": [],
+    "dos": [
+      "17.1.1: Verify that the Traversal Using Relays around NAT (TURN) service only allows access to IP addresses that are not reserved for special purposes (e.g., internal networks, broadcast, loopback). Note that this applies to both IPv4 and IPv6 addresses.",
+      "17.1.2: Verify that the Traversal Using Relays around NAT (TURN) service is not susceptible to resource exhaustion when legitimate users attempt to open a large number of ports on the TURN server.",
+      "17.2.1: Verify that the key for the Datagram Transport Layer Security (DTLS) certificate is managed and protected based on the documented policy for management of cryptographic keys.",
+      "17.2.2: Verify that the media server is configured to use and support approved Datagram Transport Layer Security (DTLS) cipher suites and a secure protection profile for the DTLS Extension for establishing keys for the Secure Real\u2011time Transport Protocol (DTLS\u2011SRTP).",
+      "17.2.3: Verify that Secure Real\u2011time Transport Protocol (SRTP) authentication is checked at the media server to prevent Real\u2011time Transport Protocol (RTP) injection attacks from leading to either a Denial of Service condition or audio or video media insertion into media streams.",
+      "17.2.4: Verify that the media server is able to continue processing incoming media traffic when encountering malformed Secure Real\u2011time Transport Protocol (SRTP) packets.",
+      "17.2.5: Verify that the media server is able to continue processing incoming media traffic during a flood of Secure Real\u2011time Transport Protocol (SRTP) packets from legitimate users.",
+      "17.2.6: Verify that the media server is not susceptible to the \u201cClientHello\u201dRace Condition vulnerability in Datagram Transport Layer Security (DTLS) by checking if the media server is publicly known to be vulnerable or by performing the race condition test.",
+      "17.2.7: Verify that any audio or video recording mechanisms associated with the media server are able to continue processing incoming media traffic during a flood of Secure Real\u2011time Transport Protocol (SRTP) packets from legitimate users.",
+      "17.2.8: Verify that the Datagram Transport Layer Security (DTLS) certificate is checked against the Session Description Protocol (SDP) fingerprint attribute, terminating the media stream if the check fails, to ensure the authenticity of the media stream.",
+      "17.3.1: Verify that the signaling server is able to continue processing legitimate incoming signaling messages during a flood attack. This should be achieved by implementing rate limiting at the signaling level.",
+      "17.3.2: Verify that the signaling server is able to continue processing legitimate signaling messages when encountering malformed signaling message that could cause a denial of service condition. This could include implementing input validation, safely handling integer overflows, preventing buffer overflows, and employ"
+    ],
+    "donts": []
+  },
+  {
+    "id": "KLY-RT-001",
+    "title": "Authentication brute-force & credential stuffing burst",
+    "pack": "shield-runtime",
+    "category": "authentication",
+    "severity": "high",
+    "status": "runtime_active",
+    "dos": [
+      "Enforce per-IP and per-account sliding-window rate limits on login and MFA routes."
+    ],
+    "donts": [
+      "Never leave authentication endpoints without burst protection or exponential backoff."
+    ],
+    "cwe": [
+      "CWE-307"
+    ],
+    "owasp": [
+      "A07:2025"
+    ]
+  },
+  {
+    "id": "KLY-RT-002",
+    "title": "Suspicious scanner / probe user-agent & recon burst",
+    "pack": "shield-runtime",
+    "category": "reconnaissance",
+    "severity": "medium",
+    "status": "runtime_active",
+    "dos": [
+      "Detect and throttle automated path probing and recon bursts at middleware edges."
+    ],
+    "donts": [
+      "Never expose internal stack traces or debug routes to automated scanners."
+    ],
+    "cwe": [
+      "CWE-200"
+    ],
+    "owasp": [
+      "A09:2025"
+    ]
+  },
+  {
+    "id": "KLY-RT-003",
+    "title": "SQL injection payload signature on runtime request",
+    "pack": "shield-runtime",
+    "category": "sql-injection",
+    "severity": "critical",
+    "status": "runtime_active",
+    "dos": [
+      "Combine Shield Runtime request alerts with parameterized SQL queries everywhere."
+    ],
+    "donts": [
+      "Never concatenate request inputs into raw SQL queries."
+    ],
+    "cwe": [
+      "CWE-89"
+    ],
+    "owasp": [
+      "A05:2025"
+    ]
+  },
+  {
+    "id": "KLY-RT-004",
+    "title": "XSS / script-injection payload probe on runtime request",
+    "pack": "shield-runtime",
+    "category": "xss",
+    "severity": "high",
+    "status": "runtime_active",
+    "dos": [
+      "Use context-aware auto-escaping templates and strict CSP alongside runtime telemetry."
+    ],
+    "donts": [
+      "Never render unsanitized request parameters into HTML or script contexts."
+    ],
+    "cwe": [
+      "CWE-79"
+    ],
+    "owasp": [
+      "A05:2025"
+    ]
+  },
+  {
+    "id": "KLY-RT-005",
+    "title": "Path traversal / dot-dot-slash probing attempt",
+    "pack": "shield-runtime",
+    "category": "path-traversal",
+    "severity": "high",
+    "status": "runtime_active",
+    "dos": [
+      "Canonicalize file paths against an explicit base directory allowlist."
+    ],
+    "donts": [
+      "Never join raw request paths directly onto filesystem reads."
+    ],
+    "cwe": [
+      "CWE-22"
+    ],
+    "owasp": [
+      "A01:2025"
+    ]
+  },
+  {
+    "id": "KLY-RT-006",
+    "title": "BOLA / IDOR enumeration sweep (30+ distinct salted resource hashes / 60s)",
+    "pack": "shield-runtime",
+    "category": "authorization",
+    "severity": "critical",
+    "status": "runtime_active",
+    "dos": [
+      "Call recordResourceAccess(actorId, resourceType, resourceId) and enforce server-side tenant/owner policies."
+    ],
+    "donts": [
+      "Never expose sequential record IDs without strict ownership verification."
+    ],
+    "cwe": [
+      "CWE-639"
+    ],
+    "owasp": [
+      "API1:2023"
+    ]
+  },
+  {
+    "id": "KLY-RT-007",
+    "title": "Missing-idempotency state mutation race burst (3+ mutations / 10s)",
+    "pack": "shield-runtime",
+    "category": "race-condition",
+    "severity": "high",
+    "status": "runtime_active",
+    "dos": [
+      "Call recordStateMutation() and require unique DB-enforced Idempotency-Key headers on transfers/payouts."
+    ],
+    "donts": [
+      "Never check balances in memory and update in a separate unlocked query."
+    ],
+    "cwe": [
+      "CWE-362"
+    ],
+    "owasp": [
+      "A06:2025"
+    ]
+  }
+]
