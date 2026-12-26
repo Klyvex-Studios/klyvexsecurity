@@ -6,6 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "klyvex-codeguard"
 version = "0.1.0"
 description = "Klyvex Security (CodeGuard) local-first deterministic developer security CLI"
+readme = "README.md"
 requires-python = ">=3.11"
 license = {text = "MPL-2.0"}
 dependencies = []
