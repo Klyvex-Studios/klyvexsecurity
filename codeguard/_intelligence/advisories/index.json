@@ -1,8 +1,8 @@
 {
   "schema_version": "0.1.0",
-  "intelligence_version": "2026.12.16.1",
-  "generated_at": "2026-12-16T00:00:00Z",
-  "ttl_seconds": 604800,
+  "intelligence_version": "2026.12.26.1",
+  "generated_at": "2026-12-26T00:00:00Z",
+  "ttl_seconds": 15552000,
   "license": "CC-BY-4.0",
   "attribution": "Compiled and compacted by Klyvex Shield from OSV (https://osv.dev) and the GitHub Advisory Database (https://github.com/advisories) under CC-BY-4.0. Upstream projects do not endorse Klyvex Shield.",
   "supported_ecosystems": [

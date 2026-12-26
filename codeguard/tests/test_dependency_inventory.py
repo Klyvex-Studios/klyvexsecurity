@@ -31,8 +31,8 @@ from codeguard.scanners.dependency_inventory import (
     version_matches_advisory,
 )
 
-FRESH_NOW = datetime(2026, 12, 17, 12, 0, 0, tzinfo=timezone.utc)
-STALE_NOW = datetime(2027, 1, 15, 0, 0, 0, tzinfo=timezone.utc)
+FRESH_NOW = datetime(2026, 12, 27, 12, 0, 0, tzinfo=timezone.utc)
+STALE_NOW = datetime(2027, 8, 1, 0, 0, 0, tzinfo=timezone.utc)
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
