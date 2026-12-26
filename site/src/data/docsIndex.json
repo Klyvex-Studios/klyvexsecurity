@@ -1,0 +1,2035 @@
+[
+  {
+    "slug": "readme",
+    "title": "Klyvex Security (Klyvex Shield)",
+    "category": "Start Here & Core Guides",
+    "sourcePath": "README.md",
+    "summary": "Klyvex Security (Klyvex Shield) is a deterministic-first, local-first developer security and defensive incident-intelligence ecosystem for web applications.",
+    "headings": [
+      "Components (v0.1)",
+      "Quick Start",
+      "1. CodeGuard CLI (Python >= 3.11)",
+      "2. PHP Shield Runtime (klyvex-studios/klyvex-security, PHP >= 8.1)",
+      "3. Node.js Shield Runtime (klyvex-security, Node.js >= 20.0.0)",
+      "Local HTML dashboard",
+      "Local validation",
+      "Scanners & Rule Coverage",
+      "Passive Back to Sender Defensive Analysis",
+      "Supported Language, Framework & Ecosystem Matrix",
+      "Explicit Coverage Boundaries",
+      "Documentation & Governance"
+    ],
+    "wordCount": 1877
+  },
+  {
+    "slug": "agents",
+    "title": "AGENTS.md — AI Coding Agent Guide for Klyvex Security",
+    "category": "Start Here & Core Guides",
+    "sourcePath": "AGENTS.md",
+    "summary": "Klyvex Security is deterministic-first, local-first, zero-dependency, and strictly defensive. Agents must never introduce live network calls into scanning paths, never disable",
+    "headings": [
+      "1. Repository & Codebase Map",
+      "2. Non-Interactive Installation",
+      "3. Deterministic CLI Execution & JSON Parsing",
+      "3.1 CodeGuard CLI (klyvex)",
+      "3.2 Shield Runtime CLI (klyvex-security — Node.js & PHP)",
+      "4. Strict Privacy & Secret Redaction Policy (MANDATORY)",
+      "5. Automated Bug & False-Positive Reporting (gh issue create)",
+      "5.1 Report a Bug (aligned with .github/ISSUETEMPLATE/bugreport.yml)",
+      "5.2 Report a False Positive (aligned with .github/ISSUETEMPLATE/falsepositivereport.yml)",
+      "6. Verification Commands for Repository Contributors"
+    ],
+    "wordCount": 1289
+  },
+  {
+    "slug": "architecture",
+    "title": "Architecture",
+    "category": "Start Here & Core Guides",
+    "sourcePath": "docs/ARCHITECTURE.md",
+    "summary": "Klyvex Shield is divided into layers so that scanning, runtime monitoring, intelligence, and future hosted features can evolve independently.",
+    "headings": [
+      "System overview",
+      "CodeGuard",
+      "Shield Runtime",
+      "Correlation",
+      "Shared specification",
+      "Package strategy",
+      "Storage",
+      "Future Hub boundary"
+    ],
+    "wordCount": 471
+  },
+  {
+    "slug": "vulnerability-dos-and-donts",
+    "title": "Klyvex Security — Vulnerability & Secure Coding Do's and Don'ts (v0.1)",
+    "category": "Start Here & Core Guides",
+    "sourcePath": "docs/VULNERABILITY_DOS_AND_DONTS.md",
+    "summary": "Ecosystem: CodeGuard CLI (klyvex-codeguard) + PHP & Node.js Shield Runtime (klyvex-studios/klyvex-security, klyvex-security)",
+    "headings": [
+      "1. What Deterministic Rules Catch vs. Where They Stop",
+      "1.1 Reliable Strengths of Deterministic Local Rules",
+      "1.2 Fundamental Limitations (What Regex / Bounded Single-File Rules Miss)",
+      "2. Safe Workflow: Distilling External Vulnerability Knowledge / PDFs into intelligence/rules/",
+      "3. Do's & Don'ts Across Every Klyvex v0.1 Rule Family",
+      "3.1 Git Hygiene & Secrets (KLY-GIT-001, KLY-GIT-002, KLY-GIT-003)",
+      "3.2 Dependency Inventory & Advisory Hygiene (KLY-DEP-001, KLY-DEP-002, KLY-DEP-003)",
+      "3.3 Session Configuration & Lifecycle (KLY-SESSION-001, KLY-SESSION-002, KLY-RT-005)",
+      "3.4 File Uploads & Path Traversal (KLY-FILE-001, KLY-FILE-002)",
+      "3.5 SQL Injection (KLY-SQL-001)",
+      "3.6 Cross-Site Scripting / Unsafe Output (KLY-XSS-001)",
+      "3.7 Cross-Site Request Forgery (KLY-CSRF-001 — Laravel & Express)"
+    ],
+    "wordCount": 1814
+  },
+  {
+    "slug": "rules-v0-1-rule-pack",
+    "title": "Klyvex CodeGuard v0.1 Rule Pack",
+    "category": "Start Here & Core Guides",
+    "sourcePath": "docs/rules/V0_1_RULE_PACK.md",
+    "summary": "Status: FROZEN CANDIDATE DEFINITIONS",
+    "headings": [
+      "Shared conventions",
+      "KLY-GIT-001 — Sensitive environment/secrets tracked by Git",
+      "KLY-GIT-002 — Sensitive test/production data committed",
+      "KLY-CSRF-001 — Missing or weak detectable CSRF protection",
+      "KLY-RATE-001 — Sensitive route lacks detectable application-level rate limiting",
+      "KLY-CODE-001 — Suspicious dynamic-execution/backdoor-like construct",
+      "KLY-SESSION-001 — Insecure session cookie/configuration",
+      "KLY-SESSION-002 — Weak session lifecycle handling",
+      "KLY-XSS-001 — Untrusted input reaches HTML output without adequate escaping",
+      "KLY-SQL-001 — Untrusted input reaches dynamic SQL without adequate parameterization",
+      "KLY-FILE-001 — Unsafe file-upload handling",
+      "KLY-FILE-002 — User-controlled filesystem/path-traversal risk"
+    ],
+    "wordCount": 1942
+  },
+  {
+    "slug": "release-process",
+    "title": "Klyvex Shield Release & Publishing Process",
+    "category": "Start Here & Core Guides",
+    "sourcePath": "docs/RELEASE_PROCESS.md",
+    "summary": "This document defines the reproducible, integrity-verified release procedure for Klyvex Shield (codeguard, runtime/php, runtime/node, and intelligence advisory snapshots). Off",
+    "headings": [
+      "1. Versioning Policy",
+      "2. Pre-Release Verification Checklist",
+      "3. Signed Git Tags (GPG or SSH)",
+      "Option A: GPG-Signed Tag",
+      "Option B: SSH-Signed Tag (Git >= 2.34)",
+      "4. Artifact Builds & SHA-256 Checksum Manifest",
+      "5. Provenance & OIDC Publishing Steps",
+      "5.1 PyPI (klyvex-codeguard)",
+      "5.2 npm (klyvex-security)",
+      "5.3 Packagist (klyvex-studios/klyvex-security)",
+      "5.4 GitHub Release",
+      "6. Independent Intelligence Snapshot Update Cadence"
+    ],
+    "wordCount": 1064
+  },
+  {
+    "slug": "security",
+    "title": "Security Policy",
+    "category": "Start Here & Core Guides",
+    "sourcePath": "SECURITY.md",
+    "summary": "Klyvex Shield is security-sensitive software. Vulnerabilities affecting Klyvex Shield's scanners, runtimes, intelligence verification, or CI workflows must be handled through ",
+    "headings": [
+      "Supported Versions",
+      "Reporting a Vulnerability",
+      "What to Include in a Report",
+      "Response & Coordinated Disclosure Timelines",
+      "Safe Harbor & Testing Scope",
+      "Security Design Expectations"
+    ],
+    "wordCount": 656
+  },
+  {
+    "slug": "contributing",
+    "title": "Contributing to Klyvex Shield",
+    "category": "Start Here & Core Guides",
+    "sourcePath": "CONTRIBUTING.md",
+    "summary": "Thank you for your interest in contributing to Klyvex Shield! Klyvex Shield is a deterministic-first, local-first developer security CLI (codeguard) and runtime telemetry ecos",
+    "headings": [
+      "1. Prerequisites & Local Setup",
+      "Editable Python Setup",
+      "2. Running Test Suites & Quality Checks",
+      "Shared Schemas & Python Suites",
+      "PHP & Node.js Runtime Suites",
+      "Full Local Quality Gate",
+      "3. Branching, Commits & Pull Requests",
+      "4. Rule Admission & Promotion Criteria",
+      "5. Licensing & SPDX Header Policy",
+      "6. Security & Privacy Boundaries"
+    ],
+    "wordCount": 874
+  },
+  {
+    "slug": "validation-current",
+    "title": "Klyvex Shield Validation Suite Summary",
+    "category": "Start Here & Core Guides",
+    "sourcePath": "docs/VALIDATION_CURRENT.md",
+    "summary": "Measured on Windows with the 2026.12.26.1 advisory bundle. This synthetic corpus covers 20 static rules and seven PHP runtime rules. Accuracy on other repositories may differ.",
+    "headings": [
+      "Per-Rule Detection Metrics & Graduation",
+      "Runtime Threshold Tuning & Rule-Version Tracking",
+      "CodeGuard Static Scanner Benchmarks",
+      "PHP Shield Runtime Benchmark"
+    ],
+    "wordCount": 935
+  },
+  {
+    "slug": "validation-and-fp-report",
+    "title": "Klyvex Shield v0.1 — Detection Validation, False-Positive Review & Benchmark Report",
+    "category": "Start Here & Core Guides",
+    "sourcePath": "docs/VALIDATION_AND_FP_REPORT.md",
+    "summary": "Historical benchmark. This report documents the earlier 20-rule corpus and snapshot. See the current validation summary for all 27 rules. The earlier benchmark and tuning note",
+    "headings": [
+      "1. Executive Summary & Test Environment",
+      "Measurement Environment Disclosure",
+      "2. Per-Rule Validation Metrics & Graduation Summary",
+      "3. Per-Rule False-Positive (FP) & False-Negative (FN) Review Notes",
+      "3.1 Git & Secret Metadata Rules (KLY-GIT-001, KLY-GIT-002, KLY-GIT-003)",
+      "3.2 Dependency Inventory & Advisory Rules (KLY-DEP-001, KLY-DEP-002, KLY-DEP-003)",
+      "3.3 Language- & Framework-Aware Rules (KLY-SESSION-001 .. KLY-CODE-001)",
+      "3.4 PHP Shield Runtime Rules (KLY-RT-001 .. KLY-RT-005)",
+      "4. Runtime Threshold Tuning & Rule-Version Tracking",
+      "5. Performance Benchmarks",
+      "5.1 CodeGuard Static Scanners (Synthetic Git Repositories)",
+      "5.2 PHP Shield Runtime Event Throughput & Memory Bounds"
+    ],
+    "wordCount": 3244
+  },
+  {
+    "slug": "php-node-parity-report",
+    "title": "Klyvex Shield Runtime — PHP & Node.js Parity Report",
+    "category": "Start Here & Core Guides",
+    "sourcePath": "docs/PHP_NODE_PARITY_REPORT.md",
+    "summary": "This document records the verified semantic parity between the PHP Shield Runtime (runtime/php) and the Node.js Shield Runtime (runtime/node, klyvex-security), aligned with th",
+    "headings": [
+      "1. Runtime Equivalence Matrix",
+      "2. Shared Synthetic Parity Scenarios",
+      "3. Intentional Platform Differences",
+      "4. Verification Commands",
+      "5. Coverage Boundaries"
+    ],
+    "wordCount": 1011
+  },
+  {
+    "slug": "success-criteria",
+    "title": "v0.1 Success Criteria",
+    "category": "Start Here & Core Guides",
+    "sourcePath": "docs/SUCCESS_CRITERIA.md",
+    "summary": "The feasibility study requires measurable success criteria. The categories below are fixed; numeric targets must be finalized before release hardening.",
+    "headings": [
+      "Detection quality",
+      "Secret safety",
+      "CodeGuard performance",
+      "Runtime overhead",
+      "Explainability",
+      "Local-first operation",
+      "Cross-language consistency",
+      "Package/distribution health",
+      "Release decision"
+    ],
+    "wordCount": 663
+  },
+  {
+    "slug": "comprehensive-qa-and-merge-policy",
+    "title": "Comprehensive security QA, failure triage and controlled merges",
+    "category": "Architecture, Security & Reports",
+    "sourcePath": "docs/COMPREHENSIVE_QA_AND_MERGE_POLICY.md",
+    "summary": "The Klyvex model is integrated incrementally. Automated tests are necessary but",
+    "headings": [
+      "Independent validation",
+      "Failure reporting and repair",
+      "Merge sequencing authorized by the operator",
+      "Activation"
+    ],
+    "wordCount": 721
+  },
+  {
+    "slug": "confidence-model",
+    "title": "Confidence Model",
+    "category": "Architecture, Security & Reports",
+    "sourcePath": "docs/CONFIDENCE_MODEL.md",
+    "summary": "Klyvex must distinguish what it can directly verify from what merely looks suspicious.",
+    "headings": [
+      "Confidence levels",
+      "Confirmed",
+      "Likely",
+      "Possible",
+      "Requires Review",
+      "Rules for confidence",
+      "Evidence preservation"
+    ],
+    "wordCount": 286
+  },
+  {
+    "slug": "copilot-sweep-and-fallback-checks",
+    "title": "Copilot review sweep and independent PR validation",
+    "category": "Architecture, Security & Reports",
+    "sourcePath": "docs/COPILOT_SWEEP_AND_FALLBACK_CHECKS.md",
+    "summary": "This runbook covers the Klyvex CodeGuard stacked PRs and the independent",
+    "headings": [
+      "Workflows",
+      "Review eligibility and quota protection",
+      "Manual activation",
+      "Merge/release gates"
+    ],
+    "wordCount": 634
+  },
+  {
+    "slug": "independent-critical-review-fallback",
+    "title": "Critical review without Copilot quota",
+    "category": "Architecture, Security & Reports",
+    "sourcePath": "docs/INDEPENDENT_CRITICAL_REVIEW_FALLBACK.md",
+    "summary": "Klyvex CodeGuard PRs have a critical-review gate. A successfully completed",
+    "headings": [
+      "Prerequisites",
+      "Approval workflow",
+      "During quota exhaustion",
+      "Bootstrap"
+    ],
+    "wordCount": 502
+  },
+  {
+    "slug": "dependency-advisory-strategy",
+    "title": "Dependency Advisory Intelligence Strategy",
+    "category": "Architecture, Security & Reports",
+    "sourcePath": "docs/DEPENDENCY_ADVISORY_STRATEGY.md",
+    "summary": "CodeGuard performs local-first, deterministic security analysis during klyvex scan, klyvex staged, and klyvex ci. Dependency vulnerability scanning must uphold the same securi",
+    "headings": [
+      "1. Purpose and Design Principles",
+      "2. Primary Advisory Source Selection",
+      "Selected Sources for v0.1 Core",
+      "Rationale",
+      "Why NVD-Only Is Insufficient",
+      "Why No Proprietary Paid Feed Is Required for v0.1 Core",
+      "3. Licensing and Redistribution Constraints",
+      "MPL-2.0 Core Code + CC-BY-4.0 Advisory Data",
+      "4. Compact Intelligence Bundle Format",
+      "5. Update Cadence, Immutability, Integrity, and Local Cache Behavior",
+      "Independent Update Path",
+      "Update Cadence and TTL"
+    ],
+    "wordCount": 1783
+  },
+  {
+    "slug": "roadmap",
+    "title": "Engineering Roadmap",
+    "category": "Architecture, Security & Reports",
+    "sourcePath": "docs/ROADMAP.md",
+    "summary": "This roadmap converts the feasibility study into an implementation sequence. Dates are intentionally not hard-coded; work moves forward only when the acceptance criteria of th",
+    "headings": [
+      "Phase 0 — Product definition",
+      "Phase 1 — Shared specification",
+      "Phase 2 — CodeGuard CLI MVP",
+      "Phase 3 — High-confidence scanners",
+      "Phase 4 — Initial language/framework-aware checks",
+      "Phase 5 — Incremental watch mode",
+      "Phase 6 — Pre-commit and CI hardening",
+      "Phase 7 — PHP Shield Runtime MVP",
+      "Phase 8 — Detection validation",
+      "Phase 9 — Passive Back to Sender",
+      "Phase 10 — Node.js Runtime",
+      "Phase 11 — Release hardening"
+    ],
+    "wordCount": 962
+  },
+  {
+    "slug": "hybrid-protection-architecture",
+    "title": "Hybrid Protection Architecture: Open Core vs. Private Server Capabilities",
+    "category": "Architecture, Security & Reports",
+    "sourcePath": "docs/HYBRID_PROTECTION_ARCHITECTURE.md",
+    "summary": "Applies to: Klyvex Security (klyvex-codeguard on PyPI, klyvex-security on npm, klyvex-studios/klyvex-security on Composer)",
+    "headings": [
+      "1. Engineering Reality: Why Client-Side Public Packages Cannot Be Non-Reverse-Engineerable",
+      "2. Recommended Hybrid Architecture (klyvexsecurity Open Core + security.klyvex-studios.tech Cloud)",
+      "Separation of Responsibilities",
+      "3. Client Integrity Hardening (What Is Worth Doing in Open Packages)"
+    ],
+    "wordCount": 689
+  },
+  {
+    "slug": "v0-1-release-readiness",
+    "title": "Klyvex Shield v0.1 — Release Readiness Review",
+    "category": "Architecture, Security & Reports",
+    "sourcePath": "docs/V0_1_RELEASE_READINESS.md",
+    "summary": "Status: v0.1 Engineering Hardening Complete (Human / Field Validation Gate Remains Open)",
+    "headings": [
+      "1. Installation & Configuration Summary",
+      "2. Supported Language, Framework & Ecosystem Matrix",
+      "3. Coverage Boundaries & False-Positive Guidance",
+      "4. Measured Package Sizes",
+      "5. Full-Scan & Runtime-Overhead Benchmarks",
+      "5.1 CodeGuard Static Scan Latency",
+      "5.2 Incremental Watch Mode (klyvex dev)",
+      "5.3 Shield Runtime Event Throughput & Memory Bounds",
+      "6. Rule & Intelligence Versioning and Independent Update Process",
+      "7. Dependency Audit",
+      "7.1 Runtime Dependencies (Production Packages)",
+      "7.2 Pinned CI & Development Toolchain Versions"
+    ],
+    "wordCount": 1960
+  },
+  {
+    "slug": "product-scope",
+    "title": "Klyvex Shield v0.1 Product Scope",
+    "category": "Architecture, Security & Reports",
+    "sourcePath": "docs/PRODUCT_SCOPE.md",
+    "summary": "Klyvex Shield exists to reduce security mistakes that small developers and fast-moving web teams commonly miss before and after deployment.",
+    "headings": [
+      "Purpose",
+      "Initial target user",
+      "v0.1 includes",
+      "v0.1 does not include",
+      "Candidate initial rule pack",
+      "Definition of done for a v0.1 rule",
+      "Product promise boundary"
+    ],
+    "wordCount": 450
+  },
+  {
+    "slug": "v0-1-scope-review",
+    "title": "Klyvex Shield v0.1 Scope Review",
+    "category": "Architecture, Security & Reports",
+    "sourcePath": "docs/V0_1_SCOPE_REVIEW.md",
+    "summary": "Status: FROZEN for implementation",
+    "headings": [
+      "Reviewed source documents",
+      "Frozen target",
+      "Frozen v0.1 capability boundary",
+      "Frozen candidate rule set",
+      "Security and evidence constraints",
+      "Rule admission gate",
+      "Review findings",
+      "Change control"
+    ],
+    "wordCount": 737
+  },
+  {
+    "slug": "work-scheduler",
+    "title": "Klyvex Shield Work Scheduler",
+    "category": "Architecture, Security & Reports",
+    "sourcePath": "docs/WORK_SCHEDULER.md",
+    "summary": "This file defines the order in which engineering tasks should be picked up. It is intentionally dependency-driven rather than date-driven.",
+    "headings": [
+      "Scheduling rule",
+      "Queue",
+      "Parallel work that is safe",
+      "Work that should not run in parallel prematurely",
+      "Per-task workflow",
+      "Scheduler handoff format"
+    ],
+    "wordCount": 508
+  },
+  {
+    "slug": "vertex-pr-review-setup",
+    "title": "Klyvex solo-maintainer Gemini review and CI merge gate",
+    "category": "Architecture, Security & Reports",
+    "sourcePath": "docs/VERTEX_PR_REVIEW_SETUP.md",
+    "summary": "The owner is Klyvex's sole maintainer. No third-party human approval is necessary under the requested project policy. A trusted GitHub Action validates CodeGuard, backend and ",
+    "headings": [
+      "Release sequence",
+      "Safety, billing and scope",
+      "GitHub variables",
+      "First deployment",
+      "Troubleshooting"
+    ],
+    "wordCount": 682
+  },
+  {
+    "slug": "security-review-pipeline",
+    "title": "Klyvex three-layer security review (November 2026)",
+    "category": "Architecture, Security & Reports",
+    "sourcePath": "docs/SECURITY_REVIEW_PIPELINE.md",
+    "summary": "1. Semgrep CE: a tokenless, read-only, pinned CLI executes local high-confidence",
+    "headings": [
+      "Mandatory order",
+      "Safety and costs",
+      "Maintenance"
+    ],
+    "wordCount": 352
+  },
+  {
+    "slug": "back-to-sender-analysis",
+    "title": "Passive Back to Sender Defensive Analysis",
+    "category": "Architecture, Security & Reports",
+    "sourcePath": "docs/BACK_TO_SENDER_ANALYSIS.md",
+    "summary": "The Back to Sender analysis layer (codeguard/backtosender.py) provides strictly passive, local, deterministic defensive analysis over normalized Klyvex Shield Runtime telemetr",
+    "headings": [
+      "Purpose",
+      "Explicit Security Non-Goals & Defensive Boundaries",
+      "Architecture & Data Flow",
+      "1. Evidence Preservation & Privacy Model",
+      "2. Chronological Timeline Reconstruction",
+      "3. Pseudonymous Related Activity Grouping",
+      "4. Behavioral Indicator Derivation (Confirmed vs. Heuristic)",
+      "5. Sanitized Case Reports (JSON & Markdown)",
+      "6. Optional Authorized Replay Planner (Strictly Offline Dry-Run)",
+      "Fail-Closed Safety Gates"
+    ],
+    "wordCount": 1396
+  },
+  {
+    "slug": "privacy-model",
+    "title": "Privacy Model",
+    "category": "Architecture, Security & Reports",
+    "sourcePath": "docs/PRIVACY_MODEL.md",
+    "summary": "Klyvex Shield should collect the minimum information required to establish security evidence. Developer consent does not justify collecting data that is unnecessary for detect",
+    "headings": [
+      "Principle",
+      "Local-first default",
+      "Data that should not be stored by default",
+      "Preferred runtime fields",
+      "Pseudonymization",
+      "Secret findings",
+      "Retention",
+      "Future hosted services"
+    ],
+    "wordCount": 336
+  },
+  {
+    "slug": "rule-specification",
+    "title": "Rule Specification",
+    "category": "Architecture, Security & Reports",
+    "sourcePath": "docs/RULE_SPECIFICATION.md",
+    "summary": "Every Klyvex rule must be defined before implementation.",
+    "headings": [
+      "Required metadata",
+      "Rule lifecycle",
+      "Initial candidate rules",
+      "KLY-GIT-001 — sensitive environment/secrets tracked by Git",
+      "KLY-GIT-002 — sensitive test/production data committed",
+      "KLY-CSRF-001 — missing or weak detectable CSRF protection",
+      "KLY-RATE-001 — sensitive route lacks detectable application-level rate limiting",
+      "KLY-CODE-001 — suspicious execution/backdoor-like construct",
+      "KLY-SESSION-001 — insecure session cookie/configuration",
+      "KLY-SESSION-002 — weak session lifecycle handling",
+      "KLY-XSS-001 — untrusted input reaches HTML output",
+      "KLY-SQL-001 — untrusted input reaches dynamic SQL"
+    ],
+    "wordCount": 575
+  },
+  {
+    "slug": "telemetry-spec",
+    "title": "Runtime Telemetry Specification",
+    "category": "Architecture, Security & Reports",
+    "sourcePath": "docs/TELEMETRY_SPEC.md",
+    "summary": "Shield Runtime observes application-level security events while minimizing data collection.",
+    "headings": [
+      "Goal",
+      "Event families",
+      "Authentication",
+      "Authorization",
+      "Requests",
+      "Sessions",
+      "Administration",
+      "Correlation keys",
+      "Prohibited-by-default raw data",
+      "Event processing",
+      "Runtime tuning"
+    ],
+    "wordCount": 338
+  },
+  {
+    "slug": "security-boundaries",
+    "title": "Security Boundaries",
+    "category": "Architecture, Security & Reports",
+    "sourcePath": "docs/SECURITY_BOUNDARIES.md",
+    "summary": "Klyvex Shield is a developer-focused security toolkit for identifying selected developer/configuration weaknesses and observing security-relevant application behavior.",
+    "headings": [
+      "What Klyvex Shield is",
+      "What it does not replace",
+      "Findings are bounded claims",
+      "Back to Sender boundary",
+      "AI boundary",
+      "Coverage boundary"
+    ],
+    "wordCount": 282
+  },
+  {
+    "slug": "threat-model",
+    "title": "Threat Model",
+    "category": "Architecture, Security & Reports",
+    "sourcePath": "docs/THREAT_MODEL.md",
+    "summary": "This document defines the initial threats Klyvex Shield is intended to observe or reduce in v0.1. It is not a claim of complete application security coverage.",
+    "headings": [
+      "Scope",
+      "Assets to protect",
+      "Primary developer-side threats",
+      "Accidental secret exposure",
+      "Dangerous deployment artifacts",
+      "Unsafe application patterns",
+      "Primary runtime threats",
+      "Trust boundaries",
+      "Developer machine",
+      "Application runtime",
+      "Local storage",
+      "Optional future Klyvex services"
+    ],
+    "wordCount": 486
+  },
+  {
+    "slug": "codeguard-blob-reader-boundary",
+    "title": "Bounded Git-index blob reads — Issue #5 partial checkpoint",
+    "category": "CodeGuard Technical Specs",
+    "sourcePath": "docs/CODEGUARD_BLOB_READER_BOUNDARY.md",
+    "summary": "codeguard/scanners/blobreader.py adds an internal, local-only primitive",
+    "headings": [
+      "Scope",
+      "Limits and error behavior",
+      "Synthetic acceptance",
+      "Verification checkpoint"
+    ],
+    "wordCount": 316
+  },
+  {
+    "slug": "codeguard-secret-assignment-candidate",
+    "title": "CodeGuard candidate rule validation",
+    "category": "CodeGuard Technical Specs",
+    "sourcePath": "docs/CODEGUARD_SECRET_ASSIGNMENT_CANDIDATE.md",
+    "summary": "This change adds a deterministic local candidate rule for Issue #5. It is disabled by default and is stacked on PR #24.",
+    "headings": [],
+    "wordCount": 156
+  },
+  {
+    "slug": "codeguard-cli-mvp",
+    "title": "CodeGuard CLI skeleton (Issue #4)",
+    "category": "CodeGuard Technical Specs",
+    "sourcePath": "docs/CODEGUARD_CLI_MVP.md",
+    "summary": "This checkpoint implements CLI orchestration, not malware scanning or vulnerability detection.",
+    "headings": [
+      "Installation and usage",
+      "Project discovery and configuration",
+      "Exit codes",
+      "Finding contract",
+      "Limitations and follow-up",
+      "Local validation"
+    ],
+    "wordCount": 707
+  },
+  {
+    "slug": "codeguard-ignore-coverage",
+    "title": "CodeGuard Git ignore-policy advisory (Issue #5 checkpoint)",
+    "category": "CodeGuard Technical Specs",
+    "sourcePath": "docs/CODEGUARD_IGNORE_COVERAGE.md",
+    "summary": "This bounded addition introduces KLY-GIT-002 for local Git repositories.",
+    "headings": [
+      "Rule behavior",
+      "Acceptance and limitations",
+      "Verified CI checkpoint",
+      "Pull request and current acceptance checkpoint",
+      "Local suffix coverage extension (2026-10-25; stacked checkpoint)",
+      "Nested environment-file path acceptance (2026-10-25)",
+      "Complete root/nested environment-name matrix (2026-10-25)",
+      "Machine-local exclusion isolation (2026-10-25)",
+      "Bounded Git verbose-output reader (2026-10-25)",
+      "Tracked ignore-policy provenance (2026-10-25)",
+      "Unstaged policy edit isolation (2026-10-25)",
+      "Git index flag provenance hardening (2026-10-25)"
+    ],
+    "wordCount": 2001
+  },
+  {
+    "slug": "codeguard-watch-mode",
+    "title": "CodeGuard Incremental Watch Mode (klyvex dev)",
+    "category": "CodeGuard Technical Specs",
+    "sourcePath": "docs/CODEGUARD_WATCH_MODE.md",
+    "summary": "klyvex dev provides a local-first, incremental filesystem watch engine (codeguard/watch.py) that keeps security feedback fast during active development without blindly re-runn",
+    "headings": [
+      "Overview",
+      "Architecture",
+      "Fail-Closed & Privacy Guarantees",
+      "Memory & Storage Bounds",
+      "CLI Usage",
+      "Coverage Boundaries",
+      "Benchmark Verification"
+    ],
+    "wordCount": 631
+  },
+  {
+    "slug": "codeguard-template-suffix-regression",
+    "title": "Dotenv template suffix regression (Issue #5)",
+    "category": "CodeGuard Technical Specs",
+    "sourcePath": "docs/CODEGUARD_TEMPLATE_SUFFIX_REGRESSION.md",
+    "summary": "The default-off Git-index candidate detector excludes known template markers when they form a complete dot-delimited component anywhere after .env.. This covers both .env.exam",
+    "headings": [
+      "Verified acceptance — October 22, 2026"
+    ],
+    "wordCount": 138
+  },
+  {
+    "slug": "codeguard-dotenv-unquoted",
+    "title": "Experimental unquoted dotenv candidates (Issue #5)",
+    "category": "CodeGuard Technical Specs",
+    "sourcePath": "docs/CODEGUARD_DOTENV_UNQUOTED.md",
+    "summary": "This bounded checkpoint is stacked on PR #25 (which depends on #24 through #17). It is not independently merge-ready, and the detector remains default-off.",
+    "headings": [],
+    "wordCount": 182
+  },
+  {
+    "slug": "codeguard-dotenv-exported-quoted",
+    "title": "Exported quoted dotenv assignments — Issue #5 partial checkpoint",
+    "category": "CodeGuard Technical Specs",
+    "sourcePath": "docs/CODEGUARD_DOTENV_EXPORTED_QUOTED.md",
+    "summary": "This checkpoint extends the default-off, local-only Git-index candidate rule on PR #26. This branch is stacked on PR #26, which depends on PRs #25 through #17. It cannot be me",
+    "headings": [
+      "CRLF acceptance repair",
+      "Template-family false-positive repair"
+    ],
+    "wordCount": 365
+  },
+  {
+    "slug": "codeguard-artifact-filename-rule",
+    "title": "Git artifact filename review rule (Issue #5 checkpoint)",
+    "category": "CodeGuard Technical Specs",
+    "sourcePath": "docs/CODEGUARD_ARTIFACT_FILENAME_RULE.md",
+    "summary": "This bounded extension to KLY-GIT-001 classifies Git-index filename",
+    "headings": [],
+    "wordCount": 122
+  },
+  {
+    "slug": "codeguard-git-scanner-spec",
+    "title": "Git metadata scanner — Issue #5 partial implementation",
+    "category": "CodeGuard Technical Specs",
+    "sourcePath": "docs/CODEGUARD_GIT_SCANNER_SPEC.md",
+    "summary": "The local CodeGuard CLI enables git-path-metadata for Git repositories in",
+    "headings": [
+      "Current shipped scope",
+      "Verification",
+      "Explicitly not yet implemented"
+    ],
+    "wordCount": 343
+  },
+  {
+    "slug": "codeguard-index-content-boundary",
+    "title": "Git-index object boundary — Issue #5 partial checkpoint",
+    "category": "CodeGuard Technical Specs",
+    "sourcePath": "docs/CODEGUARD_INDEX_CONTENT_BOUNDARY.md",
+    "summary": "codeguard/scanners/indexblobs.py provides a deterministic internal",
+    "headings": [
+      "Implemented",
+      "Verified regression scope",
+      "Remaining before a credential-content rule may ship"
+    ],
+    "wordCount": 328
+  },
+  {
+    "slug": "codeguard-language-rules",
+    "title": "Klyvex CodeGuard Language- and Framework-Aware Security Rules",
+    "category": "CodeGuard Technical Specs",
+    "sourcePath": "docs/CODEGUARD_LANGUAGE_RULES.md",
+    "summary": "Status: Experimental (Default-Off)",
+    "headings": [
+      "Experimental Gating",
+      "Coverage Matrix (Priority Order)",
+      "Explicit Framework Adapter Boundaries",
+      "Unsupported Framework Handling (KLY-CSRF-001, KLY-RATE-001)",
+      "Rule-by-Rule Scope and Confidence Limits",
+      "1. Session Configuration & Lifecycle (KLY-SESSION-001, KLY-SESSION-002)",
+      "2. File Upload & Path Traversal (KLY-FILE-001, KLY-FILE-002)",
+      "3. SQL Injection-Relevant Flows (KLY-SQL-001)",
+      "4. XSS-Relevant Flows (KLY-XSS-001)",
+      "5. CSRF Protection (KLY-CSRF-001 — Laravel & Express Only)",
+      "6. Sensitive-Route Rate-Limit Evidence (KLY-RATE-001 — Laravel & Express Only)",
+      "7. Suspicious Dynamic-Execution / Backdoor-Like Constructs (KLY-CODE-001)"
+    ],
+    "wordCount": 1201
+  },
+  {
+    "slug": "codeguard-tar-archive-formats-acceptance",
+    "title": "CodeGuard additional TAR archive format coverage — Issue #5 (partial)",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_TAR_ARCHIVE_FORMATS_ACCEPTANCE.md",
+    "summary": "This bounded checkpoint extends the conservative Git filename-only archive advisory to uncompressed TAR and TAR.XZ, TAR.BZ2, and TAR.ZST. It is stacked directly on PR #31 (pha",
+    "headings": [
+      "Scope and dependency",
+      "Synthetic acceptance",
+      "Limits and review gates"
+    ],
+    "wordCount": 276
+  },
+  {
+    "slug": "codeguard-archive-token-boundaries-acceptance",
+    "title": "CodeGuard archive filename token boundaries — Issue #5 (partial)",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_ARCHIVE_TOKEN_BOUNDARIES_ACCEPTANCE.md",
+    "summary": "This checkpoint is stacked directly on PR #30 (phase3/codeguard-csv-export-boundaries-issue-5). PR #30 depends on PR #29 and PRs #28 through #17. Review this branch against PR",
+    "headings": [
+      "Stack and scope",
+      "Synthetic acceptance and limitations",
+      "Acceptance gates"
+    ],
+    "wordCount": 286
+  },
+  {
+    "slug": "codeguard-archive-fixture-cues-acceptance",
+    "title": "CodeGuard archive fixture-cue exclusions — Issue #5 (partial)",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_ARCHIVE_FIXTURE_CUES_ACCEPTANCE.md",
+    "summary": "This checkpoint is stacked on PR #32 (phase3/codeguard-archive-format-coverage-issue-5), with upstream PRs #31 through #17. It is not independently merge-ready until upstream ",
+    "headings": [
+      "Scope and stack",
+      "Acceptance and synthetic validation",
+      "Gates"
+    ],
+    "wordCount": 295
+  },
+  {
+    "slug": "codeguard-aws-credentials-path-acceptance",
+    "title": "CodeGuard AWS shared-credentials filename cue — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_AWS_CREDENTIALS_PATH_ACCEPTANCE.md",
+    "summary": "Extend the existing local-only, deterministic, metadata-only Git path",
+    "headings": [
+      "Bounded scope",
+      "Synthetic acceptance criteria",
+      "Validation"
+    ],
+    "wordCount": 288
+  },
+  {
+    "slug": "codeguard-azure-cli-token-cache-acceptance",
+    "title": "CodeGuard Azure CLI token-cache filename cues — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_AZURE_CLI_TOKEN_CACHE_ACCEPTANCE.md",
+    "summary": "Azure CLI may store cached authentication material in the conventional",
+    "headings": [
+      "Scope",
+      "Boundaries and safe handling",
+      "Synthetic acceptance",
+      "Validation commands",
+      "Stack and release boundary"
+    ],
+    "wordCount": 400
+  },
+  {
+    "slug": "codeguard-cargo-credentials-acceptance",
+    "title": "CodeGuard Cargo registry credentials filename acceptance — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_CARGO_CREDENTIALS_ACCEPTANCE.md",
+    "summary": "KLY-GIT-001 flags Git-tracked or staged exact .cargo/credentials and .cargo/credentials.toml paths, including nested and case-variant paths. Cargo may store registry authentic",
+    "headings": [
+      "Scope and evidence boundary",
+      "Synthetic acceptance checks",
+      "False-positive / false-negative boundaries",
+      "Reproduce",
+      "Stack and review"
+    ],
+    "wordCount": 360
+  },
+  {
+    "slug": "codeguard-gcloud-sdk-db-acceptance",
+    "title": "CodeGuard Cloud SDK credential DB filenames — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_GCLOUD_SDK_DB_ACCEPTANCE.md",
+    "summary": "The metadata-only KLY-GIT-001 scanner flags Git-tracked or staged",
+    "headings": [
+      "Scope and security boundary",
+      "Synthetic fixtures and boundaries",
+      "Validation",
+      "Safe remediation and stack"
+    ],
+    "wordCount": 392
+  },
+  {
+    "slug": "codeguard-composer-auth-acceptance",
+    "title": "CodeGuard Composer authentication filename acceptance — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_COMPOSER_AUTH_ACCEPTANCE.md",
+    "summary": "KLY-GIT-001 reports Git-tracked or staged paths whose immediate parent is exactly .composer or composer and basename is exactly auth.json, including nested and case-variant pa",
+    "headings": [
+      "Scope and evidence boundary",
+      "Synthetic acceptance checks",
+      "False-positive and false-negative boundaries",
+      "Reproduce",
+      "Stack and review"
+    ],
+    "wordCount": 363
+  },
+  {
+    "slug": "codeguard-containers-registry-auth-acceptance",
+    "title": "CodeGuard containers registry authentication filename acceptance — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_CONTAINERS_REGISTRY_AUTH_ACCEPTANCE.md",
+    "summary": "KLY-GIT-001 reports Git-tracked or staged paths whose immediate parent is exactly containers and whose basename is exactly auth.json, including nested and case-variant paths. ",
+    "headings": [
+      "Scope and evidence boundary",
+      "Synthetic acceptance checks",
+      "False-positive and false-negative boundaries",
+      "Reproduce",
+      "Stack and review"
+    ],
+    "wordCount": 387
+  },
+  {
+    "slug": "codeguard-credential-dotfiles-acceptance",
+    "title": "CodeGuard credential dotfile filename cues — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_CREDENTIAL_DOTFILES_ACCEPTANCE.md",
+    "summary": "Extend the existing deterministic, local-only, metadata-only Git filename scanner",
+    "headings": [
+      "Bounded scope",
+      "Acceptance and limitations",
+      "Validation"
+    ],
+    "wordCount": 333
+  },
+  {
+    "slug": "codeguard-cross-family-matrix-acceptance",
+    "title": "CodeGuard cross-family synthetic classification matrix — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_CROSS_FAMILY_MATRIX_ACCEPTANCE.md",
+    "summary": "This bounded checkpoint establishes a repeatable synthetic boundary baseline",
+    "headings": [
+      "Purpose",
+      "Acceptance",
+      "How to run",
+      "Interpretation and release gates",
+      "Dependency"
+    ],
+    "wordCount": 428
+  },
+  {
+    "slug": "codeguard-csv-export-boundaries-acceptance",
+    "title": "CodeGuard CSV export filename boundaries — Issue #5 (partial)",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_CSV_EXPORT_BOUNDARIES_ACCEPTANCE.md",
+    "summary": "This checkpoint is stacked on PR #29 (phase3/codeguard-structured-data-exports-issue-5), itself dependent on PRs #28 → #27 → #26 → #25 → #24 → #23 → #22 → #21 → #20 → #19 → #1",
+    "headings": [
+      "Dependency and review boundaries",
+      "Bounded change",
+      "Synthetic acceptance matrix",
+      "Acceptance gates"
+    ],
+    "wordCount": 365
+  },
+  {
+    "slug": "codeguard-dart-pub-auth-acceptance",
+    "title": "CodeGuard Dart pub authentication filenames — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_DART_PUB_AUTH_ACCEPTANCE.md",
+    "summary": "KLY-GIT-001 recognizes Git-tracked or staged paths with either of these exact trailing components:",
+    "headings": [
+      "Scope and source",
+      "Synthetic acceptance checks",
+      "False-positive and false-negative review",
+      "Reproduce",
+      "Dependency and release boundary"
+    ],
+    "wordCount": 403
+  },
+  {
+    "slug": "codeguard-direnv-config-acceptance",
+    "title": "CodeGuard direnv .envrc filename acceptance (partial Issue #5)",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_DIRENV_CONFIG_ACCEPTANCE.md",
+    "summary": "A Git-tracked or staged file with the exact basename .envrc",
+    "headings": [
+      "Scope and classification",
+      "Security boundaries and false-positive review",
+      "Synthetic acceptance tests",
+      "Dependency and review gate"
+    ],
+    "wordCount": 357
+  },
+  {
+    "slug": "codeguard-docker-config-path-acceptance",
+    "title": "CodeGuard exact Docker CLI config path — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_DOCKER_CONFIG_PATH_ACCEPTANCE.md",
+    "summary": "This checkpoint extends the existing local-first, deterministic, metadata-only",
+    "headings": [
+      "Purpose and scope",
+      "Boundaries and non-goals",
+      "Synthetic acceptance cases",
+      "Synthetic false-positive / false-negative corpus (follow-up acceptance)",
+      "Validation commands",
+      "Remaining Issue #5 work"
+    ],
+    "wordCount": 576
+  },
+  {
+    "slug": "codeguard-js-variable-candidates-acceptance",
+    "title": "CodeGuard experimental JS/TS variable assignment candidates — Issue #5 (partial)",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_JS_VARIABLE_CANDIDATES_ACCEPTANCE.md",
+    "summary": "This checkpoint is stacked on PR #36 (branch phase3/codeguard-tracked-path-record-cap-issue-5) and therefore depends on PRs #17–#36. Its review base must be PR #36's branch, n",
+    "headings": [
+      "Scope and dependency",
+      "Synthetic acceptance",
+      "Validation",
+      "Remaining work",
+      "2026-10-23 acceptance-gap follow-up"
+    ],
+    "wordCount": 669
+  },
+  {
+    "slug": "codeguard-fish-history-acceptance",
+    "title": "CodeGuard fish shell history filename acceptance — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_FISH_HISTORY_ACCEPTANCE.md",
+    "summary": "KLY-GIT-001 now treats an exact fish/fishhistory Git-tracked or staged path, including nested data directories and case variants, as a medium-severity, possible-confidence rev",
+    "headings": [
+      "Scope",
+      "Acceptance and limitations",
+      "Reproduce",
+      "Dependency and release gate"
+    ],
+    "wordCount": 359
+  },
+  {
+    "slug": "codeguard-git-credential-store-acceptance",
+    "title": "CodeGuard Git credential-store filename cue — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_GIT_CREDENTIAL_STORE_ACCEPTANCE.md",
+    "summary": "The local metadata-only KLY-GIT-001 scanner flags the exact",
+    "headings": [
+      "Security scope",
+      "Exact-match boundaries",
+      "Five synthetic regression tests",
+      "Validation commands",
+      "Dependency and remaining acceptance"
+    ],
+    "wordCount": 415
+  },
+  {
+    "slug": "codeguard-index-record-integrity-acceptance",
+    "title": "CodeGuard Git-index record framing — Issue #5 (partial)",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_INDEX_RECORD_INTEGRITY_ACCEPTANCE.md",
+    "summary": "This bounded hardening checkpoint is stacked on PR #38",
+    "headings": [
+      "Scope and dependency",
+      "Acceptance and privacy",
+      "Validation",
+      "Outstanding gates"
+    ],
+    "wordCount": 362
+  },
+  {
+    "slug": "codeguard-gh-cli-hosts-acceptance",
+    "title": "CodeGuard GitHub CLI hosts.yml filename cue — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_GH_CLI_HOSTS_ACCEPTANCE.md",
+    "summary": "The local, deterministic, metadata-only KLY-GIT-001 scanner recognizes",
+    "headings": [
+      "Scope and security model",
+      "Conservative boundaries",
+      "Synthetic acceptance",
+      "Validation",
+      "Remaining Issue #5 work"
+    ],
+    "wordCount": 368
+  },
+  {
+    "slug": "codeguard-glab-cli-config-acceptance",
+    "title": "CodeGuard GitLab glab CLI configuration filename — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_GLAB_CLI_CONFIG_ACCEPTANCE.md",
+    "summary": "KLY-GIT-001 recognizes a Git-tracked or staged path whose final two components are exactly glab-cli/config.yml, including the conventional .config/glab-cli/config.yml location",
+    "headings": [
+      "Scope and authoritative source",
+      "Synthetic acceptance criteria",
+      "False-positive/negative and privacy boundaries",
+      "Reproduce",
+      "Stacked dependency and release boundary"
+    ],
+    "wordCount": 398
+  },
+  {
+    "slug": "codeguard-gcloud-adc-path-acceptance",
+    "title": "CodeGuard Google Cloud SDK ADC path — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_GCLOUD_ADC_PATH_ACCEPTANCE.md",
+    "summary": "This bounded checkpoint extends the local-only, deterministic, metadata-only",
+    "headings": [
+      "Scope",
+      "Boundaries",
+      "Synthetic acceptance",
+      "Validation",
+      "Remaining Issue #5 work",
+      "Cross-provider acceptance extension"
+    ],
+    "wordCount": 532
+  },
+  {
+    "slug": "codeguard-gradle-user-properties-acceptance",
+    "title": "CodeGuard Gradle user-home properties filename acceptance — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_GRADLE_USER_PROPERTIES_ACCEPTANCE.md",
+    "summary": "KLY-GIT-001 reports Git-tracked or staged paths whose immediate parent is exactly .gradle and whose basename is exactly gradle.properties, including nested and case-variant pa",
+    "headings": [
+      "Scope and evidence boundary",
+      "Synthetic acceptance checks",
+      "False-positive and false-negative boundaries",
+      "Reproduce",
+      "Stack and review"
+    ],
+    "wordCount": 376
+  },
+  {
+    "slug": "codeguard-helm-registry-auth-acceptance",
+    "title": "CodeGuard Helm OCI registry authentication filename acceptance — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_HELM_REGISTRY_AUTH_ACCEPTANCE.md",
+    "summary": "KLY-GIT-001 reports Git-tracked or staged paths whose final three components are exactly helm/registry/config.json, including the conventional $XDGCONFIGHOME/helm/registry/con",
+    "headings": [
+      "Scope and evidence boundary",
+      "Synthetic acceptance checks",
+      "False-positive / false-negative boundaries",
+      "Reproduce",
+      "Stack and review"
+    ],
+    "wordCount": 361
+  },
+  {
+    "slug": "codeguard-cli-history-acceptance",
+    "title": "CodeGuard interactive CLI history filename acceptance (partial Issue #5)",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_CLI_HISTORY_ACCEPTANCE.md",
+    "summary": "Git-tracked or staged files with the exact case-insensitive basenames",
+    "headings": [
+      "Scope and classification",
+      "Boundaries and safety",
+      "Synthetic acceptance",
+      "Dependency and review"
+    ],
+    "wordCount": 366
+  },
+  {
+    "slug": "codeguard-ipython-history-acceptance",
+    "title": "CodeGuard IPython history filename acceptance — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_IPYTHON_HISTORY_ACCEPTANCE.md",
+    "summary": "KLY-GIT-001 classifies the conventional Git-tracked or staged .ipython/profile<name>/history.sqlite path as medium severity / possible confidence. The profile component must m",
+    "headings": [
+      "Scope and evidence boundary",
+      "Synthetic acceptance checks",
+      "False-positive and false-negative limits",
+      "Reproduce",
+      "Stack and review"
+    ],
+    "wordCount": 374
+  },
+  {
+    "slug": "codeguard-java-keystore-acceptance",
+    "title": "CodeGuard Java/Android keystore Git filename cue — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_JAVA_KEYSTORE_ACCEPTANCE.md",
+    "summary": "This bounded checkpoint extends existing local-only KLY-GIT-001 filename",
+    "headings": [
+      "Scope",
+      "Boundaries and false-positive review",
+      "Synthetic acceptance",
+      "Stack and review"
+    ],
+    "wordCount": 401
+  },
+  {
+    "slug": "codeguard-keepass-kdbx-acceptance",
+    "title": "CodeGuard KeePass vault filename cue — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_KEEPASS_KDBX_ACCEPTANCE.md",
+    "summary": "This bounded checkpoint adds a filename-only Git metadata cue for",
+    "headings": [
+      "Scope and rationale",
+      "Boundaries, false positives and remediation",
+      "Synthetic acceptance and validation",
+      "Review dependency"
+    ],
+    "wordCount": 388
+  },
+  {
+    "slug": "codeguard-kubeconfig-path-acceptance",
+    "title": "CodeGuard Kubernetes kubeconfig filename cue — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_KUBECONFIG_PATH_ACCEPTANCE.md",
+    "summary": "This bounded checkpoint extends the local-only, deterministic, metadata-only",
+    "headings": [
+      "Scope and dependency",
+      "Synthetic acceptance checklist",
+      "Validation commands"
+    ],
+    "wordCount": 336
+  },
+  {
+    "slug": "codeguard-maven-settings-acceptance",
+    "title": "CodeGuard Maven user-settings filename acceptance — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_MAVEN_SETTINGS_ACCEPTANCE.md",
+    "summary": "KLY-GIT-001 flags Git-tracked or staged paths with the exact immediate parent .m2 and basename settings.xml or settings-security.xml, including nested and case-variant paths. ",
+    "headings": [
+      "Scope and evidence boundary",
+      "Synthetic acceptance checks",
+      "False-positive and false-negative boundaries",
+      "Reproduce",
+      "Stack and review"
+    ],
+    "wordCount": 398
+  },
+  {
+    "slug": "codeguard-mysql-client-credential-paths-acceptance",
+    "title": "CodeGuard MySQL client credential filenames — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_MYSQL_CLIENT_CREDENTIAL_PATHS_ACCEPTANCE.md",
+    "summary": "The Git metadata-only KLY-GIT-001 scanner now recognizes two exact",
+    "headings": [
+      "Scope and rule",
+      "Boundaries and false-positive review",
+      "Synthetic acceptance checks",
+      "Stacked review dependency"
+    ],
+    "wordCount": 418
+  },
+  {
+    "slug": "codeguard-node-repl-history-acceptance",
+    "title": "CodeGuard Node.js REPL history filename acceptance — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_NODE_REPL_HISTORY_ACCEPTANCE.md",
+    "summary": "KLY-GIT-001 now treats exact .nodereplhistory Git-tracked or staged basenames (including nested paths and case variants) as medium-severity, possible-confidence review cues. T",
+    "headings": [
+      "Scope",
+      "Acceptance and limitations",
+      "Reproduce",
+      "Dependency and release gate"
+    ],
+    "wordCount": 316
+  },
+  {
+    "slug": "codeguard-nuget-user-config-acceptance",
+    "title": "CodeGuard NuGet user-level configuration paths — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_NUGET_USER_CONFIG_ACCEPTANCE.md",
+    "summary": "KLY-GIT-001 recognizes Git-tracked or staged paths with the exact conventional user-wide NuGet configuration suffixes:",
+    "headings": [
+      "Scope and authoritative source",
+      "Synthetic acceptance",
+      "False-positive/negative and security limits",
+      "Reproduce",
+      "Stack and release boundary"
+    ],
+    "wordCount": 371
+  },
+  {
+    "slug": "codeguard-package-auth-dotfiles-acceptance",
+    "title": "CodeGuard package-manager auth dotfiles — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_PACKAGE_AUTH_DOTFILES_ACCEPTANCE.md",
+    "summary": "Extend the existing deterministic, local-only, metadata-only KLY-GIT-001",
+    "headings": [
+      "Purpose and bounded scope",
+      "Deliberate false-positive boundaries",
+      "Synthetic acceptance",
+      "Validation",
+      "Outstanding Issue #5 work"
+    ],
+    "wordCount": 361
+  },
+  {
+    "slug": "codeguard-pip-config-acceptance",
+    "title": "CodeGuard pip package-index config filename acceptance — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_PIP_CONFIG_ACCEPTANCE.md",
+    "summary": "KLY-GIT-001 recognizes Git-tracked or staged files named pip.conf or pip.ini directly inside a directory named pip or .pip (including conventional .config/pip/pip.conf). The f",
+    "headings": [
+      "Scope and evidence boundary",
+      "Synthetic acceptance checks",
+      "False-positive and false-negative limits",
+      "Reproduce",
+      "Stack and review"
+    ],
+    "wordCount": 351
+  },
+  {
+    "slug": "codeguard-pkcs8-p8-acceptance",
+    "title": "CodeGuard PKCS#8 .p8 Git filename cue — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_PKCS8_P8_ACCEPTANCE.md",
+    "summary": "Extend the local-only deterministic KLY-GIT-001 Git filename classifier to",
+    "headings": [
+      "Scope",
+      "Boundaries and false positives",
+      "Synthetic acceptance",
+      "Stack and review"
+    ],
+    "wordCount": 353
+  },
+  {
+    "slug": "codeguard-poetry-auth-acceptance",
+    "title": "CodeGuard Poetry auth.toml filename acceptance — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_POETRY_AUTH_ACCEPTANCE.md",
+    "summary": "KLY-GIT-001 recognizes Git-tracked or staged pypoetry/auth.toml files, including conventional .config/pypoetry/auth.toml, nested paths and case variants. Poetry can store HTTP",
+    "headings": [
+      "Scope and evidence boundary",
+      "Synthetic acceptance checks",
+      "False-positive / false-negative boundaries",
+      "Reproduce",
+      "Stack and review"
+    ],
+    "wordCount": 337
+  },
+  {
+    "slug": "codeguard-postgresql-service-config-paths-acceptance",
+    "title": "CodeGuard PostgreSQL service configuration filename — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_POSTGRESQL_SERVICE_CONFIG_PATHS_ACCEPTANCE.md",
+    "summary": "Extend local Git-metadata rule KLY-GIT-001 to recognize the exact",
+    "headings": [
+      "Bounded change",
+      "False positives, negatives, and security boundaries",
+      "Four synthetic acceptance tests",
+      "Dependency and review state"
+    ],
+    "wordCount": 398
+  },
+  {
+    "slug": "codeguard-powershell-history-acceptance",
+    "title": "CodeGuard PowerShell PSReadLine history-path acceptance (partial Issue #5)",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_POWERSHELL_HISTORY_ACCEPTANCE.md",
+    "summary": "Git-tracked or staged paths with an immediate PSReadLine parent and",
+    "headings": [
+      "Scope and classification",
+      "Boundaries and privacy",
+      "Synthetic acceptance",
+      "Dependency and review"
+    ],
+    "wordCount": 390
+  },
+  {
+    "slug": "codeguard-putty-ppk-acceptance",
+    "title": "CodeGuard PuTTY private-key filename cue — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_PUTTY_PPK_ACCEPTANCE.md",
+    "summary": "This checkpoint adds a conservative Git filename-only review cue for PuTTY",
+    "headings": [
+      "Scope and security boundary",
+      "Boundaries and remediation",
+      "Synthetic acceptance checks",
+      "Review stack"
+    ],
+    "wordCount": 342
+  },
+  {
+    "slug": "codeguard-python-multiline-string-acceptance",
+    "title": "CodeGuard Python multiline-string candidate suppression — Issue #5 (partial)",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_PYTHON_MULTILINE_STRING_ACCEPTANCE.md",
+    "summary": "This bounded false-positive reduction applies only to the existing experimental,",
+    "headings": [
+      "Scope and dependency",
+      "Behavior and security boundaries",
+      "Synthetic acceptance",
+      "Validation commands"
+    ],
+    "wordCount": 386
+  },
+  {
+    "slug": "codeguard-python-inline-comment-acceptance",
+    "title": "CodeGuard Python quoted inline comments — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_PYTHON_INLINE_COMMENT_ACCEPTANCE.md",
+    "summary": "The experimental, default-off local Git-index rule KLY-GIT-003",
+    "headings": [
+      "Problem and bounded change",
+      "Acceptance checks",
+      "Limits and security boundary",
+      "Validation"
+    ],
+    "wordCount": 361
+  },
+  {
+    "slug": "codeguard-python-typed-credential-candidates-acceptance",
+    "title": "CodeGuard Python typed credential candidates — Issue #5 (partial)",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_PYTHON_TYPED_CREDENTIAL_CANDIDATES_ACCEPTANCE.md",
+    "summary": "This checkpoint adds one experimental, default-off Python-only heuristic for",
+    "headings": [
+      "Scope and dependency",
+      "Boundaries and security",
+      "Synthetic acceptance",
+      "Validation"
+    ],
+    "wordCount": 336
+  },
+  {
+    "slug": "codeguard-dotenv-quoted-comments-acceptance",
+    "title": "CodeGuard quoted dotenv inline-comment detection — PR #28 acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_DOTENV_QUOTED_COMMENTS_ACCEPTANCE.md",
+    "summary": "Issue: #5 (partial implementation; this PR does not close it).",
+    "headings": [
+      "Bounded implementation",
+      "Synthetic regression acceptance",
+      "Verified checks",
+      "Non-goals / release gates"
+    ],
+    "wordCount": 372
+  },
+  {
+    "slug": "codeguard-rclone-config-paths-acceptance",
+    "title": "CodeGuard rclone configuration filenames — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_RCLONE_CONFIG_PATHS_ACCEPTANCE.md",
+    "summary": "Extend local, deterministic Git metadata rule KLY-GIT-001 to recognize the conventional rclone/rclone.conf path (including nested directories and case-insensitive path compone",
+    "headings": [
+      "Bounded implementation",
+      "Coverage and false-positive/negative boundaries",
+      "Synthetic acceptance and validation",
+      "Stack and review status"
+    ],
+    "wordCount": 382
+  },
+  {
+    "slug": "codeguard-redis-multipart-aof-acceptance",
+    "title": "CodeGuard Redis 7 multipart AOF filename acceptance (partial Issue #5)",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_REDIS_MULTIPART_AOF_ACCEPTANCE.md",
+    "summary": "Git-tracked and staged Git-index filenames using the conventional Redis 7",
+    "headings": [
+      "Scope and evidence",
+      "False-positive and false-negative boundaries",
+      "Synthetic acceptance and regression coverage",
+      "Dependency and review"
+    ],
+    "wordCount": 405
+  },
+  {
+    "slug": "codeguard-rediscli-history-acceptance",
+    "title": "CodeGuard Redis CLI history filenames — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_REDISCLI_HISTORY_ACCEPTANCE.md",
+    "summary": "Extend the local, deterministic Git metadata rule KLY-GIT-001 to recognize the exact conventional .redisclihistory basename, including nested and case-variant Git paths. The e",
+    "headings": [
+      "Bounded implementation",
+      "Coverage, false positives, and negatives",
+      "Synthetic acceptance",
+      "Dependency and review"
+    ],
+    "wordCount": 332
+  },
+  {
+    "slug": "codeguard-redis-persistence-acceptance",
+    "title": "CodeGuard Redis persistence filename acceptance (partial Issue #5)",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_REDIS_PERSISTENCE_ACCEPTANCE.md",
+    "summary": "Git-tracked or staged files with the exact, case-insensitive conventional",
+    "headings": [
+      "Scope and evidence level",
+      "False positives, false negatives, and privacy",
+      "Synthetic acceptance",
+      "Dependency and review"
+    ],
+    "wordCount": 377
+  },
+  {
+    "slug": "codeguard-bundler-config-acceptance",
+    "title": "CodeGuard Ruby Bundler configuration filename acceptance — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_BUNDLER_CONFIG_ACCEPTANCE.md",
+    "summary": "KLY-GIT-001 recognizes Git-tracked or staged exact .bundle/config paths, including nested and case-variant paths. Ruby Bundler configuration can contain credentials for privat",
+    "headings": [
+      "Scope and evidence boundary",
+      "Synthetic acceptance checks",
+      "False-positive / false-negative boundaries",
+      "Reproduce",
+      "Stack and review"
+    ],
+    "wordCount": 347
+  },
+  {
+    "slug": "codeguard-ruby-irb-history-acceptance",
+    "title": "CodeGuard Ruby IRB history filename acceptance — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_RUBY_IRB_HISTORY_ACCEPTANCE.md",
+    "summary": "KLY-GIT-001 recognizes the exact .irbhistory basename in Git-tracked or staged paths, including nested and case-variant paths, as a medium-severity / possible-confidence revie",
+    "headings": [
+      "Scope and evidence boundary",
+      "Acceptance checks",
+      "False positives, false negatives and release boundary",
+      "Reproduce",
+      "Dependency and review"
+    ],
+    "wordCount": 378
+  },
+  {
+    "slug": "codeguard-rubygems-credentials-acceptance",
+    "title": "CodeGuard RubyGems credentials filename acceptance — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_RUBYGEMS_CREDENTIALS_ACCEPTANCE.md",
+    "summary": "KLY-GIT-001 flags Git-tracked or staged paths with the exact immediate parent and basename .gem/credentials, including nested and case-variant paths. RubyGems may store API au",
+    "headings": [
+      "Scope and evidence boundary",
+      "Synthetic acceptance checks",
+      "False-positive and false-negative boundaries",
+      "Reproduce",
+      "Stack and review"
+    ],
+    "wordCount": 381
+  },
+  {
+    "slug": "codeguard-s3cmd-config-paths-acceptance",
+    "title": "CodeGuard s3cmd configuration filename — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_S3CMD_CONFIG_PATHS_ACCEPTANCE.md",
+    "summary": "Extend the local Git-metadata rule KLY-GIT-001 to recognize the exact conventional s3cmd client configuration basename .s3cfg, including nested tracked or staged paths (case-i",
+    "headings": [
+      "Bounded implementation",
+      "False-positive and false-negative boundaries",
+      "Synthetic acceptance and validation",
+      "Stack and review state"
+    ],
+    "wordCount": 393
+  },
+  {
+    "slug": "codeguard-sqlite-history-acceptance",
+    "title": "CodeGuard SQLite shell history filenames — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_SQLITE_HISTORY_ACCEPTANCE.md",
+    "summary": "Extend local, deterministic Git metadata rule KLY-GIT-001 to recognize the conventional .sqlitehistory basename, including nested and case-variant Git paths. The existing CLI-",
+    "headings": [
+      "Bounded implementation",
+      "Coverage and limitations",
+      "Synthetic acceptance",
+      "Stack and review"
+    ],
+    "wordCount": 325
+  },
+  {
+    "slug": "codeguard-sqlite-sidecar-acceptance",
+    "title": "CodeGuard SQLite sidecar filename cues — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_SQLITE_SIDECAR_ACCEPTANCE.md",
+    "summary": "Extend the existing local-only, deterministic, metadata-only Git path",
+    "headings": [
+      "Scope",
+      "Acceptance checks",
+      "Validation"
+    ],
+    "wordCount": 297
+  },
+  {
+    "slug": "codeguard-staged-path-bounds-acceptance",
+    "title": "CodeGuard staged Git filename inventory bounds — Issue #5 (partial)",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_STAGED_PATH_BOUNDS_ACCEPTANCE.md",
+    "summary": "This checkpoint is stacked on PR #34 (phase3/codeguard-bounded-tracked-paths-issue-5), which itself depends on PRs #33–#17. Its PR must target PR #34's head, not main. It is n",
+    "headings": [
+      "Dependency and scope",
+      "Synthetic acceptance",
+      "Boundaries and follow-up",
+      "2026-10-23 follow-up: malformed record boundary"
+    ],
+    "wordCount": 519
+  },
+  {
+    "slug": "codeguard-js-template-comment-boundaries-acceptance",
+    "title": "CodeGuard static JS template / block-comment boundaries — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_JS_TEMPLATE_COMMENT_BOUNDARIES_ACCEPTANCE.md",
+    "summary": "The experimental, default-off KLY-GIT-003 Git-index assignment heuristic",
+    "headings": [
+      "Problem and bounded correction",
+      "Acceptance and synthetic scenarios",
+      "Limits / non-goals",
+      "Local validation command"
+    ],
+    "wordCount": 355
+  },
+  {
+    "slug": "codeguard-structured-data-exports-acceptance",
+    "title": "CodeGuard structured personal-data export filenames — Issue #5 (partial)",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_STRUCTURED_DATA_EXPORTS_ACCEPTANCE.md",
+    "summary": "This bounded checkpoint is stacked on PR #28, based on branch phase3/codeguard-dotenv-quoted-comments-issue-5. The upstream review chain is #28 → #27 → #26 → #25 → #24 → #23 →",
+    "headings": [
+      "Dependency and review boundaries",
+      "Heuristic and privacy contract",
+      "Synthetic validation and known gaps",
+      "Acceptance gates"
+    ],
+    "wordCount": 395
+  },
+  {
+    "slug": "codeguard-terraform-state-acceptance",
+    "title": "CodeGuard Terraform state filename cues — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_TERRAFORM_STATE_ACCEPTANCE.md",
+    "summary": "Terraform state files and native state backups can contain resource attributes,",
+    "headings": [
+      "Scope and threat model",
+      "Boundaries and false-positive considerations",
+      "Synthetic acceptance tests",
+      "Validation",
+      "Stack and remaining acceptance"
+    ],
+    "wordCount": 458
+  },
+  {
+    "slug": "codeguard-tracked-path-record-cap-acceptance",
+    "title": "CodeGuard tracked Git inventory record cap — Issue #5 (partial)",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_TRACKED_PATH_RECORD_CAP_ACCEPTANCE.md",
+    "summary": "Stacked on PR #35 (phase3/codeguard-bounded-staged-paths-issue-5), which depends on PRs #34 through #17. This branch must be reviewed against PR #35's head, not main. It is no",
+    "headings": [
+      "Dependency and scope",
+      "Synthetic acceptance and validation",
+      "Follow-up and non-goals"
+    ],
+    "wordCount": 366
+  },
+  {
+    "slug": "codeguard-tracked-path-bounds-acceptance",
+    "title": "CodeGuard tracked-path inventory bounds — Issue #5 (partial)",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_TRACKED_PATH_BOUNDS_ACCEPTANCE.md",
+    "summary": "This bounded security-hardening checkpoint follows PR #33 (phase3/codeguard-archive-fixture-cues-issue-5), with upstream PRs #32–#17. The PR targets PR #33's head, not main; i",
+    "headings": [
+      "Scope and dependency",
+      "Synthetic acceptance",
+      "Limitations",
+      "Truncated-inventory acceptance follow-up (2026-10-23)",
+      "Empty-record fail-closed follow-up (2026-10-23)"
+    ],
+    "wordCount": 532
+  },
+  {
+    "slug": "codeguard-ts-typed-candidates-acceptance",
+    "title": "CodeGuard TypeScript typed credential-literal candidates — Issue #5 (partial)",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_TS_TYPED_CANDIDATES_ACCEPTANCE.md",
+    "summary": "This bounded checkpoint is stacked directly on PR #37 (phase3/codeguard-js-variable-assignments-issue-5), which depends on PRs #17–#36. It must be reviewed against PR #37, not",
+    "headings": [
+      "Dependency and scope",
+      "Security and privacy acceptance",
+      "Validation commands",
+      "Outstanding gates"
+    ],
+    "wordCount": 365
+  },
+  {
+    "slug": "codeguard-vault-cli-token-acceptance",
+    "title": "CodeGuard Vault CLI token-helper filename — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_VAULT_CLI_TOKEN_ACCEPTANCE.md",
+    "summary": "The metadata-only KLY-GIT-001 rule reports an exact Git-tracked or",
+    "headings": [
+      "Scope",
+      "Synthetic boundaries",
+      "Validation commands",
+      "Safe remediation and limitations",
+      "Stack and review"
+    ],
+    "wordCount": 400
+  },
+  {
+    "slug": "codeguard-compressed-backup-acceptance",
+    "title": "Compressed backup artifacts — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_COMPRESSED_BACKUP_ACCEPTANCE.md",
+    "summary": "The Git filename scanner already flagged users.bak, users.backup,",
+    "headings": [
+      "Scope",
+      "Security and limits",
+      "Acceptance and validation",
+      "Dependency and review gate"
+    ],
+    "wordCount": 345
+  },
+  {
+    "slug": "codeguard-compressed-log-acceptance",
+    "title": "Compressed log filename review cues — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_COMPRESSED_LOG_ACCEPTANCE.md",
+    "summary": "Extend the local, deterministic KLY-GIT-001 Git-path scanner to recognize",
+    "headings": [
+      "Bounded change",
+      "Privacy and coverage",
+      "Validation",
+      "Review stack"
+    ],
+    "wordCount": 391
+  },
+  {
+    "slug": "codeguard-compressed-dump-acceptance",
+    "title": "Compressed SQL/database dump Git filenames — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_COMPRESSED_DUMP_ACCEPTANCE.md",
+    "summary": "The local-first, deterministic KLY-GIT-001 filename classifier now includes",
+    "headings": [
+      "Scope",
+      "False positives, blind spots, and remediation",
+      "Synthetic acceptance",
+      "Stacked review"
+    ],
+    "wordCount": 439
+  },
+  {
+    "slug": "codeguard-private-pem-filename-acceptance",
+    "title": "Conservative private-key PEM filename cues — Issue #5 (partial)",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_PRIVATE_PEM_FILENAME_ACCEPTANCE.md",
+    "summary": "This checkpoint extends the existing filename-only KLY-GIT-001 Git",
+    "headings": [
+      "Scope and dependency",
+      "Detection boundaries",
+      "Synthetic acceptance",
+      "Validation"
+    ],
+    "wordCount": 346
+  },
+  {
+    "slug": "codeguard-service-account-json-acceptance",
+    "title": "Conservative service-account JSON filename cues — Issue #5 (partial)",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_SERVICE_ACCOUNT_JSON_ACCEPTANCE.md",
+    "summary": "This bounded checkpoint extends the metadata-only KLY-GIT-001 filename",
+    "headings": [
+      "Scope and dependency",
+      "Behavior and limitations",
+      "Synthetic acceptance",
+      "Validation"
+    ],
+    "wordCount": 398
+  },
+  {
+    "slug": "codeguard-firebase-adminsdk-acceptance",
+    "title": "Firebase Admin SDK downloaded key filenames — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_FIREBASE_ADMINSDK_ACCEPTANCE.md",
+    "summary": "The local-only deterministic KLY-GIT-001 Git filename classifier now",
+    "headings": [
+      "Scope and boundary",
+      "False positives and blind spots",
+      "Synthetic acceptance",
+      "Dependency and review"
+    ],
+    "wordCount": 346
+  },
+  {
+    "slug": "codeguard-artifact-suffix-stem-acceptance",
+    "title": "Generic data/log suffix stem boundaries — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_ARTIFACT_SUFFIX_STEM_ACCEPTANCE.md",
+    "summary": "The deterministic, Git-metadata-only KLY-GIT-001 classifier now requires",
+    "headings": [
+      "Scope",
+      "Privacy, evidence and tradeoffs",
+      "Validation",
+      "Stacked review"
+    ],
+    "wordCount": 355
+  },
+  {
+    "slug": "codeguard-key-suffix-stem-acceptance",
+    "title": "Generic key suffix stem boundaries — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_KEY_SUFFIX_STEM_ACCEPTANCE.md",
+    "summary": "The local, deterministic, Git-metadata-only KLY-GIT-001 classifier now",
+    "headings": [
+      "Scope",
+      "Privacy, confidence, and coverage",
+      "Validation",
+      "Stack and review"
+    ],
+    "wordCount": 322
+  },
+  {
+    "slug": "codeguard-compressed-sqlite-gzip-acceptance",
+    "title": "Gzip-compressed SQLite filename cues — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_COMPRESSED_SQLITE_GZIP_ACCEPTANCE.md",
+    "summary": "The local-only, deterministic KLY-GIT-001 Git filename classifier now",
+    "headings": [
+      "Scope and boundaries",
+      "False positives, false negatives, and response",
+      "Validation and stack"
+    ],
+    "wordCount": 370
+  },
+  {
+    "slug": "codeguard-js-trailing-comments-acceptance",
+    "title": "JavaScript/TypeScript trailing-line-comment credential candidates — Issue #5 (partial)",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_JS_TRAILING_COMMENTS_ACCEPTANCE.md",
+    "summary": "This is a single bounded false-negative repair for the experimental, default-off Git-index credential-assignment heuristic, KLY-GIT-003. The branch phase3/codeguard-js-trailin",
+    "headings": [
+      "Dependency and scope",
+      "Security and false-positive boundaries",
+      "Synthetic acceptance",
+      "Validation commands"
+    ],
+    "wordCount": 473
+  },
+  {
+    "slug": "codeguard-js-static-template-acceptance",
+    "title": "JS/TS static multiline template false-positive suppression — Issue #5 (partial)",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_JS_STATIC_TEMPLATE_ACCEPTANCE.md",
+    "summary": "This bounded CodeGuard checkpoint builds on PR #43",
+    "headings": [
+      "Scope and review dependency",
+      "Narrow behavior",
+      "Synthetic acceptance",
+      "Validation commands"
+    ],
+    "wordCount": 488
+  },
+  {
+    "slug": "codeguard-jsx-tsx-candidates-acceptance",
+    "title": "JSX/TSX credential literal candidates — Issue #5 (partial)",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_JSX_TSX_CANDIDATES_ACCEPTANCE.md",
+    "summary": "This bounded extension applies the existing experimental, default-off, local-only KLY-GIT-003 Git-index credential assignment heuristic to .jsx and .tsx files. It adds no new ",
+    "headings": [
+      "Scope and stack",
+      "Detection and privacy boundaries",
+      "Synthetic acceptance checklist",
+      "Validation"
+    ],
+    "wordCount": 386
+  },
+  {
+    "slug": "codeguard-git-path-synthetic-matrix-acceptance",
+    "title": "KLY-GIT-001 synthetic classification matrix — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_GIT_PATH_SYNTHETIC_MATRIX_ACCEPTANCE.md",
+    "summary": "This checkpoint adds a curated synthetic regression corpus for the",
+    "headings": [
+      "Purpose and bounded scope",
+      "Redaction and deterministic integration",
+      "Unicode normalization and full-corpus redaction boundary",
+      "Git symlink metadata-only boundary",
+      "Staged rename and index-removal boundaries",
+      "Validation",
+      "Dependencies and review"
+    ],
+    "wordCount": 946
+  },
+  {
+    "slug": "codeguard-long-zstd-db-acceptance",
+    "title": "Long-form .zstd database artifact filenames — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_LONG_ZSTD_DB_ACCEPTANCE.md",
+    "summary": "Add the conventional long-form Zstandard suffix .zstd to the existing",
+    "headings": [
+      "Scope",
+      "False-positive / false-negative boundaries",
+      "Validation",
+      "Dependency and review"
+    ],
+    "wordCount": 325
+  },
+  {
+    "slug": "codeguard-compressed-sqlite-other-formats-acceptance",
+    "title": "Non-gzip compressed SQLite filename cues — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_COMPRESSED_SQLITE_OTHER_FORMATS_ACCEPTANCE.md",
+    "summary": "Extend the deterministic local Git filename classifier KLY-GIT-001 to",
+    "headings": [
+      "Scope",
+      "False-positive and negative boundaries",
+      "Validation",
+      "Stack and review"
+    ],
+    "wordCount": 353
+  },
+  {
+    "slug": "codeguard-openssh-security-key-acceptance",
+    "title": "OpenSSH security-key identity Git filename cues — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_OPENSSH_SECURITY_KEY_ACCEPTANCE.md",
+    "summary": "The local-only deterministic KLY-GIT-001 filename classifier recognizes the",
+    "headings": [
+      "Scope and security boundary",
+      "Boundaries and false positives",
+      "Synthetic acceptance and stack"
+    ],
+    "wordCount": 345
+  },
+  {
+    "slug": "codeguard-pr27-acceptance",
+    "title": "PR #27 acceptance — Issue #5 partial checkpoint",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_PR27_ACCEPTANCE.md",
+    "summary": "Stacked on PR #26, which depends on PRs #25–#17. Do not merge independently, approve automatically, or close Issue #5.",
+    "headings": [
+      "Verified checkpoints",
+      "Pending gates"
+    ],
+    "wordCount": 230
+  },
+  {
+    "slug": "codeguard-production-test-archive-acceptance",
+    "title": "Production-labelled test backup archives — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_PRODUCTION_TEST_ARCHIVE_ACCEPTANCE.md",
+    "summary": "A test or tests token in an archive filename does not prove its",
+    "headings": [
+      "Scope and rationale",
+      "Safety and known limits",
+      "Validation",
+      "Stack and review"
+    ],
+    "wordCount": 338
+  },
+  {
+    "slug": "codeguard-production-test-export-acceptance",
+    "title": "Production-labelled test exports — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_PRODUCTION_TEST_EXPORT_ACCEPTANCE.md",
+    "summary": "A filename containing test or tests is not evidence of synthetic",
+    "headings": [
+      "Security boundary and rationale",
+      "Safety and limitations",
+      "Regression and acceptance",
+      "Dependency and review gate"
+    ],
+    "wordCount": 313
+  },
+  {
+    "slug": "codeguard-staged-inventory-fail-closed-acceptance",
+    "title": "Staged Git inventory fail-closed acceptance — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_STAGED_INVENTORY_FAIL_CLOSED_ACCEPTANCE.md",
+    "summary": "The staged filename reader treats Git's NUL-delimited output as untrusted local metadata. A malformed stream must not be silently normalized into a partial list, because that ",
+    "headings": [
+      "Scope",
+      "Security boundary",
+      "Validation",
+      "Copilot-independent validation extension (November 2026)"
+    ],
+    "wordCount": 332
+  },
+  {
+    "slug": "codeguard-staged-typechange-acceptance",
+    "title": "Staged Git type-change acceptance — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_STAGED_TYPECHANGE_ACCEPTANCE.md",
+    "summary": "Git reports a staged regular-file-to-symlink conversion as change type T. The previous staged inventory used git diff --cached --name-only --diff-filter=ACMR -z, which exclude",
+    "headings": [
+      "Problem and evidence",
+      "Bounded change",
+      "Validation",
+      "Dependencies and release gates",
+      "Additional audit: unresolved merge conflicts (U)",
+      "Rename and deletion boundary regression (2026-10-28)",
+      "Rename-away false-positive boundary (2026-10-28)"
+    ],
+    "wordCount": 846
+  },
+  {
+    "slug": "codeguard-terraform-cli-config-acceptance",
+    "title": "Terraform CLI configuration filename cues — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_TERRAFORM_CLI_CONFIG_ACCEPTANCE.md",
+    "summary": "Terraform CLI configuration can contain registry or service credentials, but",
+    "headings": [
+      "Scope and evidence boundary",
+      "False-positive / false-negative boundaries",
+      "Synthetic acceptance",
+      "Review stack and non-goals"
+    ],
+    "wordCount": 409
+  },
+  {
+    "slug": "codeguard-terraform-plan-acceptance",
+    "title": "Terraform saved-plan Git filename cues — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_TERRAFORM_PLAN_ACCEPTANCE.md",
+    "summary": "Git-tracked or staged Terraform saved-plan artifacts can contain sensitive",
+    "headings": [
+      "Scope",
+      "Conservative exclusions and coverage boundaries",
+      "Synthetic acceptance",
+      "Review and dependency"
+    ],
+    "wordCount": 407
+  },
+  {
+    "slug": "codeguard-terraform-variable-acceptance",
+    "title": "Terraform variable-file Git cues — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_TERRAFORM_VARIABLE_ACCEPTANCE.md",
+    "summary": "CodeGuard metadata-only rule KLY-GIT-001 recognizes Git-tracked or staged",
+    "headings": [
+      "Scope and risk",
+      "Synthetic acceptance",
+      "Validation and remediation",
+      "Dependency and review gate"
+    ],
+    "wordCount": 479
+  },
+  {
+    "slug": "codeguard-rotated-plain-log-acceptance",
+    "title": "Uncompressed numeric log rotations — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_ROTATED_PLAIN_LOG_ACCEPTANCE.md",
+    "summary": "Extend local, deterministic KLY-GIT-001 Git-path classification to recognize",
+    "headings": [
+      "Bounded implementation",
+      "Security and privacy boundaries",
+      "Validation",
+      "Dependency and review gate"
+    ],
+    "wordCount": 349
+  },
+  {
+    "slug": "codeguard-unusual-git-filename-privacy-acceptance",
+    "title": "Unusual Git filename privacy acceptance — partial Issue #5",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_UNUSUAL_GIT_FILENAME_PRIVACY_ACCEPTANCE.md",
+    "summary": "Git permits tracked paths containing newline, tab, non-ASCII Unicode and (on POSIX) arbitrary non-NUL bytes. A metadata-only security scanner must parse NUL-delimited Git inve",
+    "headings": [
+      "Purpose and threat model",
+      "Acceptance criteria",
+      "Validation commands",
+      "Limitations and release gates",
+      "Dependency"
+    ],
+    "wordCount": 428
+  },
+  {
+    "slug": "codeguard-zipped-backup-acceptance",
+    "title": "ZIP-packaged backup filename checks — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_ZIPPED_BACKUP_ACCEPTANCE.md",
+    "summary": "Extend CodeGuard's deterministic KLY-GIT-001 Git-path classifier to recognize",
+    "headings": [
+      "Bounded change",
+      "Security and coverage boundaries",
+      "Validation commands",
+      "Stacked review"
+    ],
+    "wordCount": 340
+  },
+  {
+    "slug": "codeguard-zipped-database-acceptance",
+    "title": "ZIP-packaged database artifact filename checks — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_ZIPPED_DATABASE_ACCEPTANCE.md",
+    "summary": "Extend the existing deterministic Git-path classifier KLY-GIT-001 to flag",
+    "headings": [
+      "Scope and evidence",
+      "Security and coverage boundaries",
+      "Synthetic validation",
+      "Stacked review and acceptance"
+    ],
+    "wordCount": 330
+  },
+  {
+    "slug": "codeguard-zstd-tar-acceptance",
+    "title": "Zstandard tar archive filename cues — Issue #5 partial acceptance",
+    "category": "CodeGuard Acceptance Specs",
+    "sourcePath": "docs/CODEGUARD_ZSTD_TAR_ACCEPTANCE.md",
+    "summary": "CodeGuard's metadata-only Git filename scanner already recognized backup/export",
+    "headings": [
+      "Bounded change",
+      "Security and coverage boundaries",
+      "Regression and validation",
+      "Dependency and review gate"
+    ],
+    "wordCount": 342
+  }
+]

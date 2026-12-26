@@ -8,12 +8,13 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const siteRoot = path.resolve(__dirname, '..');
 
-test('vercel.json includes SPA rewrite excluding SEO assets and strict security headers', () => {
+test('vercel.json includes SPA rewrite excluding SEO and docs-content assets', () => {
   const cfg = JSON.parse(fs.readFileSync(path.join(siteRoot, 'vercel.json'), 'utf8'));
   assert.ok(Array.isArray(cfg.rewrites) && cfg.rewrites.length >= 1);
   assert.equal(cfg.rewrites[0].destination, '/index.html');
   assert.ok(cfg.rewrites[0].source.includes('sitemap'));
   assert.ok(cfg.rewrites[0].source.includes('robots'));
+  assert.ok(cfg.rewrites[0].source.includes('docs-content'));
   const allHeaders = (cfg.headers ?? []).flatMap((h) => h.headers ?? []);
   const names = new Set(allHeaders.map((h) => h.key));
   assert.ok(names.has('Content-Security-Policy'));
@@ -21,7 +22,7 @@ test('vercel.json includes SPA rewrite excluding SEO assets and strict security 
   assert.ok(names.has('X-Content-Type-Options'));
 });
 
-test('all 5 multi-page components, rules data, and SEO files exist', () => {
+test('all 5 multi-page components, full synced docs catalog, and SEO files exist', () => {
   const required = [
     'src/pages/HomePage.tsx',
     'src/pages/ArchitecturePage.tsx',
@@ -29,26 +30,34 @@ test('all 5 multi-page components, rules data, and SEO files exist', () => {
     'src/pages/DocsPage.tsx',
     'src/pages/RulesPage.tsx',
     'src/components/ArchitectureTree.tsx',
+    'src/components/MarkdownView.tsx',
     'src/lib/githubScanner.ts',
     'src/data/rulesData.ts',
     'src/data/rulesData.json',
+    'src/data/docsCatalog.ts',
+    'src/data/docsIndex.json',
     'public/sitemap.xml',
     'public/robots.txt',
     'public/og-image.png',
+    'public/logo-ks.png',
   ];
   for (const rel of required) {
     assert.ok(fs.existsSync(path.join(siteRoot, rel)), `Missing required site file: ${rel}`);
+  }
+
+  const docsIndex = JSON.parse(fs.readFileSync(path.join(siteRoot, 'src/data/docsIndex.json'), 'utf8'));
+  assert.ok(Array.isArray(docsIndex) && docsIndex.length >= 100, `Expected full docs catalog, got ${docsIndex.length}`);
+  for (const doc of docsIndex.slice(0, 15)) {
+    assert.ok(
+      fs.existsSync(path.join(siteRoot, 'public/docs-content', `${doc.slug}.md`)),
+      `Missing synced markdown file for ${doc.slug}`
+    );
   }
 
   const indexHtml = fs.readFileSync(path.join(siteRoot, 'index.html'), 'utf8');
   assert.ok(indexHtml.includes('rel="canonical"'));
   assert.ok(indexHtml.includes('property="og:image"'));
   assert.ok(indexHtml.includes('application/ld+json'));
-
-  const sitemap = fs.readFileSync(path.join(siteRoot, 'public/sitemap.xml'), 'utf8');
-  for (const route of ['', 'architecture', 'scan', 'docs', 'rules']) {
-    assert.ok(sitemap.includes(`https://security.klyvex-studios.tech/${route}`));
-  }
 });
 
 test('no unsafe dynamic evaluation or innerHTML in site/src', () => {

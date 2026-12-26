@@ -7,14 +7,24 @@ import { ArchitecturePage } from './pages/ArchitecturePage';
 import { ScanPage } from './pages/ScanPage';
 import { DocsPage } from './pages/DocsPage';
 import { RulesPage } from './pages/RulesPage';
+import { findDocBySlug } from './data/docsCatalog';
 
-function normalizePath(pathname: string): RoutePath {
+interface ParsedLocation {
+  path: RoutePath;
+  docSlug: string | null;
+}
+
+function parseLocation(pathname: string): ParsedLocation {
   const clean = pathname.replace(/\/+$/, '') || '/';
-  if (clean === '/architecture') return '/architecture';
-  if (clean === '/scan') return '/scan';
-  if (clean === '/docs') return '/docs';
-  if (clean === '/rules') return '/rules';
-  return '/';
+  if (clean === '/architecture') return { path: '/architecture', docSlug: null };
+  if (clean === '/scan') return { path: '/scan', docSlug: null };
+  if (clean === '/rules') return { path: '/rules', docSlug: null };
+  if (clean === '/docs') return { path: '/docs', docSlug: null };
+  if (clean.startsWith('/docs/')) {
+    const slug = decodeURIComponent(clean.slice('/docs/'.length));
+    return { path: '/docs', docSlug: slug || null };
+  }
+  return { path: '/', docSlug: null };
 }
 
 const PAGE_META: Record<RoutePath, { title: string; description: string; url: string }> = {
@@ -37,9 +47,9 @@ const PAGE_META: Record<RoutePath, { title: string; description: string; url: st
     url: 'https://security.klyvex-studios.tech/scan',
   },
   '/docs': {
-    title: 'Documentation Hub — Klyvex Security',
+    title: 'Documentation Hub (134 Docs) — Klyvex Security',
     description:
-      'Quick start, CodeGuard CLI exit codes, PHP & Node.js Shield Runtime guides, privacy redaction guarantees, and AGENTS.md workflow.',
+      'Browse all Klyvex Security repository documentation: README, AGENTS.md, Architecture, Vulnerability Do’s & Don’ts, Rule Packs, and Validation Reports.',
     url: 'https://security.klyvex-studios.tech/docs',
   },
   '/rules': {
@@ -56,50 +66,68 @@ function upsertMeta(selector: string, content: string): void {
 }
 
 export const App: React.FC = () => {
-  const [currentPath, setCurrentPath] = useState<RoutePath>(() =>
-    normalizePath(window.location.pathname)
-  );
+  const [loc, setLoc] = useState<ParsedLocation>(() => parseLocation(window.location.pathname));
 
   useEffect(() => {
     const onPopState = () => {
-      setCurrentPath(normalizePath(window.location.pathname));
+      setLoc(parseLocation(window.location.pathname));
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
   useEffect(() => {
-    const meta = PAGE_META[currentPath];
-    document.title = meta.title;
-    upsertMeta('meta[name="description"]', meta.description);
-    upsertMeta('meta[property="og:title"]', meta.title);
-    upsertMeta('meta[property="og:description"]', meta.description);
-    upsertMeta('meta[property="og:url"]', meta.url);
-    upsertMeta('meta[name="twitter:title"]', meta.title);
-    upsertMeta('meta[name="twitter:description"]', meta.description);
-    const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-    if (canonical) canonical.href = meta.url;
-  }, [currentPath]);
+    const baseMeta = PAGE_META[loc.path];
+    const doc = loc.path === '/docs' && loc.docSlug ? findDocBySlug(loc.docSlug) : undefined;
+    const title = doc ? `${doc.title} — Klyvex Security Docs` : baseMeta.title;
+    const description = doc ? doc.summary : baseMeta.description;
+    const url = doc ? `https://security.klyvex-studios.tech/docs/${doc.slug}` : baseMeta.url;
 
-  const handleNavigate = (path: RoutePath) => {
-    if (path !== currentPath) {
-      window.history.pushState({}, '', path);
-      setCurrentPath(path);
+    document.title = title;
+    upsertMeta('meta[name="description"]', description);
+    upsertMeta('meta[property="og:title"]', title);
+    upsertMeta('meta[property="og:description"]', description);
+    upsertMeta('meta[property="og:url"]', url);
+    upsertMeta('meta[name="twitter:title"]', title);
+    upsertMeta('meta[name="twitter:description"]', description);
+    const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (canonical) canonical.href = url;
+  }, [loc]);
+
+  const handleNavigate = (path: RoutePath, docSlug?: string) => {
+    const targetUrl = path === '/docs' && docSlug ? `/docs/${encodeURIComponent(docSlug)}` : path;
+    const nextLoc: ParsedLocation = { path, docSlug: path === '/docs' ? (docSlug ?? null) : null };
+    if (window.location.pathname !== targetUrl) {
+      window.history.pushState({}, '', targetUrl);
     }
+    setLoc(nextLoc);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
-    <div className="site-shell">
-      <Navbar currentPath={currentPath} onNavigate={handleNavigate} />
-      <main className="site-main">
-        {currentPath === '/' && <HomePage onNavigate={handleNavigate} />}
-        {currentPath === '/architecture' && <ArchitecturePage onNavigate={handleNavigate} />}
-        {currentPath === '/scan' && <ScanPage />}
-        {currentPath === '/docs' && <DocsPage />}
-        {currentPath === '/rules' && <RulesPage />}
-      </main>
-      <Footer onNavigate={handleNavigate} />
+    <div className="app-layout">
+      <Navbar
+        currentPath={loc.path}
+        activeDocSlug={loc.docSlug}
+        onNavigate={handleNavigate}
+      />
+      <div className="app-content-shell">
+        <main className="site-main">
+          {loc.path === '/' && <HomePage onNavigate={(p) => handleNavigate(p)} />}
+          {loc.path === '/architecture' && (
+            <ArchitecturePage onNavigate={(p) => handleNavigate(p)} />
+          )}
+          {loc.path === '/scan' && <ScanPage />}
+          {loc.path === '/docs' && (
+            <DocsPage
+              activeSlug={loc.docSlug}
+              onSelectDoc={(slug) => handleNavigate('/docs', slug ?? undefined)}
+            />
+          )}
+          {loc.path === '/rules' && <RulesPage />}
+        </main>
+        <Footer onNavigate={(p) => handleNavigate(p)} />
+      </div>
     </div>
   );
 };

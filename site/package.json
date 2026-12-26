@@ -6,6 +6,7 @@
   "license": "MPL-2.0",
   "scripts": {
     "dev": "vite",
+    "sync-docs": "node scripts/sync-docs.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "tsc --noEmit && node --test tests/*.test.mjs"
