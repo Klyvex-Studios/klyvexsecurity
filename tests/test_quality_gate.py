@@ -37,6 +37,22 @@ class QualityGateContractTests(unittest.TestCase):
             self.assertTrue(quality.command("sample", ["python", "-V"]))
         self.assertEqual(quality.RESULTS[0]["status"], "pass")
 
+    def test_windows_npm_shim_is_resolved_without_shell(self):
+        result = subprocess.CompletedProcess(["npm.cmd", "test"], 0, stdout="")
+        with patch.object(quality.shutil, "which", return_value="C:/Node Tools/npm.cmd"), \
+             patch.object(quality.subprocess, "run", return_value=result) as run:
+            self.assertTrue(quality.command("node", ["npm", "test"]))
+        self.assertEqual(run.call_args.args[0], ["C:/Node Tools/npm.cmd", "test"])
+        self.assertFalse(run.call_args.kwargs.get("shell", False))
+
+    def test_smoke_tests_use_the_checkout_interpreter(self):
+        with patch.object(quality, "command", return_value=True) as command:
+            quality.python_checks()
+        calls = [call.args[1] for call in command.call_args_list if "smoke test" in call.args[0]]
+        self.assertEqual([args[3] for args in calls], ["scan", "ci", "dev"])
+        for args in calls:
+            self.assertEqual(args[:3], [quality.sys.executable, "-m", "codeguard"])
+
     def test_failed_subprocess_records_fail(self):
         with patch.object(quality.subprocess, "run", return_value=subprocess.CompletedProcess(
                 ["false"], 3, stdout="test failed")), redirect_stdout(io.StringIO()):

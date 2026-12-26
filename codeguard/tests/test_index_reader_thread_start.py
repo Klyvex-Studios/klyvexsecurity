@@ -18,7 +18,7 @@ class ReaderThreadStartupTests(unittest.TestCase):
         with patch("codeguard.scanners.index_blobs.subprocess.Popen", return_value=process):
             with patch("codeguard.scanners.index_blobs.threading.Thread.start",
                        side_effect=RuntimeError("private-thread-error")):
-                with patch("codeguard.scanners.index_blobs.os.killpg") as killpg:
+                with patch("codeguard.scanners.index_blobs.os.killpg", create=True) as killpg:
                     with self.assertRaises(CodeGuardError) as raised:
                         _read_index_output(".")
         self.assertNotIn("private-thread-error", str(raised.exception))

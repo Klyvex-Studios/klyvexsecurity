@@ -1,0 +1,27 @@
+{
+  "KLY-TLS-001": {
+    "filename": "client.js",
+    "trigger": "const opts = {rejectUnauthorized: false};",
+    "control": "const opts = {rejectUnauthorized: true};"
+  },
+  "KLY-CORS-001": {
+    "filename": "policy.js",
+    "trigger": "app.use(cors({origin: '*', credentials: true}));",
+    "control": "app.use(cors({origin: 'https://app.example.test', credentials: true}));"
+  },
+  "KLY-DESER-001": {
+    "filename": "parser.php",
+    "trigger": "<?php $obj = unserialize($_POST['payload']);",
+    "control": "<?php $obj = json_decode($input, true);"
+  },
+  "KLY-CRYPTO-001": {
+    "filename": "token.js",
+    "trigger": "const resetToken = Math.random().toString(36).slice(2);",
+    "control": "const resetToken = crypto.randomBytes(32).toString('hex');"
+  },
+  "KLY-ORM-001": {
+    "filename": "query.php",
+    "trigger": "<?php $rows = DB::raw(\"SELECT * FROM users WHERE email = $email\");",
+    "control": "<?php $rows = DB::select('SELECT * FROM users WHERE email = ?', [$email]);"
+  }
+}

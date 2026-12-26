@@ -7,9 +7,23 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from types import SimpleNamespace
+from functools import wraps
 
 from codeguard.core import CodeGuardError, ScanContext
 from codeguard.scanners.index_blobs import _read_index_output, regular_index_blobs
+
+
+def synthetic_posix(test):
+    """Exercise the POSIX branch with a fake child, even on Windows."""
+    @wraps(test)
+    def run(self):
+        api = SimpleNamespace(name="posix", P_PID=1, WEXITED=4, WNOHANG=1,
+                              WNOWAIT=8, CLD_EXITED=1, waitid=None, killpg=None)
+        with patch("codeguard.scanners.index_blobs.os", api), \
+             patch("codeguard.scanners.index_blobs.signal", SimpleNamespace(SIGKILL=9)):
+            return test(self)
+    return run
 
 
 class IndexReaderFailureTests(unittest.TestCase):
@@ -225,7 +239,7 @@ class IndexReaderFailureTests(unittest.TestCase):
                            return_value=process), \
                      patch("codeguard.scanners.index_blobs.threading.Thread",
                            side_effect=failure), \
-                     patch("codeguard.scanners.index_blobs.os.killpg"):
+                     patch("codeguard.scanners.index_blobs.os.killpg", create=True):
                     with self.assertRaises(CodeGuardError) as caught:
                         _read_index_output(".")
                 self.assertEqual(
@@ -248,7 +262,7 @@ class IndexReaderFailureTests(unittest.TestCase):
                    return_value=process), \
              patch("codeguard.scanners.index_blobs.threading.Thread.start",
                    side_effect=AttributeError("PRIVATE_THREAD_START")), \
-             patch("codeguard.scanners.index_blobs.os.killpg"):
+             patch("codeguard.scanners.index_blobs.os.killpg", create=True):
             with self.assertRaises(CodeGuardError) as caught:
                 _read_index_output(".")
         self.assertEqual(str(caught.exception),
@@ -311,7 +325,7 @@ class IndexReaderFailureTests(unittest.TestCase):
                    return_value=event), \
              patch("codeguard.scanners.index_blobs.subprocess.Popen",
                    return_value=process), \
-             patch("codeguard.scanners.index_blobs.os.killpg"):
+             patch("codeguard.scanners.index_blobs.os.killpg", create=True):
             with self.assertRaises(CodeGuardError) as caught:
                 _read_index_output(".")
         self.assertEqual(str(caught.exception),
@@ -334,7 +348,7 @@ class IndexReaderFailureTests(unittest.TestCase):
         try:
             with patch("codeguard.scanners.index_blobs.subprocess.Popen",
                        return_value=process), \
-                 patch("codeguard.scanners.index_blobs.os.killpg"):
+                 patch("codeguard.scanners.index_blobs.os.killpg", create=True):
                 with self.assertRaises(CodeGuardError) as caught:
                     _read_index_output(".")
             self.assertEqual(str(caught.exception),
@@ -370,7 +384,7 @@ class IndexReaderFailureTests(unittest.TestCase):
                    NeverRunThread), \
              patch("codeguard.scanners.index_blobs.subprocess.Popen",
                    return_value=process), \
-             patch("codeguard.scanners.index_blobs.os.killpg"):
+             patch("codeguard.scanners.index_blobs.os.killpg", create=True):
             with self.assertRaises(CodeGuardError) as caught:
                 _read_index_output(".")
         self.assertEqual(str(caught.exception),
@@ -435,13 +449,14 @@ class IndexReaderFailureTests(unittest.TestCase):
         from unittest.mock import Mock
 
         process = Mock()
+        process.poll.return_value = None
         process.pid = 12345
         process.kill.side_effect = subprocess.SubprocessError("PRIVATE_KILL_DETAIL")
         with patch("codeguard.scanners.index_blobs.subprocess.Popen",
                    return_value=process), \
              patch("codeguard.scanners.index_blobs.threading.Thread.start",
                    side_effect=RuntimeError("PRIVATE_START_DETAIL")), \
-             patch("codeguard.scanners.index_blobs.os.killpg"):
+             patch("codeguard.scanners.index_blobs.os.killpg", create=True):
             with self.assertRaises(CodeGuardError) as caught:
                 _read_index_output(".")
         self.assertEqual(str(caught.exception),
@@ -527,7 +542,7 @@ class IndexReaderFailureTests(unittest.TestCase):
                    InlineThread), \
              patch("codeguard.scanners.index_blobs.subprocess.Popen",
                    return_value=process), \
-             patch("codeguard.scanners.index_blobs.os.killpg"):
+             patch("codeguard.scanners.index_blobs.os.killpg", create=True):
             with self.assertRaises(CodeGuardError) as caught:
                 _read_index_output(".")
         self.assertEqual(str(caught.exception),
@@ -563,7 +578,7 @@ class IndexReaderFailureTests(unittest.TestCase):
                    InlineThread), \
              patch("codeguard.scanners.index_blobs.subprocess.Popen",
                    return_value=process), \
-             patch("codeguard.scanners.index_blobs.os.killpg"):
+             patch("codeguard.scanners.index_blobs.os.killpg", create=True):
             with self.assertRaises(CodeGuardError) as caught:
                 _read_index_output(".")
         self.assertEqual(str(caught.exception),
@@ -586,7 +601,7 @@ class IndexReaderFailureTests(unittest.TestCase):
         try:
             with patch("codeguard.scanners.index_blobs.subprocess.Popen",
                        return_value=process), \
-                 patch("codeguard.scanners.index_blobs.os.killpg"):
+                 patch("codeguard.scanners.index_blobs.os.killpg", create=True):
                 with self.assertRaises(CodeGuardError) as caught:
                     _read_index_output(".")
             self.assertEqual(str(caught.exception),
@@ -613,7 +628,7 @@ class IndexReaderFailureTests(unittest.TestCase):
                        return_value=process), \
                  patch("codeguard.scanners.index_blobs.threading.Thread.start",
                        side_effect=RuntimeError("PRIVATE_START_FAILURE")), \
-                 patch("codeguard.scanners.index_blobs.os.killpg"):
+                 patch("codeguard.scanners.index_blobs.os.killpg", create=True):
                 with self.assertRaises(CodeGuardError) as caught:
                     _read_index_output(".")
             self.assertEqual(str(caught.exception),
@@ -636,7 +651,7 @@ class IndexReaderFailureTests(unittest.TestCase):
                    return_value=process), \
              patch("codeguard.scanners.index_blobs.threading.Thread.start",
                    side_effect=RuntimeError("PRIVATE_START_FAILURE")), \
-             patch("codeguard.scanners.index_blobs.os.killpg"):
+             patch("codeguard.scanners.index_blobs.os.killpg", create=True):
             with self.assertRaises(CodeGuardError) as caught:
                 _read_index_output(".")
         self.assertEqual(str(caught.exception),
@@ -680,7 +695,7 @@ class IndexReaderFailureTests(unittest.TestCase):
                    return_value=process), \
              patch("codeguard.scanners.index_blobs.threading.Thread.start",
                    side_effect=subprocess.SubprocessError("PRIVATE_SUBPROCESS_MARKER")), \
-             patch("codeguard.scanners.index_blobs.os.killpg"):
+             patch("codeguard.scanners.index_blobs.os.killpg", create=True):
             with self.assertRaises(CodeGuardError) as caught:
                 _read_index_output(".")
         self.assertEqual(str(caught.exception),
@@ -701,7 +716,7 @@ class IndexReaderFailureTests(unittest.TestCase):
         )
         with patch("codeguard.scanners.index_blobs.subprocess.Popen",
                    return_value=process), \
-             patch("codeguard.scanners.index_blobs.os.killpg"):
+             patch("codeguard.scanners.index_blobs.os.killpg", create=True):
             with self.assertRaises(CodeGuardError) as caught:
                 _read_index_output(".")
         self.assertEqual(str(caught.exception),
@@ -724,7 +739,7 @@ class IndexReaderFailureTests(unittest.TestCase):
                            return_value=process), \
                      patch("codeguard.scanners.index_blobs.threading.Thread.start",
                            side_effect=failure), \
-                     patch("codeguard.scanners.index_blobs.os.killpg"):
+                     patch("codeguard.scanners.index_blobs.os.killpg", create=True):
                     with self.assertRaises(CodeGuardError) as caught:
                         _read_index_output(".")
                 self.assertEqual(str(caught.exception),
@@ -740,13 +755,14 @@ class IndexReaderFailureTests(unittest.TestCase):
         from unittest.mock import Mock, PropertyMock
 
         process = Mock()
+        process.poll.return_value = None
         type(process).pid = PropertyMock(side_effect=OSError("SYNTHETIC_PID_SECRET"))
         try:
             with patch("codeguard.scanners.index_blobs.subprocess.Popen",
                        return_value=process), \
                  patch("codeguard.scanners.index_blobs.threading.Thread.start",
                        side_effect=RuntimeError("SYNTHETIC_START_SECRET")), \
-                 patch("codeguard.scanners.index_blobs.os.killpg") as kill_group:
+                 patch("codeguard.scanners.index_blobs.os.killpg", create=True) as kill_group:
                 with self.assertRaises(CodeGuardError) as caught:
                     _read_index_output(".")
             self.assertEqual(str(caught.exception),
@@ -765,18 +781,20 @@ class IndexReaderFailureTests(unittest.TestCase):
         from unittest.mock import Mock
 
         process = Mock()
+        process.poll.return_value = None
         process.pid = True
         with patch("codeguard.scanners.index_blobs.subprocess.Popen",
                    return_value=process), \
              patch("codeguard.scanners.index_blobs.threading.Thread.start",
                    side_effect=RuntimeError("SYNTHETIC_START_SECRET")), \
-             patch("codeguard.scanners.index_blobs.os.killpg") as kill_group:
+             patch("codeguard.scanners.index_blobs.os.killpg", create=True) as kill_group:
             with self.assertRaises(CodeGuardError):
                 _read_index_output(".")
         kill_group.assert_not_called()
         process.kill.assert_called()
         process.wait.assert_called()
 
+    @synthetic_posix
     def test_invalid_pid_never_reaches_posix_waitid(self):
         # A corrupt Popen handle must not allow waitid(P_PID, True) to
         # inspect PID 1; the cleanup path already rejects boolean PGIDs.
@@ -804,7 +822,7 @@ class IndexReaderFailureTests(unittest.TestCase):
              patch("codeguard.scanners.index_blobs.subprocess.Popen",
                    return_value=process), \
              patch("codeguard.scanners.index_blobs.os.waitid") as waitid, \
-             patch("codeguard.scanners.index_blobs.os.killpg") as kill_group:
+             patch("codeguard.scanners.index_blobs.os.killpg", create=True) as kill_group:
             with self.assertRaises(CodeGuardError) as caught:
                 _read_index_output(".")
         self.assertEqual(str(caught.exception),
@@ -813,6 +831,7 @@ class IndexReaderFailureTests(unittest.TestCase):
         kill_group.assert_not_called()
         process.wait.assert_called()
 
+    @synthetic_posix
     def test_incomplete_waitid_result_fails_closed_and_reaps(self):
         # A partial OS waitid result must not leak AttributeError or
         # accidentally authorize a successful inventory.
@@ -826,13 +845,14 @@ class IndexReaderFailureTests(unittest.TestCase):
                    return_value=process), \
              patch("codeguard.scanners.index_blobs.os.waitid",
                    return_value=object()), \
-             patch("codeguard.scanners.index_blobs.os.killpg"):
+             patch("codeguard.scanners.index_blobs.os.killpg", create=True):
             with self.assertRaises(CodeGuardError) as caught:
                 _read_index_output(".")
         self.assertEqual(str(caught.exception),
                          "Unable to enumerate local Git-index objects.")
         process.wait.assert_called()
 
+    @synthetic_posix
     def test_waitid_child_disappears_fails_closed_and_reaps(self):
         # A competing reaper or damaged waitid adapter may report ECHILD.
         # Never interpret that as a successful Git exit or expose OS details.
@@ -847,7 +867,7 @@ class IndexReaderFailureTests(unittest.TestCase):
                    return_value=process), \
              patch("codeguard.scanners.index_blobs.os.waitid",
                    side_effect=ChildProcessError("PRIVATE_CHILD_STATUS")), \
-             patch("codeguard.scanners.index_blobs.os.killpg") as kill_group:
+             patch("codeguard.scanners.index_blobs.os.killpg", create=True) as kill_group:
             with self.assertRaises(CodeGuardError) as caught:
                 _read_index_output(".")
         self.assertEqual(str(caught.exception),
@@ -859,6 +879,7 @@ class IndexReaderFailureTests(unittest.TestCase):
         process.wait.assert_called()
         process.stdout.close.assert_called_once()
 
+    @synthetic_posix
     def test_signaled_waitid_result_never_authorizes_success(self):
         # A signal termination with a zero synthetic status is not a clean
         # Git exit. Verify both fields, not si_status alone.
@@ -874,7 +895,7 @@ class IndexReaderFailureTests(unittest.TestCase):
                    return_value=process), \
              patch("codeguard.scanners.index_blobs.os.waitid",
                    return_value=status), \
-             patch("codeguard.scanners.index_blobs.os.killpg"):
+             patch("codeguard.scanners.index_blobs.os.killpg", create=True):
             # Use the actual platform constant rather than assuming numeric
             # CLD_EXITED values are portable.
             with patch("codeguard.scanners.index_blobs.os.CLD_EXITED", 99):
@@ -899,7 +920,7 @@ class IndexReaderFailureTests(unittest.TestCase):
                        return_value=process), \
                  patch("codeguard.scanners.index_blobs.threading.Thread.start",
                        side_effect=RuntimeError("SYNTHETIC_START_SECRET")), \
-                 patch("codeguard.scanners.index_blobs.os.killpg"):
+                 patch("codeguard.scanners.index_blobs.os.killpg", create=True):
                 with self.assertRaises(CodeGuardError) as caught:
                     _read_index_output(".")
             self.assertEqual(str(caught.exception),
@@ -932,7 +953,7 @@ class IndexReaderFailureTests(unittest.TestCase):
                    return_value=event), \
              patch("codeguard.scanners.index_blobs.subprocess.Popen",
                    return_value=process), \
-             patch("codeguard.scanners.index_blobs.os.killpg"):
+             patch("codeguard.scanners.index_blobs.os.killpg", create=True):
             with self.assertRaises(CodeGuardError) as caught:
                 _read_index_output(".")
         self.assertEqual(str(caught.exception),
@@ -952,7 +973,7 @@ class IndexReaderFailureTests(unittest.TestCase):
                    return_value=process), \
              patch("codeguard.scanners.index_blobs.threading.Thread.start",
                    side_effect=RuntimeError("SYNTHETIC_START_SECRET")), \
-             patch("codeguard.scanners.index_blobs.os.killpg"):
+             patch("codeguard.scanners.index_blobs.os.killpg", create=True):
             with self.assertRaises(CodeGuardError) as caught:
                 _read_index_output(".")
         self.assertEqual(str(caught.exception),
@@ -972,7 +993,7 @@ class IndexReaderFailureTests(unittest.TestCase):
                    return_value=process), \
              patch("codeguard.scanners.index_blobs.threading.Thread.start",
                    side_effect=RuntimeError("SYNTHETIC_START_SECRET")), \
-             patch("codeguard.scanners.index_blobs.os.killpg"):
+             patch("codeguard.scanners.index_blobs.os.killpg", create=True):
             with self.assertRaises(CodeGuardError) as caught:
                 _read_index_output(".")
         self.assertEqual(str(caught.exception),
@@ -991,7 +1012,7 @@ class IndexReaderFailureTests(unittest.TestCase):
                    return_value=process), \
              patch("codeguard.scanners.index_blobs.time.monotonic",
                    side_effect=RuntimeError("SYNTHETIC_CLOCK_SECRET")), \
-             patch("codeguard.scanners.index_blobs.os.killpg"):
+             patch("codeguard.scanners.index_blobs.os.killpg", create=True):
             with self.assertRaises(CodeGuardError) as caught:
                 _read_index_output(".")
         self.assertEqual(str(caught.exception),
@@ -1110,6 +1131,7 @@ class IndexReaderFailureTests(unittest.TestCase):
                              [b"sample.txt"])
 
 
+    @synthetic_posix
     def test_waitid_broken_status_property_fails_closed(self):
         # A malformed waitid adapter must not leak an attribute-access error
         # or treat a partially available status as a successful child exit.
@@ -1140,7 +1162,7 @@ class IndexReaderFailureTests(unittest.TestCase):
                    InlineThread), \
              patch("codeguard.scanners.index_blobs.os.waitid",
                    return_value=BrokenStatus()), \
-             patch("codeguard.scanners.index_blobs.os.killpg"):
+             patch("codeguard.scanners.index_blobs.os.killpg", create=True):
             with self.assertRaises(CodeGuardError) as caught:
                 _read_index_output(".")
         self.assertEqual(str(caught.exception),
@@ -1165,7 +1187,7 @@ class IndexReaderFailureTests(unittest.TestCase):
                        return_value=process), \
                  patch("codeguard.scanners.index_blobs.threading.Thread.start",
                        side_effect=RuntimeError("PRIVATE_THREAD_START")), \
-                 patch("codeguard.scanners.index_blobs.os.killpg") as kill_group:
+                 patch("codeguard.scanners.index_blobs.os.killpg", create=True) as kill_group:
                 with self.assertRaises(CodeGuardError) as caught:
                     _read_index_output(".")
             self.assertEqual(str(caught.exception),
@@ -1193,7 +1215,7 @@ class IndexReaderFailureTests(unittest.TestCase):
                        return_value=process), \
                  patch("codeguard.scanners.index_blobs.threading.Thread.start",
                        side_effect=RuntimeError("PRIVATE_THREAD_START")), \
-                 patch("codeguard.scanners.index_blobs.os.killpg"):
+                 patch("codeguard.scanners.index_blobs.os.killpg", create=True):
                 with self.assertRaises(CodeGuardError) as caught:
                     _read_index_output(".")
             self.assertEqual(str(caught.exception),
@@ -1218,7 +1240,7 @@ class IndexReaderFailureTests(unittest.TestCase):
                    return_value=process), \
              patch("codeguard.scanners.index_blobs.threading.Thread",
                    return_value=worker), \
-             patch("codeguard.scanners.index_blobs.os.killpg"):
+             patch("codeguard.scanners.index_blobs.os.killpg", create=True):
             with self.assertRaises(CodeGuardError) as caught:
                 _read_index_output(".")
         self.assertEqual(str(caught.exception),
@@ -1377,7 +1399,7 @@ class IndexReaderFailureTests(unittest.TestCase):
                 process.stdout.read.return_value = malformed
                 with patch("codeguard.scanners.index_blobs.subprocess.Popen",
                            return_value=process):
-                    with patch("codeguard.scanners.index_blobs.os.killpg"):
+                    with patch("codeguard.scanners.index_blobs.os.killpg", create=True):
                         with self.assertRaises(CodeGuardError) as caught:
                             _read_index_output(".")
                 self.assertEqual(
@@ -1411,7 +1433,7 @@ class IndexReaderFailureTests(unittest.TestCase):
              patch("codeguard.scanners.index_blobs.threading.Thread",
                    InlineThread), \
              patch("codeguard.scanners.index_blobs.os.waitid") as waitid, \
-             patch("codeguard.scanners.index_blobs.os.killpg"):
+             patch("codeguard.scanners.index_blobs.os.killpg", create=True):
             with self.assertRaises(CodeGuardError) as caught:
                 _read_index_output(".")
         self.assertEqual(str(caught.exception),
@@ -1421,6 +1443,7 @@ class IndexReaderFailureTests(unittest.TestCase):
         process.stdout.close.assert_called_once()
 
 
+    @synthetic_posix
     def test_monotonic_clock_failure_after_spawn_is_sanitized_and_reaped(self):
         # A clock adapter can fail after Popen has created the child. The
         # scanner must preserve the sanitized public error and still perform

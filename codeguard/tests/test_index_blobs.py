@@ -1,6 +1,7 @@
 """Synthetic regression tests for regular Git-index object inventory."""
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import tempfile
@@ -58,9 +59,18 @@ class GitIndexInventoryTests(unittest.TestCase):
 
     def test_unusual_filenames_are_parsed_without_splitting(self):
         names = ("a\tb.py", "z\nline.py", "accent-\u00e9.py")
-        for name in names:
-            (self.root / name).write_text("SYNTHETIC_ONLY\n", encoding="utf-8")
-        self.git("add", "--", *names)
+        if os.name == "nt":
+            from unittest.mock import patch
+
+            oid = self.git("hash-object", "-w", "--stdin", input_data=b"fixture").stdout.strip()
+            data = b"".join(b"100644 " + oid + b" 0\t" + name.encode() + b"\0"
+                            for name in sorted(names))
+            self.enterContext(patch("codeguard.scanners.index_blobs._read_index_output",
+                                    return_value=data))
+        else:
+            for name in names:
+                (self.root / name).write_text("SYNTHETIC_ONLY\n", encoding="utf-8")
+            self.git("add", "--", *names)
         paths = [item.path for item in regular_index_blobs(create_context(self.root))]
         self.assertEqual(paths, sorted(name.encode("utf-8") for name in names))
 

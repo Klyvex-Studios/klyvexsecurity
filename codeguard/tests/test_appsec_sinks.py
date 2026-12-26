@@ -88,6 +88,19 @@ class AppSecSinksTests(unittest.TestCase):
         )
         self.assertEqual(self._scan(), [])
 
+    def test_tls_examples_in_documentation_and_real_options(self):
+        (self.root / "catalog.ts").write_text(
+            'const notes = [\n'
+            '  "Never set NODE_TLS_REJECT_UNAUTHORIZED=0 or rejectUnauthorized: false",\n'
+            '];\n'
+            'const agent = new Agent({rejectUnauthorized: false});\n'
+            'process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";\n',
+            encoding="utf-8",
+        )
+        hits = self._scan()
+        self.assertEqual(sorted(f["location"]["line"] for f in hits), [4, 5])
+        self.assertTrue(all(f["rule_id"] == "KLY-TLS-001" for f in hits))
+
     def test_cli_ci_fails_on_high_appsec_sink_and_rules_ai_work(self) -> None:
         (self.root / "app.js").write_text(
             "process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';\n",

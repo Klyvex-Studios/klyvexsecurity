@@ -146,9 +146,10 @@ class BoundedIndexReaderTests(unittest.TestCase):
         import time
         real_popen = subprocess.Popen
         child = None
+        started = None
 
         def spawn(*args, **kwargs):
-            nonlocal child
+            nonlocal child, started
             # EOF arrives immediately; the direct child then stays alive.
             child = real_popen(
                 [sys.executable, "-c",
@@ -157,9 +158,10 @@ class BoundedIndexReaderTests(unittest.TestCase):
                 stderr=kwargs["stderr"],
                 start_new_session=kwargs["start_new_session"],
             )
+            # The reader deadline starts after Popen returns.
+            started = time.monotonic()
             return child
 
-        started = time.monotonic()
         with patch("codeguard.scanners.index_blobs.subprocess.Popen", side_effect=spawn):
             with patch("codeguard.scanners.index_blobs.GIT_TIMEOUT_SECONDS", 0.2):
                 with self.assertRaisesRegex(CodeGuardError, "Unable to enumerate"):

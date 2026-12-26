@@ -16,6 +16,11 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 SCENARIOS_PATH = REPO_ROOT / "tests" / "fixtures" / "validation" / "runtime_scenarios.json"
 
 EXPECTED_STATIC_RULES = (
+    "KLY-TLS-001",
+    "KLY-CORS-001",
+    "KLY-DESER-001",
+    "KLY-CRYPTO-001",
+    "KLY-ORM-001",
     "KLY-GIT-001",
     "KLY-GIT-002",
     "KLY-GIT-003",

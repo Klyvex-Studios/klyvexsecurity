@@ -40,6 +40,7 @@ from codeguard.core import (  # noqa: E402
     build_report,
     validate_finding,
 )
+from codeguard.scanners import appsec_sinks  # noqa: E402
 from codeguard.scanners.dependency_inventory import (  # noqa: E402
     DEFAULT_ADVISORY_PATH,
     RULE_ADVISORY_STATUS,
@@ -635,6 +636,36 @@ def _evaluate_dependency_rules(raw_findings_audit: list[dict[str, object]]) -> l
         )
 
     return [dep_001, dep_002, dep_003]
+
+
+def _evaluate_appsec_rules(raw_findings_audit: list[dict[str, object]]) -> list[RuleAccumulator]:
+    """Run the shipped scanner against isolated trigger and control files."""
+    cases = json.loads((VALIDATION_FIXTURES / "appsec_cases.json").read_text(encoding="utf-8"))
+    metrics = []
+    if set(cases) != set(appsec_sinks._SPECS):
+        raise ValueError("AppSec validation fixtures must cover the shipped rule catalog")
+    for rule_id, case in cases.items():
+        filename = case["filename"]
+        if Path(filename).name != filename or filename in {"", ".", ".."}:
+            raise ValueError("Expected a single AppSec fixture filename")
+        metric = RuleAccumulator(
+            rule_id=rule_id, rule_version=appsec_sinks.RULE_VERSION,
+            surface="codeguard", category="appsec", currently_enabled_by_default=True,
+            graduation_status="default_on_ready",
+            graduation_rationale="Default scanner with paired synthetic trigger and control.",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for expected, source in ((True, case["trigger"]), (False, case["control"])):
+                (root / filename).write_text(source, encoding="utf-8")
+                findings = appsec_sinks.run_appsec_sinks(ScanContext(root=root, git_root=None))
+                raw_findings_audit.extend(_validate_all_findings(findings))
+                for finding in findings:
+                    if finding["rule_id"] != rule_id:
+                        raise ValueError(f"Unexpected rule in isolated {rule_id} validation case")
+                metric.record(expected_match=expected, actual_match=bool(findings), note=filename)
+        metrics.append(metric)
+    return metrics
 
 
 def _evaluate_language_rules(
@@ -1493,7 +1524,8 @@ def run_validation_suite(*, run_benchmarks: bool = True) -> dict[str, Any]:
     lang_accs, lang_boundary_checks = _evaluate_language_rules(raw_findings_audit)
     rt_accs, runtime_report = _evaluate_php_runtime(run_benchmarks=run_benchmarks)
 
-    all_accs = [*git_accs, *dep_accs, *lang_accs, *rt_accs]
+    appsec_accs = _evaluate_appsec_rules(raw_findings_audit)
+    all_accs = [*git_accs, *dep_accs, *appsec_accs, *lang_accs, *rt_accs]
     rule_metrics = [acc.to_dict() for acc in all_accs]
 
     total_tp = sum(m["true_positives"] for m in rule_metrics)

@@ -1,6 +1,7 @@
 # Klyvex Shield v0.1 — Detection Validation, False-Positive Review & Benchmark Report
 
-Status: **VALIDATED (Synthetic Corpus & Runtime Suite)**  
+**Historical benchmark.** This report documents the earlier 20-rule corpus and snapshot. See the [current validation summary](VALIDATION_CURRENT.md) for all 27 rules. The earlier benchmark and tuning notes below are retained for comparison.
+
 Validation Runner: `python -B scripts/run_validation_suite.py --format json`  
 Validation Corpus: `tests/fixtures/validation/`, `tests/fixtures/safe/language_rules/`, `tests/fixtures/vulnerable/language_rules/`
 

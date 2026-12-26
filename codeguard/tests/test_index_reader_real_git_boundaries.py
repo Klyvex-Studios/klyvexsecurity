@@ -1,6 +1,8 @@
 """Integration regressions for the bounded Git-index reader with real Git children."""
 
+import os
 import shutil
+import sys
 import subprocess
 import tempfile
 import unittest
@@ -89,7 +91,7 @@ class RealGitIndexReaderBoundaryTests(unittest.TestCase):
     def test_multibyte_filename_inventory_byte_boundary(self):
         # Git's -z output is byte-framed; character counts must not be used
         # for the inventory ceiling or disclose the staged filename.
-        filename = "résumé-秘密.txt"
+        filename = "rÃ©sumÃ©-ç§˜å¯†.txt"
         (self.root / filename).write_text("fixture", encoding="utf-8")
         subprocess.run(
             ["git", "-C", str(self.root), "add", "--", filename],
@@ -110,9 +112,28 @@ class RealGitIndexReaderBoundaryTests(unittest.TestCase):
         self.assertNotIn(str(self.root), str(caught.exception))
 
     def test_tab_and_newline_filename_binary_framing(self):
-        # The first TAB separates Git's metadata from the filename; later
-        # TAB and newline bytes belong to the filename, not record delimiters.
-        filename = "tab\tnewline\nsecret.txt"
+        self._check_framing("tab\tnewline\nsecret.txt")
+
+    def test_filename_with_leading_dash_and_backslash_is_byte_framed(self):
+        self._check_framing("-option\\literal.txt")
+
+    def test_portable_filename_with_leading_dash_and_spaces(self):
+        self._check_framing("-option literal.txt")
+
+    def _check_framing(self, filename):
+        # Windows cannot materialize these names. Replay the exact Git record
+        # through a real child pipe and keep the native Git path for legal names.
+        if os.name == "nt" and any(c in filename for c in "\t\n\\"):
+            record = b"100644 " + b"a" * 40 + b" 0\t" + filename.encode() + b"\0"
+            popen = subprocess.Popen
+
+            def replay(argv, **kwargs):
+                cmd = [sys.executable, "-c", f"import sys; sys.stdout.buffer.write({record!r})"]
+                return popen(cmd, **kwargs)
+
+            with patch("codeguard.scanners.index_blobs.subprocess.Popen", side_effect=replay):
+                self._check_record(filename, record)
+            return
         (self.root / filename).write_text("fixture", encoding="utf-8")
         subprocess.run(
             ["git", "-C", str(self.root), "add", "--", filename],
@@ -122,6 +143,9 @@ class RealGitIndexReaderBoundaryTests(unittest.TestCase):
             ["git", "-C", str(self.root), "ls-files", "--stage", "-z"],
             stderr=subprocess.DEVNULL,
         )
+        self._check_record(filename, expected)
+
+    def _check_record(self, filename, expected):
         self.assertIn(filename.encode("utf-8"), expected)
         self.assertEqual(expected.count(b"\0"), 1)
         with patch("codeguard.scanners.index_blobs.MAX_INDEX_OUTPUT_BYTES", len(expected)):
@@ -130,29 +154,6 @@ class RealGitIndexReaderBoundaryTests(unittest.TestCase):
             with self.assertRaises(CodeGuardError) as caught:
                 _read_index_output(self.root)
         self.assertIn("supported output limit", str(caught.exception))
-        self.assertNotIn(filename, str(caught.exception))
-        self.assertNotIn(str(self.root), str(caught.exception))
-
-    def test_filename_with_leading_dash_and_backslash_is_byte_framed(self):
-        # Git -z must preserve raw filenames even when shell-like escaping
-        # or a leading option marker might otherwise confuse consumers.
-        filename = "-option\\literal.txt"
-        (self.root / filename).write_text("fixture", encoding="utf-8")
-        subprocess.run(
-            ["git", "-C", str(self.root), "add", "--", filename],
-            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-        )
-        expected = subprocess.check_output(
-            ["git", "-C", str(self.root), "ls-files", "--stage", "-z"],
-            stderr=subprocess.DEVNULL,
-        )
-        self.assertIn(filename.encode("utf-8"), expected)
-        self.assertEqual(expected.count(b"\0"), 1)
-        with patch("codeguard.scanners.index_blobs.MAX_INDEX_OUTPUT_BYTES", len(expected)):
-            self.assertEqual(_read_index_output(self.root), expected)
-        with patch("codeguard.scanners.index_blobs.MAX_INDEX_OUTPUT_BYTES", len(expected) - 1):
-            with self.assertRaises(CodeGuardError) as caught:
-                _read_index_output(self.root)
         self.assertNotIn(filename, str(caught.exception))
         self.assertNotIn(str(self.root), str(caught.exception))
 

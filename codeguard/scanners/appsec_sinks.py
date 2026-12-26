@@ -14,6 +14,7 @@ directories, and synthetic test/fixture directories; never emits raw secrets.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 from dataclasses import dataclass
@@ -278,6 +279,17 @@ def _iter_target_files(root: Path, staged_paths: tuple[str, ...] = ()) -> list[t
     return collected
 
 
+def _standalone_string(line: str) -> bool:
+    """A complete JSON string in a JS/TS list is data, including quoted examples."""
+    value = line.strip().removesuffix(",").rstrip()
+    if not value.startswith('"') or not value.endswith('"'):
+        return False
+    try:
+        return isinstance(json.loads(value), str)
+    except ValueError:
+        return False
+
+
 def _scan_file(rel_path: str, text: str, kind: str, *, is_blade: bool) -> list[dict[str, object]]:
     cleaned = _strip_for_kind(text, kind, is_blade=is_blade)
     lines = cleaned.splitlines()
@@ -299,6 +311,8 @@ def _scan_file(rel_path: str, text: str, kind: str, *, is_blade: bool) -> list[d
 
         for pat, desc in _TLS_PATTERNS:
             if pat.search(line) and not _LOCALHOST_RE.search(line):
+                if kind == "js" and _standalone_string(line):
+                    break
                 _emit("KLY-TLS-001", idx, desc)
                 break
 

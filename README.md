@@ -152,9 +152,28 @@ See [`docs/PHP_NODE_PARITY_REPORT.md`](docs/PHP_NODE_PARITY_REPORT.md) for the v
 
 ---
 
+## Local HTML dashboard
+
+Run a single scan and open the resulting HTML file in a browser. PowerShell users can use the following command.
+
+```powershell
+python -m codeguard scan --project . --format html | Out-File -Encoding utf8 klyvex-report.html
+```
+
+In a POSIX shell, use `klyvex scan --project . --format html > klyvex-report.html`.
+The report groups findings by severity and rule, shows review steps and displays the local advisory snapshot age when dependency inventory runs. It suggests a refresh after 30 days. This reminder leaves the snapshot expiry policy unchanged. The report contains no source excerpts, evidence or file paths and makes no network requests. Keep the summary private and use JSON locally for individual locations.
+
+The `staged` and `ci` commands also accept HTML output. CI preserves its policy exit code. In a pipeline, capture stdout directly and check the scanner exit status. Use text or JSON for continuous watch mode.
+
+## Local validation
+
+Install the optional QA dependencies with `python -m pip install -e ".[qa]"`. With Git, Node.js, npm and PHP available on PATH, run `python -B scripts/comprehensive_quality.py`. The CLI smoke tests use the active Python interpreter and the checked-out module. The Windows CodeGuard integration suite has a one-hour limit because it starts many Git processes.
+
+See the [current validation summary](docs/VALIDATION_CURRENT.md) for results across 20 static and seven runtime rules. These labeled cases measure synthetic coverage. Independent real-world accuracy remains unmeasured.
+
 ## Scanners & Rule Coverage
 
-CodeGuard ships **20 static rules** (`10` default-on across Git, offline dependency advisories, and high-signal AppSec sinks + `10` opt-in/experimental) and Shield Runtime ships **7 deterministic runtime rules** (`KLY-RT-001`..`007`), with core validation in [`docs/VALIDATION_AND_FP_REPORT.md`](docs/VALIDATION_AND_FP_REPORT.md):
+CodeGuard ships **20 static rules** (`10` default-on across Git, offline dependency advisories, and high-signal AppSec sinks + `10` opt-in/experimental) and Shield Runtime ships **7 deterministic runtime rules** (`KLY-RT-001`..`007`), with [current validation results](docs/VALIDATION_CURRENT.md):
 
 | Area | Rules | Default CLI Registration | Notes |
 | --- | --- | --- | --- |

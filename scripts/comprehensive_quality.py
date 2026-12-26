@@ -45,6 +45,9 @@ def emit(name: str, status: str, details: str = "") -> None:
 
 
 def command(name: str, argv: list[str], cwd: Path = ROOT, timeout: int = 240) -> bool:
+    # Resolve Windows command shims (notably npm.cmd) without a shell.
+    if argv[0] in {"npm", "composer"}:
+        argv = [shutil.which(argv[0]) or argv[0], *argv[1:]]
     print(f"::group::{name}", flush=True)
     try:
         proc = subprocess.run(
@@ -95,7 +98,9 @@ def python_checks() -> None:
     if tests.is_dir() and list(tests.rglob("test_*.py")):
         command("CodeGuard Python regression suite",
                 [sys.executable, "-m", "unittest", "discover", "-s",
-                 "codeguard/tests", "-p", "test_*.py", "-v"], timeout=600)
+                 "codeguard/tests", "-p", "test_*.py", "-v"],
+                # Git process startup dominates the full Windows integration suite.
+                timeout=3600 if os.name == "nt" else 600)
     elif (ROOT / "codeguard/core.py").is_file():
         emit("CodeGuard regression coverage", "fail",
              "CodeGuard implementation exists without a discoverable test suite")
@@ -109,9 +114,9 @@ def python_checks() -> None:
     if (ROOT / "pyproject.toml").is_file() and (ROOT / "codeguard/core.py").is_file():
         for subcommand in ("scan", "ci"):
             command(f"CodeGuard {subcommand} JSON smoke test",
-                    ["klyvex", subcommand, "--project", ".", "--format", "json"], timeout=240)
+                    [sys.executable, "-m", "codeguard", subcommand, "--project", ".", "--format", "json"], timeout=240)
         command("CodeGuard dev --once JSON smoke test",
-                ["klyvex", "dev", "--once", "--project", ".", "--format", "json"], timeout=240)
+                [sys.executable, "-m", "codeguard", "dev", "--once", "--project", ".", "--format", "json"], timeout=240)
 
 
 def node_checks() -> None:

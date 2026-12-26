@@ -188,16 +188,28 @@ class CrossFamilyGitIntegrationTests(unittest.TestCase):
         )
 
 
+    def _stage_unusual_names(self, names, marker):
+        if os.name == "nt":
+            # Git for Windows rejects control characters even with --index-info.
+            # Supply Git's NUL-delimited inventory at the subprocess boundary.
+            from unittest.mock import patch
+
+            raw = tuple(name.encode("utf-8") for name in names)
+            self.enterContext(patch("codeguard.core._bounded_staged_output",
+                                    return_value=b"".join(name + b"\0" for name in raw)))
+            self.enterContext(patch("codeguard.scanners.git_paths._tracked_paths", return_value=raw))
+            return
+        for name in names:
+            (self.root / name).write_text(marker, encoding="utf-8")
+        self.git("add", "--", *names)
+
     def test_control_characters_and_unicode_in_git_names_are_redacted(self):
         # Git -z inventories must not confuse embedded newlines/tabs with
         # record separators or disclose a path in CLI text/JSON output.
         candidates = (".env.\nCafé", ".env.\tλ")
         benign = "safe\nREADME.md"
         marker = "SYNTHETIC_UNUSUAL_FILENAME_CONTENT"
-        for relative in (*candidates, benign):
-            path = self.root / relative
-            path.write_text(marker, encoding="utf-8")
-        self.git("add", "--", *candidates, benign)
+        self._stage_unusual_names((*candidates, benign), marker)
 
         staged = run_git_path_checks(create_context(self.root, staged=True),
                                      staged_only=True)
@@ -229,9 +241,7 @@ class CrossFamilyGitIntegrationTests(unittest.TestCase):
         candidates = (".env.\x1b[31m", ".env.\u202e", ".env.\rCR")
         benign = "safe\x1b[0m.txt"
         marker = "SYNTHETIC_CONTROL_PATH_PRIVACY_MARKER"
-        for relative in (*candidates, benign):
-            (self.root / relative).write_text(marker, encoding="utf-8")
-        self.git("add", "--", *candidates, benign)
+        self._stage_unusual_names((*candidates, benign), marker)
 
         expected = {hashlib.sha256(p.encode("utf-8")).hexdigest()
                     for p in candidates}

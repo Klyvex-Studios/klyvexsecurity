@@ -43,7 +43,8 @@ def parser_for_cli() -> argparse.ArgumentParser:
             help="Project directory (default: current directory).",
         )
         command.add_argument(
-            "--format", choices=("text", "json"), default="text",
+            "--format", choices=("text", "json") if name == "dev" else ("text", "json", "html"),
+            default="text",
             help="Output format.",
         )
         if name == "dev":
@@ -96,6 +97,10 @@ def terminal_safe(value: object) -> str:
 
 
 def present(report: dict[str, object], output_format: str) -> None:
+    if output_format == "html":
+        from codeguard.dashboard import render_dashboard
+        print(render_dashboard(report), flush=True)
+        return
     if output_format == "json":
         print(json.dumps(report, indent=2, sort_keys=True, ensure_ascii=True), flush=True)
         return
