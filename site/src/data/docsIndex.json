@@ -34,12 +34,13 @@
       "3.1 CodeGuard CLI (klyvex)",
       "3.2 Shield Runtime CLI (klyvex-security — Node.js & PHP)",
       "4. Strict Privacy & Secret Redaction Policy (MANDATORY)",
-      "5. Automated Bug & False-Positive Reporting (gh issue create)",
-      "5.1 Report a Bug (aligned with .github/ISSUETEMPLATE/bugreport.yml)",
+      "5. Automated Bug, False-Positive & Falsely-Verified-Claim Reporting (gh issue create)",
+      "5.1 Report a Bug or Scanner/Runtime Error (aligned with .github/ISSUETEMPLATE/bugreport.yml)",
       "5.2 Report a False Positive (aligned with .github/ISSUETEMPLATE/falsepositivereport.yml)",
+      "5.3 Report a Falsely Verified Claim or Active-Rule False Negative",
       "6. Verification Commands for Repository Contributors"
     ],
-    "wordCount": 1289
+    "wordCount": 1685
   },
   {
     "slug": "architecture",

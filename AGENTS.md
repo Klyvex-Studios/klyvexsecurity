@@ -114,21 +114,28 @@ Before pasting **any** command output, snippet, or reproduction into logs, PRs, 
 
 ---
 
-## 5. Automated Bug & False-Positive Reporting (`gh issue create`)
+## 5. Automated Bug, False-Positive & Falsely-Verified-Claim Reporting (`gh issue create`)
 
-Blank GitHub issues are disabled (`.github/ISSUE_TEMPLATE/config.yml`). When reporting a reproducible bug or false positive via `gh`, match the exact title prefixes, section headings, and checkbox wording from `.github/ISSUE_TEMPLATE/*.yml` so `.github/workflows/auto-label.yml` (`.github/scripts/auto-label.cjs`) applies the right labels (`bug`, `false-positive`, `triage`, `codeguard`, `runtime:php`, `runtime:node`, `intelligence`, `security-rule`, etc.) automatically.
+> **Mandatory Agent Directive:** Whenever you encounter a reproducible **bug or runtime/scanner error**, a **false positive**, a **false negative on an advertised active rule**, or **any falsely verified / inaccurate claim** by Klyvex Security (for example: `selftest --json` claiming `ok: true` or `redaction_verified: true` despite a failure, a scan reporting `0` findings on an advertised active rule's synthetic trigger, or docs/CLI output asserting behavior that contradicts observed execution), **you MUST proactively open a sanitized GitHub issue** on `Klyvex-Studios/klyvexsecurity` (unless the user explicitly opts out or `gh` auth is unavailable).
+>
+> **Pre-flight Checklist Before Opening an Issue:**
+> 1. **Check for duplicates first:** `gh issue list --repo Klyvex-Studios/klyvexsecurity --state open --search "<rule-id or error summary>"` — comment on an existing open issue instead of filing a duplicate.
+> 2. **Enforce Section 4 Redaction:** Use only `100%` synthetic examples (no real `.env`, tokens, passwords, IPs, or proprietary user code).
+> 3. **Escalate Exploitable Klyvex Bugs Privately:** If a falsely verified claim involves an exploitable redaction bypass or security flaw in Klyvex Shield itself, **do NOT open a public issue** — alert the human operator to submit via GitHub Private Vulnerability Reporting (`SECURITY.md`).
 
-### 5.1 Report a Bug (aligned with `.github/ISSUE_TEMPLATE/bug_report.yml`)
+Blank GitHub issues are disabled (`.github/ISSUE_TEMPLATE/config.yml`). When reporting via `gh`, match the exact title prefixes, section headings, and checkbox wording from `.github/ISSUE_TEMPLATE/*.yml` so `.github/workflows/auto-label.yml` (`.github/scripts/auto-label.cjs`) applies the right labels (`bug`, `false-positive`, `triage`, `codeguard`, `runtime:php`, `runtime:node`, `intelligence`, `security-rule`, `documentation`, etc.) automatically.
+
+### 5.1 Report a Bug or Scanner/Runtime Error (aligned with `.github/ISSUE_TEMPLATE/bug_report.yml`)
 
 ```bash
 gh issue create --repo Klyvex-Studios/klyvexsecurity \
-  --title "[Bug]: <concise bug summary>" \
+  --title "[Bug]: <concise bug or error summary>" \
   --body "$(cat <<'EOF'
 ### Component
 CodeGuard CLI
 
 ### What happened?
-<Clear description of the defect and expected behavior.>
+<Clear description of the defect, error/crash, exit code, and expected behavior.>
 
 ### Steps to Reproduce
 1. Run `klyvex scan --project ./synthetic-fixture --format json`
@@ -170,6 +177,38 @@ Explain the deterministic mitigation, framework convention, or environment guard
 
 ### Privacy Confirmation
 - [x] I confirm this reproduction is sanitized and contains NO raw secrets, credentials, keys, tokens, or PII.
+EOF
+)"
+```
+
+### 5.3 Report a Falsely Verified Claim or Active-Rule False Negative
+
+Use this when Klyvex Security's CLI output, `selftest`, active rule catalog, or documentation makes a claim that fails independent verification (e.g., an active rule misses its advertised pattern, PHP/Node parity diverges, or documented output/behavior does not match reality):
+
+```bash
+gh issue create --repo Klyvex-Studios/klyvexsecurity \
+  --title "[Bug]: Falsely verified claim — <concise claim summary>" \
+  --body "$(cat <<'EOF'
+### Component
+CodeGuard CLI
+
+### Claimed vs Observed Behavior
+- **Claimed (source file / rule ID / CLI output):** `<exact doc path, rule ID, or JSON field claimed>`
+- **Observed:** `<actual behavior, output, or missed synthetic trigger>`
+
+### Steps to Reproduce
+1. Create a 100% synthetic test fixture demonstrating the discrepancy
+2. Run `<exact non-interactive klyvex or klyvex-security command>`
+3. Observe `<sanitized actual vs expected result>`
+
+### Environment
+- OS: Ubuntu 24.04
+- Python / PHP / Node.js version: Python 3.11.x
+- Klyvex Shield version or commit SHA: 0.1.0
+
+### Privacy & Secret Redaction Confirmation
+- [x] I confirm this report contains NO raw secrets, real credentials, private keys, session tokens, or customer PII.
+- [x] I confirm this is not an undisclosed security vulnerability in Klyvex Shield itself.
 EOF
 )"
 ```
