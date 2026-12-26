@@ -50,6 +50,9 @@ export const ArchitectureTree: React.FC = () => {
   const [trackFilter, setTrackFilter] = useState<TreeTrack>('all');
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
   const [selectedId, setSelectedId] = useState<string>('rt-bola');
+  const [viewMode, setViewMode] = useState<'tree' | 'cards'>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 720 ? 'cards' : 'tree'
+  );
 
   const byId = useMemo(() => {
     const map = new Map<string, TreeNodeSpec>();
@@ -219,11 +222,74 @@ export const ArchitectureTree: React.FC = () => {
               {track === 'all' ? 'All Pipelines' : track === 'codeguard' ? 'CodeGuard CLI' : 'Shield Runtime'}
             </button>
           ))}
+          <button
+            type="button"
+            className={`chip${viewMode === 'cards' ? ' active' : ''}`}
+            onClick={() => setViewMode((m) => (m === 'tree' ? 'cards' : 'tree'))}
+          >
+            {viewMode === 'tree' ? 'Card View' : 'Tree View'}
+          </button>
         </div>
       </div>
 
-      {/* SVG Interactive Tree Canvas */}
+      {/* SVG Interactive Tree Canvas or Mobile-Friendly Pipeline Cards */}
       <div className="tree-canvas-frame">
+        {viewMode === 'cards' ? (
+          <div className="mobile-pipeline-list">
+            {[
+              { level: 0, label: '01 · Target Input' },
+              { level: 1, label: '02 · Engine Tracks' },
+              { level: 2, label: '03 · Active Detectors' },
+              { level: 3, label: '04 · Sanitized Outputs' },
+            ].map((group) => {
+              const items = visibleNodes.positioned.filter((n) => n.spec.level === group.level);
+              if (items.length === 0) return null;
+              return (
+                <div key={group.label} className="mobile-stage-group">
+                  <div className="mobile-stage-label">{group.label}</div>
+                  {items.map(({ spec }) => (
+                    <button
+                      key={spec.id}
+                      type="button"
+                      className={`mobile-node-card accent-${spec.accent}${
+                        spec.id === selectedNode.id ? ' is-selected' : ''
+                      }`}
+                      onClick={() => {
+                        setIsPlaying(false);
+                        setSelectedId(spec.id);
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: '0.96rem' }}>{spec.title}</div>
+                        <div
+                          style={{
+                            fontFamily: 'var(--font-mono)',
+                            fontSize: '0.76rem',
+                            color: 'var(--text-muted)',
+                            marginTop: 2,
+                          }}
+                        >
+                          {spec.subtitle}
+                        </div>
+                      </div>
+                      <span
+                        className={`badge ${
+                          spec.accent === 'blue'
+                            ? 'badge-blue'
+                            : spec.accent === 'red'
+                              ? 'badge-red'
+                              : ''
+                        }`}
+                      >
+                        {spec.badge}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              );
+            })}
+          </div>
+        ) : (
         <svg
           className="tree-svg"
           viewBox={`0 0 1164 ${visibleNodes.totalHeight}`}
@@ -231,6 +297,11 @@ export const ArchitectureTree: React.FC = () => {
           aria-label="Klyvex Security deterministic scan and runtime pipeline tree diagram"
         >
           <defs>
+            <linearGradient id="nodeGlassFill" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#1d1d26" stopOpacity="0.96" />
+              <stop offset="38%" stopColor="#111118" stopOpacity="0.94" />
+              <stop offset="100%" stopColor="#09090d" stopOpacity="0.98" />
+            </linearGradient>
             <linearGradient id="edgeGradBlue" x1="0%" y1="0%" x2="100%" y2="0%">
               <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.85" />
               <stop offset="100%" stopColor="#3B82F6" stopOpacity="1" />
@@ -355,6 +426,17 @@ export const ArchitectureTree: React.FC = () => {
                   strokeDasharray={spec.dashed ? '4 4' : undefined}
                 />
 
+                {/* Liquid Glass Specular Top Rim */}
+                <line
+                  x1="12"
+                  y1="1.2"
+                  x2={NODE_W - 12}
+                  y2="1.2"
+                  stroke="rgba(255,255,255,0.26)"
+                  strokeWidth="1"
+                  strokeLinecap="round"
+                />
+
                 {/* Left Accent Stripe */}
                 <rect x="0" y="10" width="3.5" height={NODE_H - 20} rx="2" fill={stripe} />
 
@@ -426,6 +508,7 @@ export const ArchitectureTree: React.FC = () => {
             );
           })}
         </svg>
+        )}
       </div>
 
       {/* Horizontal Node Detail Inspector (No sidebar) */}

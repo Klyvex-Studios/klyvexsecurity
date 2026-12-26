@@ -17,13 +17,43 @@ function normalizePath(pathname: string): RoutePath {
   return '/';
 }
 
-const PAGE_TITLES: Record<RoutePath, string> = {
-  '/': 'Klyvex Security — Deterministic-First Developer Security',
-  '/architecture': 'Architecture Pipeline Tree — Klyvex Security',
-  '/scan': 'Public GitHub Repo Scanner — Klyvex Security',
-  '/docs': 'Documentation Hub — Klyvex Security',
-  '/rules': 'Rule Catalog — Klyvex Security',
+const PAGE_META: Record<RoutePath, { title: string; description: string; url: string }> = {
+  '/': {
+    title: 'Klyvex Security — Deterministic-First Developer Security',
+    description:
+      'Local-first static CodeGuard CLI (PyPI) and zero-dependency PHP/Node.js Shield Runtime (npm, Packagist) for deterministic web application security.',
+    url: 'https://security.klyvex-studios.tech/',
+  },
+  '/architecture': {
+    title: 'Architecture Pipeline Tree — Klyvex Security',
+    description:
+      'Interactive expanding tree map showing how Klyvex CodeGuard CLI and Shield Runtime detect leaked secrets, AppSec sinks, BOLA sweeps, and race bursts.',
+    url: 'https://security.klyvex-studios.tech/architecture',
+  },
+  '/scan': {
+    title: 'Public GitHub Repo Quick-Scan — Klyvex Security',
+    description:
+      'Run a client-side bounded Klyvex CodeGuard security scan against any public GitHub repository with fail-closed redaction.',
+    url: 'https://security.klyvex-studios.tech/scan',
+  },
+  '/docs': {
+    title: 'Documentation Hub — Klyvex Security',
+    description:
+      'Quick start, CodeGuard CLI exit codes, PHP & Node.js Shield Runtime guides, privacy redaction guarantees, and AGENTS.md workflow.',
+    url: 'https://security.klyvex-studios.tech/docs',
+  },
+  '/rules': {
+    title: 'Rule Catalog (64 Rules) — Klyvex Security',
+    description:
+      'Searchable catalog of all 10 active CodeGuard CLI rules, 7 PHP/Node.js Shield Runtime detectors, and 47 OWASP ASVS 5.0 Do’s and Don’ts packs.',
+    url: 'https://security.klyvex-studios.tech/rules',
+  },
 };
+
+function upsertMeta(selector: string, content: string): void {
+  const el = document.querySelector<HTMLMetaElement>(selector);
+  if (el) el.content = content;
+}
 
 export const App: React.FC = () => {
   const [currentPath, setCurrentPath] = useState<RoutePath>(() =>
@@ -39,7 +69,16 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    document.title = PAGE_TITLES[currentPath];
+    const meta = PAGE_META[currentPath];
+    document.title = meta.title;
+    upsertMeta('meta[name="description"]', meta.description);
+    upsertMeta('meta[property="og:title"]', meta.title);
+    upsertMeta('meta[property="og:description"]', meta.description);
+    upsertMeta('meta[property="og:url"]', meta.url);
+    upsertMeta('meta[name="twitter:title"]', meta.title);
+    upsertMeta('meta[name="twitter:description"]', meta.description);
+    const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (canonical) canonical.href = meta.url;
   }, [currentPath]);
 
   const handleNavigate = (path: RoutePath) => {

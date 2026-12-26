@@ -1,9 +1,18 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/((?!assets/|favicon\\.svg$|favicon\\.png$|favicon-32x32\\.png$|apple-touch-icon\\.png$|logo-ks\\.png$|og-image\\.png$|robots\\.txt$|sitemap\\.xml$).*)",
+      "destination": "/index.html"
+    }
   ],
   "headers": [
+    {
+      "source": "/(sitemap\\.xml|robots\\.txt)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=3600, s-maxage=86400" }
+      ]
+    },
     {
       "source": "/(.*)",
       "headers": [

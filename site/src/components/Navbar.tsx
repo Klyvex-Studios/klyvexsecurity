@@ -26,93 +26,86 @@ export const Navbar: React.FC<NavbarProps> = ({ currentPath, onNavigate }) => {
   };
 
   return (
-    <header className="navbar">
-      <div className="container navbar-inner">
-        <a href="/" className="brand" onClick={(e) => handleNav(e, '/')}>
-          <svg width="26" height="26" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-            <rect width="64" height="64" rx="14" fill="#0D0D12" stroke="#2D2D38" strokeWidth="2" />
-            <path
-              d="M32 11L49 18.5V33C49 44 41.8 52 32 55C22.2 52 15 44 15 33V18.5L32 11Z"
-              stroke="#FFFFFF"
-              strokeWidth="3"
+    <div className="navbar-wrap">
+      <header className="navbar">
+        <div className="navbar-inner">
+          <a href="/" className="brand" onClick={(e) => handleNav(e, '/')}>
+            <img
+              src="/logo-ks.png"
+              alt="Klyvex Security KS logo"
+              width={32}
+              height={32}
+              className="brand-logo"
             />
-            <path
-              d="M24.5 24.5V39.5M24.5 32L34.5 24.5M29.2 29L37.5 39.5"
-              stroke="#3B82F6"
-              strokeWidth="3.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <circle cx="43.5" cy="22.5" r="2.8" fill="#EF4444" />
-          </svg>
-          <span>Klyvex Security</span>
-          <span className="brand-version">v0.1.0</span>
-        </a>
+            <span>Klyvex Security</span>
+            <span className="brand-version">v0.1.0</span>
+          </a>
 
-        <nav className="nav-links" aria-label="Primary navigation">
-          {NAV_ITEMS.map((item) => (
+          <nav className="nav-links" aria-label="Primary navigation">
+            {NAV_ITEMS.map((item) => (
+              <a
+                key={item.path}
+                href={item.path}
+                className={`nav-link${currentPath === item.path ? ' active' : ''}`}
+                onClick={(e) => handleNav(e, item.path)}
+              >
+                {item.label}
+              </a>
+            ))}
+          </nav>
+
+          <div className="nav-actions">
             <a
-              key={item.path}
-              href={item.path}
-              className={`nav-link${currentPath === item.path ? ' active' : ''}`}
-              onClick={(e) => handleNav(e, item.path)}
+              href="https://github.com/Klyvex-Studios/klyvexsecurity"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-ghost btn-sm"
             >
-              {item.label}
+              GitHub
             </a>
-          ))}
-        </nav>
+            <a
+              href="/scan"
+              className="btn btn-primary btn-sm"
+              onClick={(e) => handleNav(e, '/scan')}
+            >
+              Quick Scan
+            </a>
+          </div>
 
-        <div className="nav-actions">
-          <a
-            href="https://github.com/Klyvex-Studios/klyvexsecurity"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn btn-ghost btn-sm"
+          <button
+            type="button"
+            className="nav-mobile-toggle"
+            aria-expanded={mobileOpen}
+            aria-label="Toggle navigation menu"
+            onClick={() => setMobileOpen((prev) => !prev)}
           >
-            GitHub
-          </a>
-          <a
-            href="/scan"
-            className="btn btn-primary btn-sm"
-            onClick={(e) => handleNav(e, '/scan')}
-          >
-            Quick Scan
-          </a>
+            {mobileOpen ? 'Close' : 'Menu'}
+          </button>
         </div>
 
-        <button
-          type="button"
-          className="nav-mobile-toggle"
-          aria-expanded={mobileOpen}
-          aria-label="Toggle navigation menu"
-          onClick={() => setMobileOpen((prev) => !prev)}
-        >
-          {mobileOpen ? 'Close' : 'Menu'}
-        </button>
-      </div>
-
-      {mobileOpen && (
-        <div className="navbar-mobile-drawer">
-          {NAV_ITEMS.map((item) => (
+        {mobileOpen && (
+          <div className="navbar-mobile-drawer">
+            {NAV_ITEMS.map((item) => (
+              <a
+                key={item.path}
+                href={item.path}
+                className={`nav-link${currentPath === item.path ? ' active' : ''}`}
+                onClick={(e) => handleNav(e, item.path)}
+              >
+                {item.label}
+              </a>
+            ))}
             <a
-              key={item.path}
-              href={item.path}
-              className={`nav-link${currentPath === item.path ? ' active' : ''}`}
-              onClick={(e) => handleNav(e, item.path)}
+              href="https://github.com/Klyvex-Studios/klyvexsecurity"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="nav-link"
             >
-              {item.label}
+              GitHub Repository ↗
             </a>
-          ))}
-          <a
-            href="https://github.com/Klyvex-Studios/klyvexsecurity"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="nav-link"
-          >
-            GitHub Repository
-          </a>
-        </div>
-      )}
-    </header>
+          </div>
+        )}
+      </header>
+    </div>
   );
 };

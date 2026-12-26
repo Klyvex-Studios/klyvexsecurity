@@ -99,42 +99,44 @@ export const DocsPage: React.FC = () => {
 
             <div>
               <h3 style={{ margin: '0 0 12px', color: '#fff' }}>Deterministic Exit Codes</h3>
-              <table className="doc-table">
-                <thead>
-                  <tr>
-                    <th>Exit Code</th>
-                    <th>Meaning</th>
-                    <th>Recommended CI Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td><code>0</code></td>
-                    <td>Clean scan — zero policy-violating findings</td>
-                    <td>Allow merge / deploy</td>
-                  </tr>
-                  <tr>
-                    <td><code>1</code></td>
-                    <td>Non-blocking findings reported</td>
-                    <td>Annotate PR or review triage</td>
-                  </tr>
-                  <tr>
-                    <td><code>2</code></td>
-                    <td>High / Critical policy gate violation</td>
-                    <td>Block merge until remediated</td>
-                  </tr>
-                  <tr>
-                    <td><code>3</code></td>
-                    <td>Advisory or configuration warning</td>
-                    <td>Refresh advisory snapshot or config</td>
-                  </tr>
-                  <tr>
-                    <td><code>4</code></td>
-                    <td>Invalid arguments or runtime error</td>
-                    <td>Inspect stderr and CLI invocation</td>
-                  </tr>
-                </tbody>
-              </table>
+              <div className="table-scroll">
+                <table className="doc-table">
+                  <thead>
+                    <tr>
+                      <th>Exit Code</th>
+                      <th>Meaning</th>
+                      <th>Recommended CI Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><code>0</code></td>
+                      <td>Clean scan — zero policy-violating findings</td>
+                      <td>Allow merge / deploy</td>
+                    </tr>
+                    <tr>
+                      <td><code>1</code></td>
+                      <td>Non-blocking findings reported</td>
+                      <td>Annotate PR or review triage</td>
+                    </tr>
+                    <tr>
+                      <td><code>2</code></td>
+                      <td>High / Critical policy gate violation</td>
+                      <td>Block merge until remediated</td>
+                    </tr>
+                    <tr>
+                      <td><code>3</code></td>
+                      <td>Advisory or configuration warning</td>
+                      <td>Refresh advisory snapshot or config</td>
+                    </tr>
+                    <tr>
+                      <td><code>4</code></td>
+                      <td>Invalid arguments or runtime error</td>
+                      <td>Inspect stderr and CLI invocation</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         )}
