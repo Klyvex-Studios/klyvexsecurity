@@ -1,6 +1,6 @@
 {
   "schema_version": "0.1.0",
-  "generated_at": "2026-12-16T00:00:00Z",
+  "generated_at": "2026-12-26T00:00:00Z",
   "release_tag": "v0.1.0",
   "endpoint": "https://github.com/Klyvex-Studios/klyvexsecurity/releases/latest/download/manifest.json",
   "release_notes_url": "https://github.com/Klyvex-Studios/klyvexsecurity/releases/tag/v0.1.0",
@@ -31,9 +31,9 @@
     }
   },
   "intelligence": {
-    "version": "2026.12.16.1",
-    "sha256": "a04981efba53cce7892667537ced71c436d8079fa8b0d5d5320521226072c418",
+    "version": "2026.12.26.1",
+    "sha256": "fdf52e77b9041fe75bcf1ef5bd7c2fccb831288ef8e59c71944ca80d9478da7f",
     "advisory_count": 9,
-    "ttl_seconds": 604800
+    "ttl_seconds": 15552000
   }
 }

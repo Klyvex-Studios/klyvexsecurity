@@ -68,8 +68,8 @@ from codeguard.scanners.language_rules import (  # noqa: E402
 from codeguard.scanners.secret_assignments import run_secret_assignment_checks  # noqa: E402
 
 SCHEMA_VERSION = "0.1.0"
-FRESH_ADVISORY_NOW = datetime(2026, 12, 17, 12, 0, 0, tzinfo=timezone.utc)
-STALE_ADVISORY_NOW = datetime(2027, 1, 15, 0, 0, 0, tzinfo=timezone.utc)
+FRESH_ADVISORY_NOW = datetime(2026, 12, 27, 12, 0, 0, tzinfo=timezone.utc)
+STALE_ADVISORY_NOW = datetime(2027, 8, 1, 0, 0, 0, tzinfo=timezone.utc)
 
 SAFE_LANG_FIXTURES = REPO_ROOT / "tests" / "fixtures" / "safe" / "language_rules"
 VULN_LANG_FIXTURES = REPO_ROOT / "tests" / "fixtures" / "vulnerable" / "language_rules"
