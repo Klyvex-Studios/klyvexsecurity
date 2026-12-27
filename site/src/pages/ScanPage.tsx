@@ -71,9 +71,9 @@ export const ScanPage: React.FC = () => {
     ? {
         critical: result.findings.filter((f) => f.severity === 'critical').length,
         high: result.findings.filter((f) => f.severity === 'high').length,
-        medium: result.findings.filter((f) => f.severity === 'medium').length,
+        mediumLow: result.findings.filter((f) => f.severity === 'medium' || f.severity === 'low').length,
       }
-    : { critical: 0, high: 0, medium: 0 };
+    : { critical: 0, high: 0, mediumLow: 0 };
 
   return (
     <div>
@@ -248,8 +248,8 @@ export const ScanPage: React.FC = () => {
                       <div className="stat-label">High Findings</div>
                     </div>
                     <div className="stat-cell">
-                      <div className="stat-value is-blue">{counts.medium}</div>
-                      <div className="stat-label">Medium Findings</div>
+                      <div className="stat-value is-blue">{counts.mediumLow}</div>
+                      <div className="stat-label">Medium / Low Findings</div>
                     </div>
                     <div className="stat-cell">
                       <div className="stat-value">
@@ -278,7 +278,7 @@ export const ScanPage: React.FC = () => {
                   {/* Severity filter */}
                   {result.findings.length > 0 && (
                     <div className="chip-row" style={{ marginBottom: 16 }}>
-                      {(['all', 'critical', 'high', 'medium'] as const).map((sev) => (
+                      {(['all', 'critical', 'high', 'medium', 'low'] as const).map((sev) => (
                         <button
                           key={sev}
                           type="button"

@@ -33,6 +33,13 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
             Rules
           </a>
           <a
+            href="https://www.klyvex-studios.tech/blog"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Studio News
+          </a>
+          <a
             href="https://pypi.org/project/klyvex-codeguard/"
             target="_blank"
             rel="noopener noreferrer"

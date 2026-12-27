@@ -815,18 +815,103 @@ pre {
   font-size: 1rem;
 }
 
-/* Home Hero */
+/* Home Hero — Full-Bleed Antigravity Background Overlay */
 .hero-section {
   position: relative;
-  padding: 58px 0 56px;
+  min-height: 600px;
+  display: flex;
+  align-items: center;
+  padding: 68px 0 64px;
   overflow: hidden;
   border-bottom: 1px solid var(--border);
 }
 
+.ks-gravity-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.hero-overlay-container {
+  position: relative;
+  z-index: 2;
+}
+
 .hero-content {
   position: relative;
-  z-index: 1;
-  max-width: 820px;
+  z-index: 2;
+  max-width: 650px;
+}
+
+/* Soft edge-less legibility halo behind foreground hero copy (zero boxiness) */
+.hero-content::before {
+  content: '';
+  position: absolute;
+  inset: -44px -56px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 78% 72% at 38% 48%,
+    rgba(5, 5, 7, 0.72) 0%,
+    rgba(5, 5, 7, 0.34) 55%,
+    rgba(5, 5, 7, 0) 88%
+  );
+}
+
+/* Evergreen calm Liquid Glass KS background overlay (auto-shown after seasonal gravity window) */
+.hero-evergreen-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: clamp(24px, 11vw, 180px);
+}
+
+.hero-evergreen-crest {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.92;
+}
+
+.evergreen-orbit-ring {
+  position: absolute;
+  width: 310px;
+  height: 310px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: radial-gradient(circle at 32% 30%, rgba(59, 130, 246, 0.18), transparent 62%),
+    radial-gradient(circle at 74% 26%, rgba(239, 68, 68, 0.14), transparent 55%);
+  pointer-events: none;
+}
+
+.evergreen-glass-medallion {
+  position: relative;
+  width: 224px;
+  height: 224px;
+  border-radius: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-specular), 0 24px 60px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(24px) saturate(185%);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+}
+
+.evergreen-crest-img {
+  width: 158px;
+  height: 158px;
+  object-fit: contain;
+  border-radius: 24px;
 }
 
 .hero-title {
@@ -1089,9 +1174,7 @@ pre {
   background-color: #060609;
   background-image:
     radial-gradient(ellipse 45% 40% at 22% 50%, rgba(59, 130, 246, 0.08), transparent 72%),
-    radial-gradient(ellipse 40% 35% at 78% 55%, rgba(239, 68, 68, 0.07), transparent 70%),
-    radial-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 24px 24px;
+    radial-gradient(ellipse 40% 35% at 78% 55%, rgba(239, 68, 68, 0.07), transparent 70%);
   border: 1px solid var(--glass-border);
   border-radius: 0 0 16px 16px;
   overflow-x: auto;
@@ -1920,6 +2003,17 @@ pre {
     min-height: 58px;
     padding: 6px 12px;
   }
+  .hero-section {
+    min-height: 0;
+  }
+  .hero-content {
+    max-width: 100%;
+  }
+  .hero-evergreen-bg {
+    justify-content: center;
+    padding-right: 0;
+    opacity: 0.25;
+  }
   .grid-2,
   .tree-inspector-grid,
   .doc-pager {
@@ -2147,12 +2241,32 @@ pre {
   border-color: rgba(15, 23, 42, 0.14);
 }
 
+:root[data-theme='light'] .hero-content::before {
+  background: radial-gradient(
+    ellipse 78% 72% at 38% 48%,
+    rgba(246, 248, 252, 0.78) 0%,
+    rgba(246, 248, 252, 0.36) 55%,
+    rgba(246, 248, 252, 0) 88%
+  );
+}
+
+:root[data-theme='light'] .evergreen-orbit-ring {
+  border-color: rgba(15, 23, 42, 0.1);
+  background: radial-gradient(circle at 32% 30%, rgba(37, 99, 235, 0.12), transparent 62%),
+    radial-gradient(circle at 74% 26%, rgba(220, 38, 38, 0.1), transparent 55%);
+}
+
+:root[data-theme='light'] .evergreen-glass-medallion {
+  background: rgba(255, 255, 255, 0.86);
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow: inset 0 1px 0 #ffffff, 0 18px 42px rgba(15, 23, 42, 0.12);
+}
+
 :root[data-theme='light'] .tree-canvas-frame {
   background-color: #f7f9fd;
   background-image:
     radial-gradient(ellipse 45% 40% at 22% 50%, rgba(37, 99, 235, 0.07), transparent 72%),
-    radial-gradient(ellipse 40% 35% at 78% 55%, rgba(220, 38, 38, 0.06), transparent 70%),
-    radial-gradient(rgba(15, 23, 42, 0.12) 1px, transparent 1px);
+    radial-gradient(ellipse 40% 35% at 78% 55%, rgba(220, 38, 38, 0.06), transparent 70%);
 }
 
 :root[data-theme='light'] .tree-edge-base {

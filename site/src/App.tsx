@@ -120,8 +120,12 @@ export const App: React.FC = () => {
   }, [loc]);
 
   const handleNavigate = (path: RoutePath, docSlug?: string) => {
-    const targetUrl = path === '/docs' && docSlug ? `/docs/${encodeURIComponent(docSlug)}` : path;
-    const nextLoc: ParsedLocation = { path, docSlug: path === '/docs' ? (docSlug ?? null) : null };
+    const targetUrl =
+      path === '/docs' && docSlug ? `/docs/${encodeURIComponent(docSlug)}` : path;
+    const nextLoc: ParsedLocation = {
+      path,
+      docSlug: path === '/docs' ? (docSlug ?? null) : null,
+    };
     if (window.location.pathname !== targetUrl) {
       window.history.pushState({}, '', targetUrl);
     }

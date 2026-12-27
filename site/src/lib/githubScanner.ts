@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 /**
  * Bounded, client-side public GitHub repository quick-scanner.
- * Mirrors Klyvex CodeGuard v0.1 Git hygiene and AppSec sink checks directly
- * from the visitor's browser using public GitHub APIs with fail-closed redaction.
+ * Mirrors Klyvex CodeGuard v0.1 Git hygiene, .gitignore policy probes,
+ * credential literal checks, and AppSec sink checks directly from the visitor's
+ * browser using public GitHub APIs with fail-closed redaction.
  */
 
 export type FindingSeverity = 'critical' | 'high' | 'medium' | 'low' | 'informational';
@@ -42,8 +43,20 @@ export interface ParsedGitHubRepo {
 }
 
 const VALID_SEGMENT = /^[A-Za-z0-9_.-]{1,100}$/;
-const MAX_SOURCE_FILES = 18;
+const MAX_SOURCE_FILES = 24;
 const MAX_FILE_BYTES = 65536;
+
+// Fixed synthetic probes mirroring codeguard/scanners/ignore_coverage.py
+const GITIGNORE_PROBES = [
+  '.env',
+  '.env.production',
+  '.env.local',
+  '.env.production.local',
+  'app/.env',
+  'app/.env.production',
+  'app/.env.local',
+  'app/.env.production.local',
+];
 
 export function parseGitHubRepoInput(raw: string): ParsedGitHubRepo | null {
   const trimmed = raw.trim().replace(/\/+$/, '');
@@ -53,7 +66,10 @@ export function parseGitHubRepoInput(raw: string): ParsedGitHubRepo | null {
   if (/^https?:\/\//i.test(candidate)) {
     try {
       const parsed = new URL(candidate);
-      if (parsed.hostname.toLowerCase() !== 'github.com' && parsed.hostname.toLowerCase() !== 'www.github.com') {
+      if (
+        parsed.hostname.toLowerCase() !== 'github.com' &&
+        parsed.hostname.toLowerCase() !== 'www.github.com'
+      ) {
         return null;
       }
       candidate = parsed.pathname.replace(/^\/+/, '');
@@ -86,7 +102,8 @@ const SENSITIVE_NAME_RE =
 
 const SAFE_ENV_EXAMPLE_RE = /\.(?:example|sample|template|dist)$/i;
 
-const SOURCE_EXT_RE = /\.(?:php|phtml|js|mjs|cjs|jsx|ts|tsx|py)$/i;
+const SOURCE_EXT_RE =
+  /\.(?:php|phtml|js|mjs|cjs|jsx|ts|tsx|py|html?|ya?ml|toml|ini|conf|properties)$/i;
 
 const MANIFEST_NAMES = new Set([
   'package.json',
@@ -100,6 +117,100 @@ const MANIFEST_NAMES = new Set([
   'cargo.toml',
   'gemfile',
 ]);
+
+function escapeRegexChar(ch: string): string {
+  return ch.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+}
+
+function globToRegExp(pattern: string): RegExp {
+  let out = '';
+  let i = 0;
+  while (i < pattern.length) {
+    const ch = pattern[i];
+    if (ch === '*') {
+      if (pattern[i + 1] === '*') {
+        if (pattern[i + 2] === '/') {
+          out += '(?:.*/)?';
+          i += 3;
+        } else {
+          out += '.*';
+          i += 2;
+        }
+      } else {
+        out += '[^/]*';
+        i += 1;
+      }
+    } else if (ch === '?') {
+      out += '[^/]';
+      i += 1;
+    } else {
+      out += escapeRegexChar(ch);
+      i += 1;
+    }
+  }
+  return new RegExp(`^${out}$`);
+}
+
+interface ParsedIgnoreRule {
+  negated: boolean;
+  anchored: boolean;
+  dirOnly: boolean;
+  regex: RegExp;
+  scopePrefix: string;
+}
+
+function parseGitignoreRules(content: string, scopePrefix: string): ParsedIgnoreRule[] {
+  const rules: ParsedIgnoreRule[] = [];
+  for (const rawLine of content.split(/\r?\n/)) {
+    let line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+
+    let negated = false;
+    if (line.startsWith('!')) {
+      negated = true;
+      line = line.slice(1);
+    }
+    if (!line) continue;
+
+    const dirOnly = line.endsWith('/');
+    if (dirOnly) {
+      line = line.replace(/\/+$/, '');
+    }
+
+    const anchored = line.includes('/');
+    if (line.startsWith('/')) {
+      line = line.slice(1);
+    }
+    if (!line) continue;
+
+    rules.push({
+      negated,
+      anchored,
+      dirOnly,
+      regex: globToRegExp(line),
+      scopePrefix,
+    });
+  }
+  return rules;
+}
+
+function isProbeIgnored(probe: string, rules: ParsedIgnoreRule[]): boolean {
+  let ignored = false;
+  for (const rule of rules) {
+    if (rule.dirOnly) continue;
+    let rel = probe;
+    if (rule.scopePrefix) {
+      if (!probe.startsWith(rule.scopePrefix)) continue;
+      rel = probe.slice(rule.scopePrefix.length);
+    }
+    const base = rel.split('/').pop() || rel;
+    const matched = rule.anchored ? rule.regex.test(rel) : rule.regex.test(base) || rule.regex.test(rel);
+    if (matched) {
+      ignored = !rule.negated;
+    }
+  }
+  return ignored;
+}
 
 // Patterns constructed cleanly to match Klyvex CodeGuard AppSec Sink detectors
 const TLS_CHECKS: Array<{ re: RegExp; summary: string }> = [
@@ -137,7 +248,8 @@ const CORS_CREDS_RE = new RegExp(
 );
 
 const PHP_UNSERIALIZE_RE = new RegExp(
-  '\\bun' + 'serialize\\s*\\(\\s*(?:base64_decode\\s*\\(\\s*)?(?:\\$_(?:GET|POST|REQUEST|COOKIE|SERVER)\\b|\\$request->|file_get_contents\\s*\\(\\s*[\'"]php://input[\'"])'
+  '\\bun' +
+    'serialize\\s*\\(\\s*(?:base64_decode\\s*\\(\\s*)?(?:\\$_(?:GET|POST|REQUEST|COOKIE|SERVER)\\b|\\$request->|file_get_contents\\s*\\(\\s*[\'"]php://input[\'"])'
 );
 const PY_PICKLE_RE = new RegExp('\\bpic' + 'kle\\.loads?\\s*\\(');
 const PY_YAML_LOAD_RE = new RegExp(
@@ -157,6 +269,68 @@ const RAW_ORM_RE = new RegExp(
   '(?:DB::raw|->whereRaw|->selectRaw|->orderByRaw|\\$wpdb->query|sequelize\\.query|prisma\\.\\$queryRawUnsafe)\\s*\\(\\s*(?:["\'][^"\'\\n]*(?:\\$[A-Za-z_]|(?<!\\\\)\\$\\{)|`[^`\\n]*\\$\\{|["\'][^"\'\\n]*["\']\\s*(?:\\.|\\+)\\s*(?:\\$|req\\.|request\\.))'
 );
 
+// High-confidence secret indicators mirroring CodeGuard CLI
+const PROVIDER_SECRET_CHECKS: Array<{ re: RegExp; summary: string }> = [
+  {
+    re: new RegExp('-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRI' + 'VATE KEY-----'),
+    summary: 'Private cryptographic key material appears committed in source',
+  },
+  {
+    re: new RegExp('\\bAK' + 'IA[0-9A-Z]{16}\\b'),
+    summary: 'AWS access key identifier pattern detected in tracked source',
+  },
+  {
+    re: new RegExp('\\bgh' + '[pousr]_[A-Za-z0-9]{36}\\b'),
+    summary: 'GitHub personal or OAuth token pattern detected in tracked source',
+  },
+  {
+    re: new RegExp('\\bsk_' + 'live_[A-Za-z0-9]{16,}\\b'),
+    summary: 'Live Stripe secret key pattern detected in tracked source',
+  },
+  {
+    re: new RegExp('\\bxox' + '[baprs]-[A-Za-z0-9-]{10,}\\b'),
+    summary: 'Slack token pattern detected in tracked source',
+  },
+  {
+    re: new RegExp('\\bAI' + 'za[0-9A-Za-z_-]{35}\\b'),
+    summary: 'Google API key literal pattern detected in tracked source',
+  },
+];
+
+const SECRET_ASSIGNMENT_RE = new RegExp(
+  '^[ \\t]*(?:export[ \\t]+)?(?:const|let|var)?[ \\t]*[\'"]?(api[_-]?key|secret[_-]?key|access[_-]?token|auth[_-]?token|password)[\'"]?[ \\t]*(?::[ \\t]*string)?[ \\t]*[:=][ \\t]*([\'"])([^"\'\\\\\\r\\n]{12,128})\\2',
+  'i'
+);
+
+const PLACEHOLDER_PREFIXES = [
+  'your_',
+  'example_',
+  'sample_',
+  'dummy_',
+  'test_',
+  'placeholder_',
+  'replace_',
+  'changeme',
+  '<',
+  '${',
+  '{{',
+];
+
+function isPlaceholderSecret(val: string): boolean {
+  const s = val.trim().toLowerCase();
+  if (['none', 'null', 'undefined', 'not-set', 'not_configured'].includes(s)) return true;
+  return PLACEHOLDER_PREFIXES.some((p) => s.startsWith(p));
+}
+
+// External CDN script tag without Subresource Integrity (integrity="...")
+const EXTERNAL_CDN_SCRIPT_RE =
+  /<script\b[^>]*\bsrc\s*=\s*["']https?:\/\/(?:cdn\.|cdnjs\.|unpkg\.com|cdn\.jsdelivr\.net|ajax\.googleapis\.com)[^"']+["'][^>]*>/i;
+
+// Dynamic DOM XSS sink (innerHTML with template interpolation or variable concatenation)
+const DOM_XSS_SINK_RE = new RegExp(
+  '\\.inner' + 'HTML\\s*\\+?=[ \\t]*(?:`[^`\\n]*\\$\\{|[^;\\n]*\\+\\s*[A-Za-z_$])'
+);
+
 function stripCommentsPreserveLines(content: string, isPython: boolean): string {
   if (isPython) {
     return content.replace(/#[^\n]*/g, (m) => ' '.repeat(m.length));
@@ -172,8 +346,10 @@ export function scanSourceContent(
   blobBaseUrl: string
 ): WebScanFinding[] {
   const findings: WebScanFinding[] = [];
-  const isPython = relPath.toLowerCase().endsWith('.py');
-  const cleaned = stripCommentsPreserveLines(content, isPython);
+  const lowerPath = relPath.toLowerCase();
+  const isPython = lowerPath.endsWith('.py');
+  const isHtml = lowerPath.endsWith('.html') || lowerPath.endsWith('.htm');
+  const cleaned = isHtml ? content : stripCommentsPreserveLines(content, isPython);
   const lines = cleaned.split(/\r?\n/);
 
   const push = (
@@ -202,11 +378,76 @@ export function scanSourceContent(
 
   let corsWildcardLine: number | null = null;
   let corsCredsLine: number | null = null;
+  let sriReported = false;
+  let xssReported = false;
 
   for (let idx = 0; idx < lines.length; idx += 1) {
     const lineText = lines[idx];
     const lineNo = idx + 1;
 
+    // 1. High-confidence provider secret patterns
+    for (const check of PROVIDER_SECRET_CHECKS) {
+      if (check.re.test(lineText)) {
+        push(
+          'KLY-SEC-001',
+          'Hardcoded credential or private key literal detected',
+          'critical',
+          'secrets',
+          lineNo,
+          check.summary,
+          'Revoke/rotate the exposed credential immediately, remove it from Git, and load secrets via environment variables or a secret manager.'
+        );
+        break;
+      }
+    }
+
+    // 2. Hardcoded credential assignment heuristic (mirrors secret_assignments.py)
+    const assignMatch = SECRET_ASSIGNMENT_RE.exec(lineText);
+    if (assignMatch && !isPlaceholderSecret(assignMatch[3])) {
+      push(
+        'KLY-SEC-002',
+        'Possible hardcoded secret assignment in tracked file',
+        'high',
+        'secrets',
+        lineNo,
+        `Non-placeholder literal assigned to credential-like key "${assignMatch[1]}".`,
+        'Move credentials out of source files into untracked .env or runtime secret stores.'
+      );
+    }
+
+    // 3. HTML external CDN script without Subresource Integrity (SRI)
+    if (isHtml && !sriReported && EXTERNAL_CDN_SCRIPT_RE.test(lineText) && !/\bintegrity\s*=/i.test(lineText)) {
+      sriReported = true;
+      push(
+        'KLY-SRI-001',
+        'External CDN script loaded without Subresource Integrity (SRI)',
+        'medium',
+        'supply-chain',
+        lineNo,
+        'Third-party CDN <script> tag lacks an integrity="sha384-..." attribute and crossorigin="anonymous".',
+        'Pin an exact version and add integrity="sha384-..." and crossorigin="anonymous" to prevent CDN supply-chain tampering.'
+      );
+    }
+
+    if (isHtml) {
+      continue;
+    }
+
+    // 4. Dynamic DOM innerHTML sink
+    if (!xssReported && DOM_XSS_SINK_RE.test(lineText)) {
+      xssReported = true;
+      push(
+        'KLY-XSS-001',
+        'Dynamic HTML interpolation into DOM sink',
+        'medium',
+        'xss',
+        lineNo,
+        'Template literal or string concatenation assigned directly to a DOM HTML sink.',
+        'Prefer textContent / DOM element construction, or sanitize untrusted values and validate URLs before rendering.'
+      );
+    }
+
+    // 5. Disabled TLS verification
     if (!LOCALHOST_RE.test(lineText)) {
       for (const check of TLS_CHECKS) {
         if (check.re.test(lineText)) {
@@ -231,7 +472,12 @@ export function scanSourceContent(
       corsCredsLine = lineNo;
     }
 
-    if (PHP_UNSERIALIZE_RE.test(lineText) || PY_PICKLE_RE.test(lineText) || PY_YAML_LOAD_RE.test(lineText)) {
+    // 6. Unsafe deserialization
+    if (
+      PHP_UNSERIALIZE_RE.test(lineText) ||
+      PY_PICKLE_RE.test(lineText) ||
+      PY_YAML_LOAD_RE.test(lineText)
+    ) {
       push(
         'KLY-DESER-001',
         'Unsafe deserialization on untrusted or unguarded data',
@@ -243,6 +489,7 @@ export function scanSourceContent(
       );
     }
 
+    // 7. Weak PRNG / password hash
     if (WEAK_PRNG_RE.test(lineText) || WEAK_HASH_RE.test(lineText)) {
       push(
         'KLY-CRYPTO-001',
@@ -255,6 +502,7 @@ export function scanSourceContent(
       );
     }
 
+    // 8. Raw SQL/ORM interpolation
     if (RAW_ORM_RE.test(lineText)) {
       push(
         'KLY-ORM-001',
@@ -290,13 +538,34 @@ interface GitHubTreeItem {
   size?: number;
 }
 
+async function fetchRawFile(
+  owner: string,
+  repo: string,
+  branch: string,
+  filePath: string
+): Promise<string | null> {
+  const encodedPath = filePath.split('/').map(encodeURIComponent).join('/');
+  const rawUrl = `https://raw.githubusercontent.com/${owner}/${repo}/${encodeURIComponent(branch)}/${encodedPath}`;
+  try {
+    const res = await fetch(rawUrl);
+    if (!res.ok) return null;
+    const text = await res.text();
+    if (text.length > MAX_FILE_BYTES) return null;
+    return text;
+  } catch {
+    return null;
+  }
+}
+
 export async function runPublicGitHubScan(
   repoInput: string,
   onProgress: (step: string) => void
 ): Promise<RepoScanSummary> {
   const parsed = parseGitHubRepoInput(repoInput);
   if (!parsed) {
-    throw new Error('Enter a valid public GitHub repository URL (e.g. https://github.com/owner/repo) or owner/repo.');
+    throw new Error(
+      'Enter a valid public GitHub repository URL (e.g. https://github.com/owner/repo) or owner/repo.'
+    );
   }
 
   const { owner, repo } = parsed;
@@ -307,10 +576,14 @@ export async function runPublicGitHubScan(
   });
 
   if (metaRes.status === 404) {
-    throw new Error(`Repository ${owner}/${repo} was not found or is private. Browser scans support public repositories only.`);
+    throw new Error(
+      `Repository ${owner}/${repo} was not found or is private. Browser scans support public repositories only.`
+    );
   }
   if (metaRes.status === 403) {
-    throw new Error('GitHub public API rate limit reached from this IP (60 requests/hour). Run "pip install klyvex-codeguard && klyvex scan" locally with zero rate limits.');
+    throw new Error(
+      'GitHub public API rate limit reached from this IP (60 requests/hour). Run "pip install klyvex-codeguard && klyvex scan" locally with zero rate limits.'
+    );
   }
   if (!metaRes.ok) {
     throw new Error(`GitHub API returned HTTP ${metaRes.status} while loading repository metadata.`);
@@ -340,6 +613,7 @@ export async function runPublicGitHubScan(
   const findings: WebScanFinding[] = [];
   const manifestsDetected: string[] = [];
   let hasRootGitignore = false;
+  let hasAppGitignore = false;
 
   onProgress(`Checking Git hygiene across ${blobs.length} tracked files...`);
   for (const item of blobs) {
@@ -348,6 +622,9 @@ export async function runPublicGitHubScan(
 
     if (p === '.gitignore') {
       hasRootGitignore = true;
+    }
+    if (p === 'app/.gitignore') {
+      hasAppGitignore = true;
     }
     if (MANIFEST_NAMES.has(base) && !SKIP_DIR_RE.test(p)) {
       manifestsDetected.push(p);
@@ -369,26 +646,66 @@ export async function runPublicGitHubScan(
         line: 1,
         summary: `Sensitive artifact "${base}" appears tracked in Git history.`,
         evidence: '<redacted>',
-        remediation: 'Remove from Git tracking (git rm --cached), add to .gitignore, and rotate any exposed credentials immediately.',
+        remediation:
+          'Remove from Git tracking (git rm --cached), add to .gitignore, and rotate any exposed credentials immediately.',
         blobUrl: `${blobBaseUrl}/${p}`,
       });
     }
   }
 
-  if (!hasRootGitignore) {
+  // Evaluate effective .gitignore policy against the exact CodeGuard CLI dotenv probes
+  onProgress('Evaluating .gitignore coverage for .env and secret artifacts...');
+  if (!hasRootGitignore && !hasAppGitignore) {
     findings.push({
       id: 'KLY-GIT-002-root',
       ruleId: 'KLY-GIT-002',
-      title: 'Missing root .gitignore coverage for secret artifacts',
+      title: 'Missing .gitignore coverage for secret artifacts',
       severity: 'medium',
       category: 'git-ignore-policy',
       path: '.gitignore',
       line: 1,
-      summary: 'Repository root does not contain a .gitignore file protecting .env and private keys.',
+      summary:
+        'Repository root does not contain a tracked .gitignore file protecting .env, .env.*, and private keys.',
       evidence: '<redacted>',
-      remediation: 'Add a root .gitignore ignoring .env, .env.*, *.pem, *.key, *.p12, and database dumps.',
+      remediation:
+        'Add a root .gitignore ignoring .env, .env.*, !.env.example, *.pem, *.key, *.p12, and database dumps.',
       blobUrl: `https://github.com/${owner}/${repo}`,
     });
+  } else {
+    const ignoreRules: ParsedIgnoreRule[] = [];
+    if (hasRootGitignore) {
+      const rootIgnoreText = await fetchRawFile(owner, repo, branch, '.gitignore');
+      if (rootIgnoreText !== null) {
+        ignoreRules.push(...parseGitignoreRules(rootIgnoreText, ''));
+      }
+    }
+    if (hasAppGitignore) {
+      const appIgnoreText = await fetchRawFile(owner, repo, branch, 'app/.gitignore');
+      if (appIgnoreText !== null) {
+        ignoreRules.push(...parseGitignoreRules(appIgnoreText, 'app/'));
+      }
+    }
+
+    const uncoveredCount = GITIGNORE_PROBES.filter(
+      (probe) => !isProbeIgnored(probe, ignoreRules)
+    ).length;
+
+    if (uncoveredCount > 0) {
+      findings.push({
+        id: 'KLY-GIT-002-policy',
+        ruleId: 'KLY-GIT-002',
+        title: 'Incomplete .gitignore coverage for .env secret files',
+        severity: 'low',
+        category: 'git-ignore-policy',
+        path: '.gitignore',
+        line: 1,
+        summary: `Tracked .gitignore leaves ${uncoveredCount}/${GITIGNORE_PROBES.length} standard dotenv probes (.env, .env.local, .env.production, app/.env*) unignored.`,
+        evidence: '<redacted>',
+        remediation:
+          'Add .env and .env.* (with !.env.example if needed) plus *.pem and *.key to the root .gitignore so local secrets cannot be accidentally committed.',
+        blobUrl: `${blobBaseUrl}/.gitignore`,
+      });
+    }
   }
 
   const candidateSources = blobs
@@ -401,7 +718,9 @@ export async function runPublicGitHubScan(
     })
     .sort((a, b) => {
       const score = (pathStr: string) => {
-        if (/(?:auth|login|api|route|controller|server|app|config|db|sql|http|client)/i.test(pathStr)) return 0;
+        if (/(?:^index\.html?$|auth|login|api|route|controller|server|app|config|db|sql|http|client)/i.test(pathStr)) {
+          return 0;
+        }
         if (/^(?:src|app|api|backend|server)\//i.test(pathStr)) return 1;
         return 2;
       };
@@ -409,16 +728,14 @@ export async function runPublicGitHubScan(
     })
     .slice(0, MAX_SOURCE_FILES);
 
-  onProgress(`Inspecting ${candidateSources.length} prioritized source files for AppSec sinks...`);
+  onProgress(
+    `Inspecting ${candidateSources.length} prioritized source files for secrets & AppSec sinks...`
+  );
 
   const fetchResults = await Promise.allSettled(
     candidateSources.map(async (item) => {
-      const encodedPath = item.path.split('/').map(encodeURIComponent).join('/');
-      const rawUrl = `https://raw.githubusercontent.com/${owner}/${repo}/${encodeURIComponent(branch)}/${encodedPath}`;
-      const res = await fetch(rawUrl);
-      if (!res.ok) return [];
-      const text = await res.text();
-      if (text.length > MAX_FILE_BYTES) return [];
+      const text = await fetchRawFile(owner, repo, branch, item.path);
+      if (text === null) return [];
       return scanSourceContent(text, item.path, blobBaseUrl);
     })
   );
@@ -438,9 +755,13 @@ export async function runPublicGitHubScan(
     low: 3,
     informational: 4,
   };
-  findings.sort((a, b) => severityOrder[a.severity] - severityOrder[b.severity] || a.path.localeCompare(b.path));
+  findings.sort(
+    (a, b) => severityOrder[a.severity] - severityOrder[b.severity] || a.path.localeCompare(b.path)
+  );
 
-  onProgress(`Completed deterministic browser scan (${findings.length} finding${findings.length === 1 ? '' : 's'}).`);
+  onProgress(
+    `Completed deterministic browser scan (${findings.length} finding${findings.length === 1 ? '' : 's'}).`
+  );
 
   return {
     owner,

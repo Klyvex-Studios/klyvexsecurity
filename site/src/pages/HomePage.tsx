@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { RoutePath } from '../components/Navbar';
+import { KsGravityCanvas } from '../components/KsGravityCanvas';
+import { isKsGravityActive, KS_GRAVITY_CUTOFF_UTC } from '../lib/seasonalTheme';
 
 interface HomePageProps {
   onNavigate: (path: RoutePath) => void;
@@ -32,6 +34,23 @@ const PACKAGES: Record<PkgKey, { label: string; cmd: string; url: string; regist
 export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
   const [pkg, setPkg] = useState<PkgKey>('pypi');
   const [copied, setCopied] = useState(false);
+  const [gravityEnabled, setGravityEnabled] = useState<boolean>(() => isKsGravityActive());
+  const heroRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!gravityEnabled) return;
+    const remainingMs = KS_GRAVITY_CUTOFF_UTC - Date.now();
+    if (remainingMs <= 0) {
+      setGravityEnabled(false);
+      return;
+    }
+    // Schedule silent transition if cutoff falls within JS 32-bit timer range (~24.8 days)
+    if (remainingMs <= 2147483647) {
+      const id = window.setTimeout(() => setGravityEnabled(false), remainingMs);
+      return () => window.clearTimeout(id);
+    }
+    return undefined;
+  }, [gravityEnabled]);
 
   const activePkg = PACKAGES[pkg];
 
@@ -47,83 +66,101 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
 
   return (
     <div>
-      {/* Hero */}
-      <section className="hero-section">
-        <div className="container hero-content">
-          <div className="eyebrow">
-            <span className="dot-blue" />
-            <span>v0.1.0 LIVE ON PYPI · NPM · PACKAGIST</span>
-            <span className="dot-red" />
-          </div>
-
-          <h1 className="hero-title">
-            Deterministic-First
-            <br />
-            Developer <span className="accent-blue">Security</span>.
-          </h1>
-
-          <p className="hero-subtitle">
-            Local-first static analysis (CodeGuard CLI) paired with zero-dependency PHP &amp; Node.js
-            runtime protection (Shield Runtime). Catch leaked credentials, AppSec sinks, BOLA/IDOR
-            sweeps, and payment race bursts without uploading your codebase.
-          </p>
-
-          <div className="hero-actions">
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => onNavigate('/architecture')}
-            >
-              Explore Pipeline Tree →
-            </button>
-            <button
-              type="button"
-              className="btn btn-blue"
-              onClick={() => onNavigate('/scan')}
-            >
-              Scan a Public GitHub Repo
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => onNavigate('/docs')}
-            >
-              Read Documentation
-            </button>
-          </div>
-
-          {/* Install Switcher */}
-          <div className="install-box">
-            <div className="install-tabs">
-              <div className="install-tab-group">
-                {(['pypi', 'npm', 'packagist'] as PkgKey[]).map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    className={`install-tab${pkg === key ? ' active' : ''}`}
-                    onClick={() => setPkg(key)}
-                  >
-                    {key.toUpperCase()}
-                  </button>
-                ))}
+      {/* Hero with Full-Bleed Interactive KS Gravity Background Overlay */}
+      <section ref={heroRef} className="hero-section">
+        {gravityEnabled ? (
+          <KsGravityCanvas containerRef={heroRef} />
+        ) : (
+          <div className="hero-evergreen-bg" aria-hidden="true">
+            <div className="hero-evergreen-crest">
+              <div className="evergreen-orbit-ring" />
+              <div className="evergreen-glass-medallion">
+                <img
+                  src="/logo-ks.png"
+                  alt=""
+                  className="evergreen-crest-img"
+                />
               </div>
-              <a
-                href={activePkg.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="badge badge-blue"
-              >
-                {activePkg.registry} ↗
-              </a>
             </div>
-            <div className="install-cmd-row">
-              <div className="install-cmd">
-                <span className="prompt">$</span>
-                {activePkg.cmd}
-              </div>
-              <button type="button" className="copy-btn" onClick={handleCopy}>
-                {copied ? 'Copied' : 'Copy'}
+          </div>
+        )}
+        <div className="container hero-overlay-container">
+          <div className="hero-content">
+            <div className="eyebrow">
+              <span className="dot-blue" />
+              <span>v0.1.0 LIVE ON PYPI · NPM · PACKAGIST</span>
+              <span className="dot-red" />
+            </div>
+
+            <h1 className="hero-title">
+              Deterministic-First
+              <br />
+              Developer <span className="accent-blue">Security</span>.
+            </h1>
+
+            <p className="hero-subtitle">
+              Local-first static analysis (CodeGuard CLI) paired with zero-dependency PHP &amp; Node.js
+              runtime protection (Shield Runtime). Catch leaked credentials, AppSec sinks, BOLA/IDOR
+              sweeps, and payment race bursts without uploading your codebase.
+            </p>
+
+            <div className="hero-actions">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => onNavigate('/architecture')}
+              >
+                Explore Pipeline Tree →
               </button>
+              <button
+                type="button"
+                className="btn btn-blue"
+                onClick={() => onNavigate('/scan')}
+              >
+                Scan a Public GitHub Repo
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => onNavigate('/docs')}
+              >
+                Read Documentation
+              </button>
+            </div>
+
+            {/* Install Switcher */}
+            <div className="install-box">
+              <div className="install-tabs">
+                <div className="install-tab-group">
+                  {(['pypi', 'npm', 'packagist'] as PkgKey[]).map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      className={`install-tab${pkg === key ? ' active' : ''}`}
+                      onClick={() => setPkg(key)}
+                    >
+                      {key.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+                <a
+                  href={activePkg.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="badge badge-blue"
+                >
+                  {activePkg.registry} ↗
+                </a>
+              </div>
+              <div className="install-cmd-row">
+                <div className="install-cmd">
+                  <span className="prompt">$</span>
+                  {activePkg.cmd}
+                </div>
+                <button type="button" className="copy-btn" onClick={handleCopy}>
+                  {copied ? 'Copied' : 'Copy'}
+                </button>
+              </div>
             </div>
           </div>
         </div>
