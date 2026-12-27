@@ -3,16 +3,18 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { TREE_NODES, type TreeNodeSpec, type TreeTrack } from '../data/treeData';
 import { CodeBlock } from './CodeBlock';
 
-const NODE_W = 228;
+const NODE_W = 196;
 const NODE_H = 74;
-const COL_X: Record<number, number> = {
-  0: 28,
-  1: 318,
-  2: 612,
-  3: 906,
+const COL_GAP = 14;
+const ROW_Y: Record<number, number> = {
+  0: 36,
+  1: 180,
+  2: 324,
+  3: 468,
 };
-const ROW_GAP = 94;
-const TOP_PAD = 36;
+const BOTTOM_PAD = 42;
+const SIDE_PAD = 17;
+const CANVAS_W = 1280;
 
 interface PositionedNode {
   spec: TreeNodeSpec;
@@ -50,8 +52,8 @@ export const ArchitectureTree: React.FC = () => {
   const [trackFilter, setTrackFilter] = useState<TreeTrack>('all');
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
   const [selectedId, setSelectedId] = useState<string>('rt-bola');
-  const [viewMode, setViewMode] = useState<'horizontal' | 'vertical'>(() =>
-    typeof window !== 'undefined' && window.innerWidth < 820 ? 'vertical' : 'horizontal'
+  const [viewMode, setViewMode] = useState<'topdown' | 'compact'>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 820 ? 'compact' : 'topdown'
   );
 
   const byId = useMemo(() => {
@@ -114,33 +116,130 @@ export const ArchitectureTree: React.FC = () => {
       byLevel.set(n.level, bucket);
     }
 
-    const maxRows = Math.max(
-      1,
-      ...Array.from(byLevel.values()).map((bucket) => bucket.length)
-    );
-    const totalHeight = Math.max(360, TOP_PAD * 2 + (maxRows - 1) * ROW_GAP + NODE_H);
+    const activeLevels = [0, 1, 2, 3].filter((lvl) => (byLevel.get(lvl) || []).length > 0);
+    const maxLevel = activeLevels.length > 0 ? Math.max(...activeLevels) : 0;
+    const totalHeight = ROW_Y[maxLevel] + NODE_H + BOTTOM_PAD;
 
-    const positioned: PositionedNode[] = [];
     const posMap = new Map<string, PositionedNode>();
 
-    for (const level of [0, 1, 2, 3]) {
-      const bucket = byLevel.get(level) || [];
-      const groupHeight = bucket.length > 0 ? (bucket.length - 1) * ROW_GAP + NODE_H : 0;
-      const startY = Math.round((totalHeight - groupHeight) / 2);
-
-      bucket.forEach((spec, idx) => {
-        const node: PositionedNode = {
+    // Helper: center a row of N nodes evenly across CANVAS_W
+    const placeCenteredRow = (specs: TreeNodeSpec[], level: number) => {
+      const n = specs.length;
+      if (n === 0) return;
+      const totalRowW = n * NODE_W + (n - 1) * COL_GAP;
+      const startX = Math.max(SIDE_PAD, Math.round((CANVAS_W - totalRowW) / 2));
+      specs.forEach((spec, idx) => {
+        posMap.set(spec.id, {
           spec,
-          x: COL_X[level],
-          y: startY + idx * ROW_GAP,
+          x: startX + idx * (NODE_W + COL_GAP),
+          y: ROW_Y[level],
           childIds: childrenMap.get(spec.id) || [],
-        };
-        positioned.push(node);
-        posMap.set(spec.id, node);
+        });
       });
+    };
+
+    // 1. Place Level 2 (widest row — active detectors) first so parents align symmetrically above them
+    const l2 = byLevel.get(2) || [];
+    placeCenteredRow(l2, 2);
+
+    // 2. Place Level 1 (engine tracks): center parents over their visible Level 2 children,
+    //    and place leaf 'ai-triage' cleanly in the open center slot between CodeGuard & Runtime
+    const l1Raw = byLevel.get(1) || [];
+    if (l1Raw.length > 0) {
+      const l1Ordered = [...l1Raw].sort((a, b) => {
+        const rank = (id: string) => (id === 'codeguard' ? 0 : id === 'ai-triage' ? 1 : 2);
+        return rank(a.id) - rank(b.id);
+      });
+
+      const hasAllThree =
+        l1Ordered.length === 3 &&
+        l2.length >= 4 &&
+        posMap.has('git-hygiene') &&
+        posMap.has('rt-probes');
+
+      if (hasAllThree) {
+        for (const spec of l1Ordered) {
+          const visKids = (childrenMap.get(spec.id) || [])
+            .map((cid) => posMap.get(cid))
+            .filter((p): p is PositionedNode => Boolean(p));
+
+          if (visKids.length > 0) {
+            const minX = Math.min(...visKids.map((k) => k.x));
+            const maxX = Math.max(...visKids.map((k) => k.x));
+            posMap.set(spec.id, {
+              spec,
+              x: Math.round((minX + maxX) / 2),
+              y: ROW_Y[1],
+              childIds: childrenMap.get(spec.id) || [],
+            });
+          } else {
+            // Center leaf 'ai-triage' right down the spine beneath root
+            posMap.set(spec.id, {
+              spec,
+              x: Math.round((CANVAS_W - NODE_W) / 2),
+              y: ROW_Y[1],
+              childIds: childrenMap.get(spec.id) || [],
+            });
+          }
+        }
+      } else {
+        // Fallback when filtered or collapsed: align above children if single track, else centered row
+        const allHaveKids = l1Ordered.every((spec) =>
+          (childrenMap.get(spec.id) || []).some((cid) => posMap.has(cid))
+        );
+        if (allHaveKids && l1Ordered.length <= 2) {
+          for (const spec of l1Ordered) {
+            const visKids = (childrenMap.get(spec.id) || [])
+              .map((cid) => posMap.get(cid))
+              .filter((p): p is PositionedNode => Boolean(p));
+            const minX = Math.min(...visKids.map((k) => k.x));
+            const maxX = Math.max(...visKids.map((k) => k.x));
+            posMap.set(spec.id, {
+              spec,
+              x: Math.round((minX + maxX) / 2),
+              y: ROW_Y[1],
+              childIds: childrenMap.get(spec.id) || [],
+            });
+          }
+        } else {
+          placeCenteredRow(l1Ordered, 1);
+        }
+      }
     }
 
-    return { positioned, posMap, totalHeight };
+    // 3. Place Level 0 (root) dead-center at the top
+    const l0 = byLevel.get(0) || [];
+    placeCenteredRow(l0, 0);
+
+    // 4. Place Level 3 (sanitized outputs) directly beneath their parent nodes (avoiding any overlap)
+    const l3 = byLevel.get(3) || [];
+    if (l3.length > 0) {
+      const placedL3: PositionedNode[] = l3.map((spec) => {
+        const parentPos = spec.parentId ? posMap.get(spec.parentId) : undefined;
+        return {
+          spec,
+          x: parentPos ? parentPos.x : Math.round((CANVAS_W - NODE_W) / 2),
+          y: ROW_Y[3],
+          childIds: childrenMap.get(spec.id) || [],
+        };
+      });
+      placedL3.sort((a, b) => a.x - b.x);
+      for (let i = 1; i < placedL3.length; i += 1) {
+        const minAllowed = placedL3[i - 1].x + NODE_W + COL_GAP;
+        if (placedL3[i].x < minAllowed) {
+          placedL3[i].x = minAllowed;
+        }
+      }
+      for (const node of placedL3) {
+        posMap.set(node.spec.id, node);
+      }
+    }
+
+    const positioned = filtered
+      .map((spec) => posMap.get(spec.id))
+      .filter((n): n is PositionedNode => Boolean(n));
+
+    return { positioned, posMap, totalHeight, activeLevels };
   }, [isNodeAllowed, collapsedIds, byId, childrenMap]);
 
   const selectedNode = byId.get(selectedId) || TREE_NODES[0];
@@ -300,17 +399,17 @@ export const ArchitectureTree: React.FC = () => {
           ))}
           <button
             type="button"
-            className={`chip${viewMode === 'vertical' ? ' active' : ''}`}
-            onClick={() => setViewMode((m) => (m === 'horizontal' ? 'vertical' : 'horizontal'))}
+            className={`chip${viewMode === 'compact' ? ' active' : ''}`}
+            onClick={() => setViewMode((m) => (m === 'topdown' ? 'compact' : 'topdown'))}
           >
-            {viewMode === 'horizontal' ? 'Vertical Branch Tree' : 'Horizontal SVG Tree'}
+            {viewMode === 'topdown' ? 'Compact List Tree' : 'Top-Down SVG Tree'}
           </button>
         </div>
       </div>
 
-      {/* Interactive Tree Canvas (Horizontal SVG Tree OR Vertical Branching Tree) */}
+      {/* Interactive Tree Canvas (Top-Down SVG Tree OR Compact Vertical Branch Tree) */}
       <div className="tree-canvas-frame">
-        {viewMode === 'vertical' ? (
+        {viewMode === 'compact' ? (
           <div className="vtree-wrap" role="tree" aria-label="Klyvex Security vertical branching tree">
             <div className="vtree-legend">
               <span className="badge badge-blue">CodeGuard Branch</span>
@@ -322,9 +421,9 @@ export const ArchitectureTree: React.FC = () => {
         ) : (
           <svg
             className="tree-svg"
-            viewBox={`0 0 1164 ${visibleNodes.totalHeight}`}
+            viewBox={`0 0 ${CANVAS_W} ${visibleNodes.totalHeight}`}
             role="img"
-            aria-label="Klyvex Security deterministic scan and runtime pipeline tree diagram"
+            aria-label="Klyvex Security deterministic top-to-down scan and runtime pipeline tree diagram"
           >
             <defs>
               <linearGradient id="nodeGlassFill" x1="0%" y1="0%" x2="0%" y2="100%">
@@ -332,56 +431,75 @@ export const ArchitectureTree: React.FC = () => {
                 <stop offset="38%" stopColor="var(--tree-node-stop-1)" stopOpacity="0.95" />
                 <stop offset="100%" stopColor="var(--tree-node-stop-2)" stopOpacity="0.98" />
               </linearGradient>
-              <linearGradient id="edgeGradBlue" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="var(--tree-edge-start)" stopOpacity="0.85" />
+              <linearGradient
+                id="edgeGradBlue"
+                gradientUnits="userSpaceOnUse"
+                x1="0"
+                y1={ROW_Y[0]}
+                x2="0"
+                y2={ROW_Y[3] + NODE_H}
+              >
+                <stop offset="0%" stopColor="var(--tree-edge-start)" stopOpacity="0.88" />
                 <stop offset="100%" stopColor="#3B82F6" stopOpacity="1" />
               </linearGradient>
-              <linearGradient id="edgeGradRed" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="var(--tree-edge-start)" stopOpacity="0.85" />
+              <linearGradient
+                id="edgeGradRed"
+                gradientUnits="userSpaceOnUse"
+                x1="0"
+                y1={ROW_Y[0]}
+                x2="0"
+                y2={ROW_Y[3] + NODE_H}
+              >
+                <stop offset="0%" stopColor="var(--tree-edge-start)" stopOpacity="0.88" />
                 <stop offset="100%" stopColor="#EF4444" stopOpacity="1" />
               </linearGradient>
-              <filter id="pulseGlowBlue" x="-50%" y="-50%" width="200%" height="200%">
-                <feGaussianBlur stdDeviation="2.6" result="blur" />
-                <feMerge>
-                  <feMergeNode in="blur" />
-                  <feMergeNode in="SourceGraphic" />
-                </feMerge>
-              </filter>
             </defs>
 
-            {/* Column Stage Headers */}
+            {/* Horizontal Tier Stage Labels (Top-to-Down) */}
             {[
-              { x: COL_X[0], label: '01 · TARGET INPUT' },
-              { x: COL_X[1], label: '02 · ENGINE TRACKS' },
-              { x: COL_X[2], label: '03 · ACTIVE DETECTORS' },
-              { x: COL_X[3], label: '04 · SANITIZED OUTPUTS' },
-            ].map((col) => (
-              <text
-                key={col.label}
-                x={col.x}
-                y={20}
-                fill="var(--text-dim)"
-                fontFamily="JetBrains Mono, monospace"
-                fontSize="10.5"
-                fontWeight="600"
-                letterSpacing="0.08em"
-              >
-                {col.label}
-              </text>
-            ))}
+              { level: 0, label: '01 · TARGET INPUT' },
+              { level: 1, label: '02 · ENGINE TRACKS' },
+              { level: 2, label: '03 · ACTIVE DETECTORS' },
+              { level: 3, label: '04 · SANITIZED OUTPUTS' },
+            ]
+              .filter((row) => visibleNodes.activeLevels.includes(row.level))
+              .map((row) => (
+                <g key={row.label}>
+                  <line
+                    x1={18}
+                    y1={ROW_Y[row.level] - 14}
+                    x2={CANVAS_W - 18}
+                    y2={ROW_Y[row.level] - 14}
+                    stroke="var(--border)"
+                    strokeOpacity="0.45"
+                    strokeDasharray="3 6"
+                  />
+                  <text
+                    x={20}
+                    y={ROW_Y[row.level] - 20}
+                    fill="var(--text-dim)"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontSize="10"
+                    fontWeight="600"
+                    letterSpacing="0.08em"
+                  >
+                    {row.label}
+                  </text>
+                </g>
+              ))}
 
-            {/* Edges + Animated Data Pulses */}
+            {/* Top-to-Down Curved Edges + Downward Data Pulses */}
             {visibleNodes.positioned.map((node) => {
               if (!node.spec.parentId) return null;
               const parent = visibleNodes.posMap.get(node.spec.parentId);
               if (!parent) return null;
 
-              const x1 = parent.x + NODE_W;
-              const y1 = parent.y + NODE_H / 2;
-              const x2 = node.x;
-              const y2 = node.y + NODE_H / 2;
-              const dx = (x2 - x1) * 0.52;
-              const d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+              const x1 = parent.x + NODE_W / 2;
+              const y1 = parent.y + NODE_H;
+              const x2 = node.x + NODE_W / 2;
+              const y2 = node.y;
+              const dy = (y2 - y1) * 0.54;
+              const d = `M ${x1} ${y1} C ${x1} ${y1 + dy}, ${x2} ${y2 - dy}, ${x2} ${y2}`;
               const edgeId = `edge-${parent.spec.id}-${node.spec.id}`;
 
               const onSelectedLineage =
@@ -410,13 +528,22 @@ export const ArchitectureTree: React.FC = () => {
                 <g key={edgeId}>
                   <path id={edgeId} d={d} className={edgeClass} />
                   {!node.spec.dashed && (onSelectedLineage || isPlaying) && (
-                    <circle r="3.4" fill={pulseColor} filter="url(#pulseGlowBlue)">
-                      <animateMotion
-                        dur={onSelectedLineage ? '1.8s' : '3.0s'}
-                        repeatCount="indefinite"
-                        path={d}
-                      />
-                    </circle>
+                    <g>
+                      <circle r="6.5" fill={pulseColor} opacity="0.28">
+                        <animateMotion
+                          dur={onSelectedLineage ? '1.8s' : '3.0s'}
+                          repeatCount="indefinite"
+                          path={d}
+                        />
+                      </circle>
+                      <circle r="3.2" fill={pulseColor}>
+                        <animateMotion
+                          dur={onSelectedLineage ? '1.8s' : '3.0s'}
+                          repeatCount="indefinite"
+                          path={d}
+                        />
+                      </circle>
+                    </g>
                   )}
                 </g>
               );
@@ -454,68 +581,60 @@ export const ArchitectureTree: React.FC = () => {
                     className="tree-node-rect"
                     strokeDasharray={spec.dashed ? '4 4' : undefined}
                   />
-                  <line
-                    x1="12"
-                    y1="1.2"
-                    x2={NODE_W - 12}
-                    y2="1.2"
-                    stroke="rgba(255,255,255,0.26)"
-                    strokeWidth="1"
-                    strokeLinecap="round"
-                  />
-                  <rect x="0" y="10" width="3.5" height={NODE_H - 20} rx="2" fill={stripe} />
-                  <circle cx="18" cy="21" r="3.5" fill={stripe} />
+                  {/* Top specular & accent bar for clean top-down reading */}
+                  <rect x="12" y="0" width={NODE_W - 24} height="3" rx="1.5" fill={stripe} />
+                  <circle cx="16" cy="21" r="3.2" fill={stripe} />
                   <text
-                    x="28"
+                    x="26"
                     y="24.5"
                     fill={spec.accent === 'muted' ? 'var(--text-dim)' : stripe}
                     fontFamily="JetBrains Mono, monospace"
-                    fontSize="10"
+                    fontSize="9.6"
                     fontWeight="700"
                     letterSpacing="0.06em"
                   >
                     {spec.badge}
                   </text>
                   <text
-                    x="16"
+                    x="14"
                     y="45"
                     fill="var(--text)"
                     fontFamily="Inter, sans-serif"
-                    fontSize="13.5"
+                    fontSize="12.8"
                     fontWeight="700"
                   >
                     {spec.title}
                   </text>
                   <text
-                    x="16"
-                    y="62"
+                    x="14"
+                    y="61"
                     fill="var(--text-muted)"
                     fontFamily="JetBrains Mono, monospace"
-                    fontSize="10.2"
+                    fontSize="9.1"
                   >
                     {spec.subtitle}
                   </text>
 
                   {hasChildren && (
                     <g
-                      transform={`translate(${NODE_W - 28}, 10)`}
+                      transform={`translate(${NODE_W - 26}, 10)`}
                       onClick={(e) => toggleCollapse(e, spec.id)}
                     >
                       <rect
-                        width="20"
-                        height="20"
+                        width="19"
+                        height="19"
                         rx="6"
                         fill="var(--tree-toggle-bg)"
                         stroke="var(--border-strong)"
                         strokeWidth="1"
                       />
                       <text
-                        x="10"
-                        y="14"
+                        x="9.5"
+                        y="13.5"
                         textAnchor="middle"
                         fill="var(--text)"
                         fontFamily="JetBrains Mono, monospace"
-                        fontSize="12"
+                        fontSize="11.5"
                         fontWeight="700"
                       >
                         {isCollapsed ? '+' : '−'}
