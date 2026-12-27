@@ -180,34 +180,104 @@ pre {
 }
 
 /* =========================================================
-   APP LAYOUT WITH LIQUID GLASS LEFT SIDEBAR NAVBAR
+   APP LAYOUT: TOP FLOATING LIQUID GLASS NAVBAR (DESKTOP)
+   + LEFT SLIDE-OVER SIDEBAR DRAWER (MOBILE / TABLET)
    ========================================================= */
 .app-layout {
   display: flex;
+  flex-direction: column;
   min-height: 100vh;
   width: 100%;
 }
 
-.left-sidebar {
-  position: fixed;
+.topnav-wrap {
+  position: sticky;
   top: 0;
-  left: 0;
-  bottom: 0;
-  width: var(--sidebar-width);
-  z-index: 50;
+  z-index: 60;
+  padding: 14px 24px 0;
+}
+
+.topnav {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  min-height: 64px;
+  padding: 8px 14px 8px 16px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
   background: var(--glass-bg-strong);
-  border-right: 1px solid rgba(255, 255, 255, 0.13);
-  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.06), 12px 0 42px rgba(0, 0, 0, 0.52);
-  backdrop-filter: blur(26px) saturate(195%);
-  -webkit-backdrop-filter: blur(26px) saturate(195%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-specular), var(--glass-shadow);
+  backdrop-filter: blur(26px) saturate(200%);
+  -webkit-backdrop-filter: blur(26px) saturate(200%);
+}
+
+.topnav-links {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.topnav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  font-size: 0.87rem;
+  font-weight: 600;
+  color: var(--sidebar-item-text);
+  background: var(--sidebar-item-bg);
+  border: 1px solid var(--sidebar-item-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: all 0.16s ease;
+  white-space: nowrap;
+}
+
+.topnav-link:hover {
+  color: var(--text);
+  background: var(--sidebar-item-hover-bg);
+  border-color: var(--sidebar-item-hover-border);
+}
+
+.topnav-link.active {
+  color: var(--text);
+  background: var(--sidebar-item-active-bg);
+  border-color: var(--sidebar-item-active-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 4px 12px rgba(0, 0, 0, 0.22);
+}
+
+.topnav-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.sidebar-drawer-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.sidebar-drawer-header .sidebar-brand {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
 }
 
 .sidebar-inner {
   height: 100%;
   display: flex;
   flex-direction: column;
-  padding: 20px 14px 16px;
+  padding: 18px 14px 16px;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(128, 138, 166, 0.35) transparent;
 }
 
 .sidebar-brand {
@@ -535,12 +605,12 @@ pre {
 }
 
 .nav-mobile-toggle {
-  display: inline-flex;
+  display: none;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  color: var(--white);
+  background: var(--sidebar-item-bg);
+  border: 1px solid var(--sidebar-item-border);
+  color: var(--text);
   border-radius: 10px;
   padding: 7px 14px;
   font-size: 0.85rem;
@@ -549,12 +619,10 @@ pre {
   min-height: 38px;
 }
 
-/* Content area offset for fixed left sidebar */
+/* Main content shell (full width on desktop) */
 .app-content-shell {
-  margin-left: var(--sidebar-width);
   flex: 1;
   min-width: 0;
-  min-height: 100vh;
   display: flex;
   flex-direction: column;
 }
@@ -750,20 +818,9 @@ pre {
 /* Home Hero */
 .hero-section {
   position: relative;
-  padding: 64px 0 60px;
+  padding: 58px 0 56px;
   overflow: hidden;
   border-bottom: 1px solid var(--border);
-}
-
-.hero-grid-bg {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
-  background-size: 44px 44px;
-  mask-image: radial-gradient(ellipse 78% 78% at 50% 32%, #000 35%, transparent 100%);
-  pointer-events: none;
 }
 
 .hero-content {
@@ -1848,36 +1905,20 @@ pre {
   }
 }
 
-@media (max-width: 960px) {
-  .left-sidebar {
+@media (max-width: 1020px) {
+  .topnav-links,
+  .topnav-desktop-only {
     display: none;
   }
-  .app-layout {
-    flex-direction: column;
+  .nav-mobile-toggle {
+    display: inline-flex;
   }
-  .app-content-shell {
-    margin-left: 0;
-  }
-  .mobile-topbar-wrap {
-    display: block;
-    position: sticky;
-    top: 0;
-    z-index: 60;
+  .topnav-wrap {
     padding: 10px 14px 0;
   }
-  .mobile-topbar {
-    height: 58px;
-    padding: 0 14px;
-    border-radius: 15px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    background: var(--glass-bg-strong);
-    border: 1px solid rgba(255, 255, 255, 0.17);
-    box-shadow: var(--glass-specular), 0 14px 36px rgba(0, 0, 0, 0.58);
-    backdrop-filter: blur(26px) saturate(200%);
-    -webkit-backdrop-filter: blur(26px) saturate(200%);
+  .topnav {
+    min-height: 58px;
+    padding: 6px 12px;
   }
   .grid-2,
   .tree-inspector-grid,
@@ -2054,10 +2095,9 @@ pre {
   border-color: rgba(220, 38, 38, 0.34);
 }
 
-:root[data-theme='light'] .hero-grid-bg {
-  background-image:
-    linear-gradient(to right, rgba(15, 23, 42, 0.055) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(15, 23, 42, 0.055) 1px, transparent 1px);
+:root[data-theme='light'] .topnav {
+  border-color: rgba(15, 23, 42, 0.13);
+  box-shadow: var(--glass-specular), 0 12px 32px rgba(15, 23, 42, 0.09);
 }
 
 :root[data-theme='light'] .install-tabs {

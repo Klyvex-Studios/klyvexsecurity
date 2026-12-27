@@ -49,7 +49,6 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
     <div>
       {/* Hero */}
       <section className="hero-section">
-        <div className="hero-grid-bg" />
         <div className="container hero-content">
           <div className="eyebrow">
             <span className="dot-blue" />
