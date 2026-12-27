@@ -2,12 +2,18 @@
 import React, { useEffect, useState } from 'react';
 import { Navbar, type RoutePath } from './components/Navbar';
 import { Footer } from './components/Footer';
+import { KsGravityCanvas } from './components/KsGravityCanvas';
 import { HomePage } from './pages/HomePage';
 import { ArchitecturePage } from './pages/ArchitecturePage';
 import { ScanPage } from './pages/ScanPage';
 import { DocsPage } from './pages/DocsPage';
 import { RulesPage } from './pages/RulesPage';
 import { findDocBySlug } from './data/docsCatalog';
+import {
+  getNextPhaseDelayMs,
+  getSeasonalPhase,
+  type SeasonalPhase,
+} from './lib/seasonalTheme';
 
 interface ParsedLocation {
   path: RoutePath;
@@ -78,6 +84,21 @@ function readInitialTheme(): ThemeMode {
 export const App: React.FC = () => {
   const [loc, setLoc] = useState<ParsedLocation>(() => parseLocation(window.location.pathname));
   const [theme, setTheme] = useState<ThemeMode>(readInitialTheme);
+  const [seasonalPhase, setSeasonalPhase] = useState<SeasonalPhase>(() => getSeasonalPhase());
+
+  useEffect(() => {
+    const delayMs = getNextPhaseDelayMs();
+    if (delayMs === null) return undefined;
+    if (delayMs <= 0) {
+      setSeasonalPhase(getSeasonalPhase());
+      return undefined;
+    }
+    if (delayMs <= 2147483647) {
+      const id = window.setTimeout(() => setSeasonalPhase(getSeasonalPhase()), delayMs + 50);
+      return () => window.clearTimeout(id);
+    }
+    return undefined;
+  }, [seasonalPhase]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -135,6 +156,9 @@ export const App: React.FC = () => {
 
   return (
     <div className="app-layout">
+      {seasonalPhase !== 'evergreen' && (
+        <KsGravityCanvas showCrest={loc.path === '/'} phase={seasonalPhase} />
+      )}
       <Navbar
         currentPath={loc.path}
         activeDocSlug={loc.docSlug}
@@ -144,7 +168,12 @@ export const App: React.FC = () => {
       />
       <div className="app-content-shell">
         <main className="site-main">
-          {loc.path === '/' && <HomePage onNavigate={(p) => handleNavigate(p)} />}
+          {loc.path === '/' && (
+            <HomePage
+              onNavigate={(p) => handleNavigate(p)}
+              seasonalPhase={seasonalPhase}
+            />
+          )}
           {loc.path === '/architecture' && (
             <ArchitecturePage onNavigate={(p) => handleNavigate(p)} />
           )}

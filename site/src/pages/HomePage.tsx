@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import type { RoutePath } from '../components/Navbar';
-import { KsGravityCanvas } from '../components/KsGravityCanvas';
-import { isKsGravityActive, KS_GRAVITY_CUTOFF_UTC } from '../lib/seasonalTheme';
+import type { SeasonalPhase } from '../lib/seasonalTheme';
 
 interface HomePageProps {
   onNavigate: (path: RoutePath) => void;
+  seasonalPhase: SeasonalPhase;
 }
 
 type PkgKey = 'pypi' | 'npm' | 'packagist';
@@ -31,26 +31,9 @@ const PACKAGES: Record<PkgKey, { label: string; cmd: string; url: string; regist
   },
 };
 
-export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
+export const HomePage: React.FC<HomePageProps> = ({ onNavigate, seasonalPhase }) => {
   const [pkg, setPkg] = useState<PkgKey>('pypi');
   const [copied, setCopied] = useState(false);
-  const [gravityEnabled, setGravityEnabled] = useState<boolean>(() => isKsGravityActive());
-  const heroRef = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    if (!gravityEnabled) return;
-    const remainingMs = KS_GRAVITY_CUTOFF_UTC - Date.now();
-    if (remainingMs <= 0) {
-      setGravityEnabled(false);
-      return;
-    }
-    // Schedule silent transition if cutoff falls within JS 32-bit timer range (~24.8 days)
-    if (remainingMs <= 2147483647) {
-      const id = window.setTimeout(() => setGravityEnabled(false), remainingMs);
-      return () => window.clearTimeout(id);
-    }
-    return undefined;
-  }, [gravityEnabled]);
 
   const activePkg = PACKAGES[pkg];
 
@@ -66,11 +49,9 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
 
   return (
     <div>
-      {/* Hero with Full-Bleed Interactive KS Gravity Background Overlay */}
-      <section ref={heroRef} className="hero-section">
-        {gravityEnabled ? (
-          <KsGravityCanvas containerRef={heroRef} />
-        ) : (
+      {/* Hero */}
+      <section className="hero-section">
+        {seasonalPhase === 'evergreen' && (
           <div className="hero-evergreen-bg" aria-hidden="true">
             <div className="hero-evergreen-crest">
               <div className="evergreen-orbit-ring" />
@@ -86,10 +67,22 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
         )}
         <div className="container hero-overlay-container">
           <div className="hero-content">
-            <div className="eyebrow">
-              <span className="dot-blue" />
-              <span>v0.1.0 LIVE ON PYPI · NPM · PACKAGIST</span>
-              <span className="dot-red" />
+            <div className="hero-badges-row">
+              <div className="eyebrow">
+                <span className="dot-blue" />
+                <span>v0.1.0 LIVE ON PYPI · NPM · PACKAGIST</span>
+                <span className="dot-red" />
+              </div>
+              {seasonalPhase !== 'evergreen' && (
+                <div
+                  className={`seasonal-pill${seasonalPhase === 'new_year' ? ' is-new-year' : ''}`}
+                >
+                  <span className="seasonal-spark" aria-hidden="true">✦</span>
+                  <span>
+                    {seasonalPhase === 'new_year' ? 'Happy New Year 2027' : 'Happy Holidays'}
+                  </span>
+                </div>
+              )}
             </div>
 
             <h1 className="hero-title">
