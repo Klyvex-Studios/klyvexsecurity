@@ -7,6 +7,8 @@ Distilled from the Klyvex v2.0 AppSec modules and OWASP ASVS 5.0 controls:
 - KLY-DESER-001: Unsafe deserialization of untrusted or unguarded inputs
 - KLY-CRYPTO-001: Non-CSPRNG token generation or unsalted MD5/SHA1 password hashing
 - KLY-ORM-001: Raw ORM SQL query methods with variable interpolation/concatenation
+- KLY-CSP-001: Weak or permissive Content-Security-Policy header ('unsafe-inline', 'unsafe-eval', or wildcard script/default source)
+- KLY-HDR-001: Missing or weak HTTP security headers (HSTS, clickjacking, nosniff) in deployment header configuration
 
 Bounded to 256 KiB per file and 5,000 files; skips symlinks, vendor/dependency
 directories, and synthetic test/fixture directories; never emits raw secrets.
@@ -38,6 +40,14 @@ RULE_VERSION = "0.1.0"
 APPSEC_SKIP_DIRS = SKIP_DIRS | frozenset({".semgrep", "fixtures", "testdata", "dist", "build", "coverage"})
 PY_EXTENSIONS = frozenset({".py"})
 CFG_EXTENSIONS = frozenset({".env"})
+HEADER_CONFIG_NAMES = frozenset({
+    "vercel.json",
+    "firebase.json",
+    "staticwebapp.config.json",
+    "netlify.toml",
+    "_headers",
+    ".htaccess",
+})
 
 _TEST_FILE_RE = re.compile(
     r"(?:^|/)(?:tests?|__tests__|spec|fixtures)/(?:.*)|"
@@ -81,6 +91,21 @@ _WEAK_PASS_HASH_RE = re.compile(
 _RAW_ORM_INTERP_RE = re.compile(
     r"""(?:DB::raw|->whereRaw|->selectRaw|->orderByRaw|\$wpdb->query|sequelize\.query|prisma\.\$queryRawUnsafe)\s*\(\s*"""
     r"""(?:["'][^"'\n]*(?:\$[A-Za-z_]|(?<!\\)\$\{)|`[^`\n]*\$\{|["'][^"'\n]*["']\s*(?:\.|\+)\s*(?:\$|req\.|request\.))"""
+)
+
+_CSP_HEADER_LINE_RE = re.compile(
+    r"""(?i)(?:(?:setHeader|header|add_header|Header\s+(?:always\s+)?set)\s*\(?\s*['"]?Content-Security-Policy(?!-Report-Only)['"]?"""
+    r"""|['"]?Content-Security-Policy(?!-Report-Only)['"]?\s*[:=]\s*)"""
+)
+_CSP_KEY_PAIR_RE = re.compile(
+    r"""(?i)(?:key|name)\s*:\s*['"]Content-Security-Policy(?!-Report-Only)['"]"""
+)
+_CSP_WEAK_TOKENS_RE = re.compile(
+    r"""(?i)(?:'unsafe-inline'|'unsafe-eval'|(?:script-src|default-src)\s+[^;"'\n]*?(?:^|\s)\*(?:\s|;|["']|$))"""
+)
+_HSTS_MAX_AGE_RE = re.compile(r"""(?i)max-age\s*=\s*(\d+)""")
+_HEADER_LINE_KV_RE = re.compile(
+    r"""^\s*(?:Header\s+(?:always\s+)?set\s+|add_header\s+)?['"]?([A-Za-z][A-Za-z0-9-]*)['"]?\s*(?:[:=]|\s+)\s*['"]?([^'"\r\n;]+(?:;[^'"\r\n]*)?)['"]?\s*;?\s*$"""
 )
 
 
@@ -149,6 +174,28 @@ _SPECS: dict[str, _RuleSpec] = {
             "ORM query builders with strict allowlists for dynamic column/sort names."
         ),
     ),
+    "KLY-CSP-001": _RuleSpec(
+        rule_id="KLY-CSP-001",
+        title="Permissive Content-Security-Policy allows unsafe-inline, unsafe-eval, or wildcard sources",
+        category="transport-and-headers",
+        severity="medium",
+        confidence="confirmed",
+        remediation=(
+            "Remove 'unsafe-inline', 'unsafe-eval', and wildcard '*' sources from Content-Security-Policy; "
+            "use strict 'self' allowlists, nonces/hashes, object-src 'none', and frame-ancestors 'none'."
+        ),
+    ),
+    "KLY-HDR-001": _RuleSpec(
+        rule_id="KLY-HDR-001",
+        title="Missing or weak HTTP security headers in deployment configuration",
+        category="transport-and-headers",
+        severity="low",
+        confidence="likely",
+        remediation=(
+            "Configure Strict-Transport-Security (max-age=63072000; includeSubDomains; preload), "
+            "X-Content-Type-Options: nosniff, and clickjacking protection (X-Frame-Options: DENY and/or CSP frame-ancestors)."
+        ),
+    ),
 }
 
 
@@ -185,6 +232,10 @@ def _make_finding(rule_id: str, rel_path: str, line_no: int, summary: str) -> di
 
 def _classify_extension(path: Path) -> str | None:
     name_lower = path.name.lower()
+    if name_lower in HEADER_CONFIG_NAMES or (
+        path.suffix.lower() == ".conf" and any(tok in name_lower for tok in ("nginx", "apache", "httpd", "security"))
+    ):
+        return "hdr_cfg"
     if name_lower == ".env" or name_lower.startswith(".env."):
         if any(tok in name_lower for tok in (".example", ".sample", ".template")):
             return None
@@ -221,6 +272,8 @@ def _read_text_bounded(path: Path) -> str | None:
 def _strip_for_kind(text: str, kind: str, *, is_blade: bool) -> str:
     if kind in ("php", "js"):
         return _strip_comments_preserve_lines(text, "php" if kind == "php" else "javascript", is_blade=is_blade)
+    if kind == "hdr_cfg":
+        return text
     return _PY_COMMENT_RE.sub(lambda m: " " * len(m.group(0)), text)
 
 
@@ -290,7 +343,134 @@ def _standalone_string(line: str) -> bool:
         return False
 
 
+def _find_line_number(lines: list[str], needle: str, default: int = 1) -> int:
+    needle_lower = needle.lower()
+    for idx, raw in enumerate(lines, start=1):
+        if needle_lower in raw.lower():
+            return idx
+    return default
+
+
+def _extract_json_headers(obj: object) -> list[tuple[str, str]]:
+    found: list[tuple[str, str]] = []
+    if isinstance(obj, dict):
+        global_headers = obj.get("globalHeaders")
+        if isinstance(global_headers, dict):
+            for k, v in global_headers.items():
+                if isinstance(k, str) and isinstance(v, str):
+                    found.append((k, v))
+        headers_val = obj.get("headers")
+        if isinstance(headers_val, list):
+            for entry in headers_val:
+                if isinstance(entry, dict):
+                    if isinstance(entry.get("key"), str) and isinstance(entry.get("value"), str):
+                        found.append((entry["key"], entry["value"]))
+                    sub = entry.get("headers")
+                    if isinstance(sub, list):
+                        for item in sub:
+                            if isinstance(item, dict) and isinstance(item.get("key"), str) and isinstance(item.get("value"), str):
+                                found.append((item["key"], item["value"]))
+        for k, v in obj.items():
+            if k not in ("headers", "globalHeaders") and isinstance(v, (dict, list)):
+                found.extend(_extract_json_headers(v))
+    elif isinstance(obj, list):
+        for item in obj:
+            if isinstance(item, (dict, list)):
+                found.extend(_extract_json_headers(item))
+    return found
+
+
+def _scan_header_config(rel_path: str, text: str) -> list[dict[str, object]]:
+    lines = text.splitlines()
+    findings: list[dict[str, object]] = []
+    seen_line_rules: set[tuple[str, int]] = set()
+
+    def _emit(rule_id: str, line_no: int, summary: str) -> None:
+        key = (rule_id, line_no)
+        if key not in seen_line_rules:
+            seen_line_rules.add(key)
+            findings.append(_make_finding(rule_id, rel_path, line_no, summary))
+
+    entries: list[tuple[str, str, int]] = []
+    is_json = rel_path.lower().endswith(".json")
+    if is_json:
+        try:
+            parsed = json.loads(text)
+        except ValueError:
+            parsed = None
+        if parsed is not None:
+            for key, value in _extract_json_headers(parsed):
+                line_no = _find_line_number(lines, value, _find_line_number(lines, key, 1))
+                entries.append((key, value, line_no))
+    else:
+        for idx, raw in enumerate(lines, start=1):
+            stripped = raw.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            m = _HEADER_LINE_KV_RE.match(raw)
+            if m:
+                key, value = m.group(1), m.group(2).strip()
+                if "-" in key or key.lower() in {"content-security-policy", "x-frame-options", "x-content-type-options", "strict-transport-security", "referrer-policy", "permissions-policy"}:
+                    entries.append((key, value, idx))
+
+    if not entries:
+        return findings
+
+    header_values: dict[str, list[tuple[str, int]]] = {}
+    for key, value, line_no in entries:
+        header_values.setdefault(key.lower(), []).append((value, line_no))
+
+    for csp_val, line_no in header_values.get("content-security-policy", ()):
+        if _CSP_WEAK_TOKENS_RE.search(csp_val):
+            _emit(
+                "KLY-CSP-001",
+                line_no,
+                "Content-Security-Policy header permits 'unsafe-inline', 'unsafe-eval', or wildcard script/default source",
+            )
+
+    missing_issues: list[str] = []
+    hsts_entries = header_values.get("strict-transport-security", [])
+    if not hsts_entries:
+        missing_issues.append("Strict-Transport-Security")
+    else:
+        has_strong_hsts = False
+        for hsts_val, _ in hsts_entries:
+            age_m = _HSTS_MAX_AGE_RE.search(hsts_val)
+            age = int(age_m.group(1)) if age_m else 0
+            if age >= 31536000 and "includesubdomains" in hsts_val.lower():
+                has_strong_hsts = True
+                break
+        if not has_strong_hsts:
+            missing_issues.append("Strict-Transport-Security (max-age>=31536000 with includeSubDomains)")
+
+    has_xfo = bool(header_values.get("x-frame-options"))
+    has_frame_ancestors = any(
+        "frame-ancestors" in val.lower() for val, _ in header_values.get("content-security-policy", ())
+    )
+    if not has_xfo and not has_frame_ancestors:
+        missing_issues.append("X-Frame-Options or CSP frame-ancestors")
+
+    has_nosniff = any(
+        "nosniff" in val.lower() for val, _ in header_values.get("x-content-type-options", ())
+    )
+    if not has_nosniff:
+        missing_issues.append("X-Content-Type-Options: nosniff")
+
+    if missing_issues:
+        anchor_line = _find_line_number(lines, "headers", entries[0][2])
+        _emit(
+            "KLY-HDR-001",
+            anchor_line,
+            f"Deployment header configuration is missing or weak for: {', '.join(missing_issues)}",
+        )
+
+    return findings
+
+
 def _scan_file(rel_path: str, text: str, kind: str, *, is_blade: bool) -> list[dict[str, object]]:
+    if kind == "hdr_cfg":
+        return _scan_header_config(rel_path, text)
+
     cleaned = _strip_for_kind(text, kind, is_blade=is_blade)
     lines = cleaned.splitlines()
     findings: list[dict[str, object]] = []
@@ -335,6 +515,23 @@ def _scan_file(rel_path: str, text: str, kind: str, *, is_blade: bool) -> list[d
                 _emit("KLY-CRYPTO-001", idx, "Non-cryptographic PRNG used for security-sensitive value")
             if _RAW_ORM_INTERP_RE.search(line):
                 _emit("KLY-ORM-001", idx, "Raw ORM/SQL helper invoked with interpolated or concatenated input")
+
+        if kind in ("php", "js", "py"):
+            if _CSP_HEADER_LINE_RE.search(line) and _CSP_WEAK_TOKENS_RE.search(line):
+                if not (kind == "js" and _standalone_string(line)):
+                    _emit(
+                        "KLY-CSP-001",
+                        idx,
+                        "Content-Security-Policy header permits 'unsafe-inline', 'unsafe-eval', or wildcard script/default source",
+                    )
+            elif _CSP_KEY_PAIR_RE.search(line):
+                window = "\n".join(lines[idx - 1 : min(len(lines), idx + 3)])
+                if _CSP_WEAK_TOKENS_RE.search(window):
+                    _emit(
+                        "KLY-CSP-001",
+                        idx,
+                        "Content-Security-Policy header permits 'unsafe-inline', 'unsafe-eval', or wildcard script/default source",
+                    )
 
     if cors_origin_line is not None and cors_creds_present:
         _emit("KLY-CORS-001", cors_origin_line, "Wildcard CORS origin combined with credentialed requests")

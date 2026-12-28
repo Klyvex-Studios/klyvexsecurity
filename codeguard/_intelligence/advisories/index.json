@@ -85,6 +85,23 @@
       ]
     },
     {
+      "id": "GHSA-p4f5-76q4-ffq7",
+      "aliases": [],
+      "ecosystem": "npm",
+      "package": "vite",
+      "affected_ranges": [
+        ">=8.3.0, <8.3.7"
+      ],
+      "fixed_version": "8.3.7",
+      "severity": "critical",
+      "category": "dependency-vulnerability",
+      "summary": "Network-exposed Vite development server permits remote code execution.",
+      "references": [
+        "https://github.com/advisories/GHSA-p4f5-76q4-ffq7",
+        "https://osv.dev/vulnerability/GHSA-p4f5-76q4-ffq7"
+      ]
+    },
+    {
       "id": "GHSA-q559-8m2m-g699",
       "aliases": [
         "CVE-2022-31091"

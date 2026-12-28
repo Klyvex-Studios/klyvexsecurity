@@ -87,3 +87,16 @@ test('no unsafe dynamic evaluation or innerHTML in site/src', () => {
     assert.equal(/dangerouslySetInnerHTML/.test(text), false, `Disallowed dangerouslySetInnerHTML in ${file}`);
   }
 });
+
+test('web scanner checks deployment header configs and form inputs include id and name', () => {
+  const scannerSrc = fs.readFileSync(path.join(siteRoot, 'src/lib/githubScanner.ts'), 'utf8');
+  assert.ok(scannerSrc.includes('KLY-CSP-001'));
+  assert.ok(scannerSrc.includes('KLY-HDR-001'));
+  assert.ok(scannerSrc.includes('vercel\\.json'));
+
+  for (const page of ['src/pages/ScanPage.tsx', 'src/pages/RulesPage.tsx', 'src/pages/DocsPage.tsx']) {
+    const src = fs.readFileSync(path.join(siteRoot, page), 'utf8');
+    assert.ok(/<input[\s\S]*?\bid=/.test(src), `Missing id on <input> in ${page}`);
+    assert.ok(/<input[\s\S]*?\bname=/.test(src), `Missing name on <input> in ${page}`);
+  }
+});

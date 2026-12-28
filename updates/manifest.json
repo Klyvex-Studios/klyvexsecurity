@@ -32,8 +32,8 @@
   },
   "intelligence": {
     "version": "2026.12.26.1",
-    "sha256": "fdf52e77b9041fe75bcf1ef5bd7c2fccb831288ef8e59c71944ca80d9478da7f",
-    "advisory_count": 9,
+    "sha256": "1304a02bd76d533316c70d5c8ead2abe4c499b152f81de5ff4b993a0649df0c9",
+    "advisory_count": 10,
     "ttl_seconds": 15552000
   }
 }

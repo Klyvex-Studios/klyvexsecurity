@@ -137,6 +137,8 @@ export const ScanPage: React.FC = () => {
             <div>
               <form className="scan-form" onSubmit={handleSubmit}>
                 <input
+                  id="github-repo-url"
+                  name="repoUrl"
                   type="text"
                   className="text-input"
                   value={input}

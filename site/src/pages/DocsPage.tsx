@@ -184,6 +184,8 @@ export const DocsPage: React.FC<DocsPageProps> = ({ activeSlug, onSelectDoc }) =
               {/* Search + Category Bar */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 24 }}>
                 <input
+                  id="docs-search"
+                  name="docsQuery"
                   type="search"
                   className="text-input"
                   value={query}

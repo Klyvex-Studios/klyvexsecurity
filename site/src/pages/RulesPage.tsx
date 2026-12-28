@@ -66,6 +66,8 @@ export const RulesPage: React.FC = () => {
           {/* Search + Filters */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 24 }}>
             <input
+              id="rules-search"
+              name="rulesQuery"
               type="search"
               className="text-input"
               value={query}

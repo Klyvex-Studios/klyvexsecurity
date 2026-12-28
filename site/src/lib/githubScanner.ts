@@ -105,6 +105,9 @@ const SAFE_ENV_EXAMPLE_RE = /\.(?:example|sample|template|dist)$/i;
 const SOURCE_EXT_RE =
   /\.(?:php|phtml|js|mjs|cjs|jsx|ts|tsx|py|html?|ya?ml|toml|ini|conf|properties)$/i;
 
+const HEADER_CONFIG_PATH_RE =
+  /(?:^|\/)(?:vercel\.json|firebase\.json|staticwebapp\.config\.json|netlify\.toml|_headers|\.htaccess|(?:nginx|apache|httpd|security)[^/]*\.conf)$/i;
+
 const MANIFEST_NAMES = new Set([
   'package.json',
   'package-lock.json',
@@ -331,6 +334,67 @@ const DOM_XSS_SINK_RE = new RegExp(
   '\\.inner' + 'HTML\\s*\\+?=[ \\t]*(?:`[^`\\n]*\\$\\{|[^;\\n]*\\+\\s*[A-Za-z_$])'
 );
 
+const CSP_HEADER_LINE_RE =
+  /(?:setHeader|header|add_header|Header\s+(?:always\s+)?set)\s*\(?\s*['"]?Content-Security-Policy(?!-Report-Only)['"]?|['"]?Content-Security-Policy(?!-Report-Only)['"]?\s*[:=]\s*/i;
+const CSP_KEY_PAIR_RE =
+  /(?:key|name)\s*:\s*['"]Content-Security-Policy(?!-Report-Only)['"]/i;
+const CSP_WEAK_TOKENS_RE =
+  /(?:'unsafe-inline'|'unsafe-eval'|(?:script-src|default-src)\s+[^;"'\n]*?(?:^|\s)\*(?:\s|;|["']|$))/i;
+const HSTS_MAX_AGE_RE = /max-age\s*=\s*(\d+)/i;
+const HEADER_LINE_KV_RE =
+  /^\s*(?:Header\s+(?:always\s+)?set\s+|add_header\s+)?['"]?([A-Za-z][A-Za-z0-9-]*)['"]?\s*(?:[:=]|\s+)\s*['"]?([^'"\r\n;]+(?:;[^'"\r\n]*)?)['"]?\s*;?\s*$/;
+
+function findLineNumber(lines: string[], needle: string, fallback = 1): number {
+  const lower = needle.toLowerCase();
+  for (let i = 0; i < lines.length; i += 1) {
+    if (lines[i].toLowerCase().includes(lower)) return i + 1;
+  }
+  return fallback;
+}
+
+function extractJsonHeaders(node: unknown): Array<[string, string]> {
+  const found: Array<[string, string]> = [];
+  if (Array.isArray(node)) {
+    for (const item of node) {
+      found.push(...extractJsonHeaders(item));
+    }
+  } else if (node && typeof node === 'object') {
+    const obj = node as Record<string, unknown>;
+    const globalHeaders = obj.globalHeaders;
+    if (globalHeaders && typeof globalHeaders === 'object' && !Array.isArray(globalHeaders)) {
+      for (const [k, v] of Object.entries(globalHeaders as Record<string, unknown>)) {
+        if (typeof v === 'string') found.push([k, v]);
+      }
+    }
+    if (Array.isArray(obj.headers)) {
+      for (const entry of obj.headers) {
+        if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+          const rec = entry as Record<string, unknown>;
+          if (typeof rec.key === 'string' && typeof rec.value === 'string') {
+            found.push([rec.key, rec.value]);
+          }
+          if (Array.isArray(rec.headers)) {
+            for (const sub of rec.headers) {
+              if (sub && typeof sub === 'object' && !Array.isArray(sub)) {
+                const subRec = sub as Record<string, unknown>;
+                if (typeof subRec.key === 'string' && typeof subRec.value === 'string') {
+                  found.push([subRec.key, subRec.value]);
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    for (const [k, v] of Object.entries(obj)) {
+      if (k !== 'headers' && k !== 'globalHeaders' && v && typeof v === 'object') {
+        found.push(...extractJsonHeaders(v));
+      }
+    }
+  }
+  return found;
+}
+
 function stripCommentsPreserveLines(content: string, isPython: boolean): string {
   if (isPython) {
     return content.replace(/#[^\n]*/g, (m) => ' '.repeat(m.length));
@@ -347,9 +411,11 @@ export function scanSourceContent(
 ): WebScanFinding[] {
   const findings: WebScanFinding[] = [];
   const lowerPath = relPath.toLowerCase();
+  const isHeaderConfig = HEADER_CONFIG_PATH_RE.test(relPath);
   const isPython = lowerPath.endsWith('.py');
   const isHtml = lowerPath.endsWith('.html') || lowerPath.endsWith('.htm');
-  const cleaned = isHtml ? content : stripCommentsPreserveLines(content, isPython);
+  const cleaned =
+    isHtml || isHeaderConfig ? content : stripCommentsPreserveLines(content, isPython);
   const lines = cleaned.split(/\r?\n/);
 
   const push = (
@@ -375,6 +441,103 @@ export function scanSourceContent(
       blobUrl: `${blobBaseUrl}/${relPath}#L${line}`,
     });
   };
+
+  if (isHeaderConfig) {
+    const entries: Array<[string, string, number]> = [];
+    if (lowerPath.endsWith('.json')) {
+      try {
+        const parsed = JSON.parse(content) as unknown;
+        for (const [k, v] of extractJsonHeaders(parsed)) {
+          const lineNo = findLineNumber(lines, v, findLineNumber(lines, k, 1));
+          entries.push([k, v, lineNo]);
+        }
+      } catch {
+        // Ignore malformed JSON config
+      }
+    } else {
+      for (let i = 0; i < lines.length; i += 1) {
+        const trimmed = lines[i].trim();
+        if (!trimmed || trimmed.startsWith('#')) continue;
+        const m = HEADER_LINE_KV_RE.exec(lines[i]);
+        if (m) {
+          const key = m[1];
+          const val = m[2].trim();
+          if (key.includes('-')) {
+            entries.push([key, val, i + 1]);
+          }
+        }
+      }
+    }
+
+    if (entries.length === 0) return findings;
+
+    const headerMap = new Map<string, Array<[string, number]>>();
+    for (const [k, v, lineNo] of entries) {
+      const lowerKey = k.toLowerCase();
+      const bucket = headerMap.get(lowerKey) ?? [];
+      bucket.push([v, lineNo]);
+      headerMap.set(lowerKey, bucket);
+    }
+
+    for (const [cspVal, lineNo] of headerMap.get('content-security-policy') ?? []) {
+      if (CSP_WEAK_TOKENS_RE.test(cspVal)) {
+        push(
+          'KLY-CSP-001',
+          'Permissive Content-Security-Policy allows unsafe-inline, unsafe-eval, or wildcard sources',
+          'medium',
+          'transport-and-headers',
+          lineNo,
+          "Content-Security-Policy header permits 'unsafe-inline', 'unsafe-eval', or wildcard script/default source.",
+          "Remove 'unsafe-inline', 'unsafe-eval', and wildcard '*' sources from Content-Security-Policy; use strict 'self' allowlists, nonces/hashes, object-src 'none', and frame-ancestors 'none'."
+        );
+      }
+    }
+
+    const missingIssues: string[] = [];
+    const hstsEntries = headerMap.get('strict-transport-security') ?? [];
+    if (hstsEntries.length === 0) {
+      missingIssues.push('Strict-Transport-Security');
+    } else {
+      const hasStrongHsts = hstsEntries.some(([val]) => {
+        const ageMatch = HSTS_MAX_AGE_RE.exec(val);
+        const age = ageMatch ? Number(ageMatch[1]) : 0;
+        return age >= 31536000 && val.toLowerCase().includes('includesubdomains');
+      });
+      if (!hasStrongHsts) {
+        missingIssues.push('Strict-Transport-Security (max-age>=31536000 with includeSubDomains)');
+      }
+    }
+
+    const hasXfo = (headerMap.get('x-frame-options') ?? []).length > 0;
+    const hasFrameAncestors = (headerMap.get('content-security-policy') ?? []).some(([val]) =>
+      val.toLowerCase().includes('frame-ancestors')
+    );
+    if (!hasXfo && !hasFrameAncestors) {
+      missingIssues.push('X-Frame-Options or CSP frame-ancestors');
+    }
+
+    const hasNosniff = (headerMap.get('x-content-type-options') ?? []).some(([val]) =>
+      val.toLowerCase().includes('nosniff')
+    );
+    if (!hasNosniff) {
+      missingIssues.push('X-Content-Type-Options: nosniff');
+    }
+
+    if (missingIssues.length > 0) {
+      const anchorLine = findLineNumber(lines, 'headers', entries[0][2]);
+      push(
+        'KLY-HDR-001',
+        'Missing or weak HTTP security headers in deployment configuration',
+        'low',
+        'transport-and-headers',
+        anchorLine,
+        `Deployment header configuration is missing or weak for: ${missingIssues.join(', ')}.`,
+        'Configure Strict-Transport-Security (max-age=63072000; includeSubDomains; preload), X-Content-Type-Options: nosniff, and clickjacking protection (X-Frame-Options: DENY and/or CSP frame-ancestors).'
+      );
+    }
+
+    return findings;
+  }
 
   let corsWildcardLine: number | null = null;
   let corsCredsLine: number | null = null;
@@ -513,6 +676,32 @@ export function scanSourceContent(
         'Interpolated or concatenated variable passed into raw SQL/ORM execution sink.',
         'Use parameterized bindings (? or :param) or typed ORM query builders with allowlisted column names.'
       );
+    }
+
+    // 9. Permissive Content-Security-Policy header in server/framework configs
+    if (CSP_HEADER_LINE_RE.test(lineText) && CSP_WEAK_TOKENS_RE.test(lineText)) {
+      push(
+        'KLY-CSP-001',
+        'Permissive Content-Security-Policy allows unsafe-inline, unsafe-eval, or wildcard sources',
+        'medium',
+        'transport-and-headers',
+        lineNo,
+        "Content-Security-Policy header permits 'unsafe-inline', 'unsafe-eval', or wildcard script/default source.",
+        "Remove 'unsafe-inline', 'unsafe-eval', and wildcard '*' sources from Content-Security-Policy; use strict 'self' allowlists, nonces/hashes, object-src 'none', and frame-ancestors 'none'."
+      );
+    } else if (CSP_KEY_PAIR_RE.test(lineText)) {
+      const windowText = lines.slice(idx, Math.min(lines.length, idx + 4)).join('\n');
+      if (CSP_WEAK_TOKENS_RE.test(windowText)) {
+        push(
+          'KLY-CSP-001',
+          'Permissive Content-Security-Policy allows unsafe-inline, unsafe-eval, or wildcard sources',
+          'medium',
+          'transport-and-headers',
+          lineNo,
+          "Content-Security-Policy header permits 'unsafe-inline', 'unsafe-eval', or wildcard script/default source.",
+          "Remove 'unsafe-inline', 'unsafe-eval', and wildcard '*' sources from Content-Security-Policy; use strict 'self' allowlists, nonces/hashes, object-src 'none', and frame-ancestors 'none'."
+        );
+      }
     }
   }
 
@@ -712,12 +901,15 @@ export async function runPublicGitHubScan(
     .filter((item) => {
       const size = item.size ?? 0;
       if (size <= 0 || size > MAX_FILE_BYTES) return false;
-      if (!SOURCE_EXT_RE.test(item.path)) return false;
+      if (!SOURCE_EXT_RE.test(item.path) && !HEADER_CONFIG_PATH_RE.test(item.path)) return false;
       if (SKIP_DIR_RE.test(item.path) || TEST_FILE_RE.test(item.path)) return false;
       return true;
     })
     .sort((a, b) => {
       const score = (pathStr: string) => {
+        if (HEADER_CONFIG_PATH_RE.test(pathStr)) {
+          return 0;
+        }
         if (/(?:^index\.html?$|auth|login|api|route|controller|server|app|config|db|sql|http|client)/i.test(pathStr)) {
           return 0;
         }

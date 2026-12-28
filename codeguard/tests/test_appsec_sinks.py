@@ -130,6 +130,73 @@ class AppSecSinksTests(unittest.TestCase):
         self.assertEqual(ai_data["status"], "coming_soon")
         self.assertFalse(ai_data["local_core_requires_api_key"])
 
+    def test_detects_weak_csp_and_missing_security_headers_in_deployment_configs(self) -> None:
+        (self.root / "vercel.json").write_text(
+            json.dumps(
+                {
+                    "headers": [
+                        {
+                            "source": "/(.*)",
+                            "headers": [
+                                {"key": "X-Frame-Options", "value": "DENY"},
+                                {
+                                    "key": "Content-Security-Policy",
+                                    "value": "default-src 'self'; style-src 'self' 'unsafe-inline'",
+                                },
+                            ],
+                        }
+                    ]
+                },
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        (self.root / "next.config.mjs").write_text(
+            "export default {\n"
+            "  async headers() {\n"
+            "    return [{ source: '/(.*)', headers: [\n"
+            "      { key: 'Content-Security-Policy', value: \"default-src 'self'; script-src 'self' 'unsafe-eval'\" },\n"
+            "    ]}];\n"
+            "  },\n"
+            "};\n",
+            encoding="utf-8",
+        )
+
+        findings = self._scan()
+        by_path = {(f["location"]["path"], f["rule_id"]) for f in findings}
+        self.assertIn(("vercel.json", "KLY-CSP-001"), by_path)
+        self.assertIn(("vercel.json", "KLY-HDR-001"), by_path)
+        self.assertIn(("next.config.mjs", "KLY-CSP-001"), by_path)
+
+    def test_hardened_vercel_json_and_report_only_csp_produce_no_findings(self) -> None:
+        (self.root / "vercel.json").write_text(
+            json.dumps(
+                {
+                    "headers": [
+                        {
+                            "source": "/(.*)",
+                            "headers": [
+                                {"key": "Strict-Transport-Security", "value": "max-age=63072000; includeSubDomains; preload"},
+                                {"key": "X-Content-Type-Options", "value": "nosniff"},
+                                {"key": "X-Frame-Options", "value": "DENY"},
+                                {
+                                    "key": "Content-Security-Policy",
+                                    "value": "default-src 'self'; script-src 'self'; style-src 'self'; frame-ancestors 'none'; object-src 'none'",
+                                },
+                                {
+                                    "key": "Content-Security-Policy-Report-Only",
+                                    "value": "default-src 'self'; style-src 'unsafe-inline'",
+                                },
+                            ],
+                        }
+                    ]
+                },
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        self.assertEqual(self._scan(), [])
+
 
 if __name__ == "__main__":
     unittest.main()
