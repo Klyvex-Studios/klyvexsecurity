@@ -16,10 +16,20 @@ test('vercel.json includes SPA rewrite excluding SEO and docs-content assets', (
   assert.ok(cfg.rewrites[0].source.includes('robots'));
   assert.ok(cfg.rewrites[0].source.includes('docs-content'));
   const allHeaders = (cfg.headers ?? []).flatMap((h) => h.headers ?? []);
-  const names = new Set(allHeaders.map((h) => h.key));
-  assert.ok(names.has('Content-Security-Policy'));
-  assert.ok(names.has('X-Frame-Options'));
-  assert.ok(names.has('X-Content-Type-Options'));
+  const headerMap = new Map(allHeaders.map((h) => [h.key, h.value]));
+  assert.ok(headerMap.has('Strict-Transport-Security'));
+  assert.ok(headerMap.get('Strict-Transport-Security').includes('max-age=63072000'));
+  assert.ok(headerMap.get('Strict-Transport-Security').includes('includeSubDomains'));
+  assert.ok(headerMap.has('Content-Security-Policy'));
+  const csp = headerMap.get('Content-Security-Policy');
+  assert.equal(csp.includes("'unsafe-inline'"), false, 'CSP must not allow unsafe-inline');
+  assert.equal(csp.includes("'unsafe-eval'"), false, 'CSP must not allow unsafe-eval');
+  assert.ok(csp.includes("frame-ancestors 'none'"));
+  assert.ok(csp.includes("object-src 'none'"));
+  assert.ok(csp.includes('upgrade-insecure-requests'));
+  assert.equal(headerMap.get('X-Frame-Options'), 'DENY');
+  assert.equal(headerMap.get('X-Content-Type-Options'), 'nosniff');
+  assert.equal(headerMap.get('Cross-Origin-Opener-Policy'), 'same-origin');
 });
 
 test('all 5 multi-page components, full synced docs catalog, and SEO files exist', () => {
