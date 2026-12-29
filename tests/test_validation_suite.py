@@ -21,6 +21,8 @@ EXPECTED_STATIC_RULES = (
     "KLY-DESER-001",
     "KLY-CRYPTO-001",
     "KLY-ORM-001",
+    "KLY-CSP-001",
+    "KLY-HDR-001",
     "KLY-GIT-001",
     "KLY-GIT-002",
     "KLY-GIT-003",
